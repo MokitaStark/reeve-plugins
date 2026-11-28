@@ -101,6 +101,23 @@ describe('wallpaper-engine plugin', () => {
       expect(restored.ok).toBe(true);
       expect(restored.restoredFromBackup).toBe(true);
       expect(restored.backgroundMediaPath).toBe('');
+
+      // 验证自定义本地文件与自定义配色动作
+      const customFile = path.join(tmpWorkspace, 'my-video.mp4');
+      await writeFile(customFile, Buffer.from('fake-mp4-data'));
+      const customRes = await slots.studio.action(
+        'apply_custom_media',
+        { field: 'customMediaPath', value: customFile },
+        ctx,
+      );
+      expect(customRes.state.lastApplied).toBe(customFile);
+
+      const colorRes = await slots.studio.action(
+        'generate_custom_skin',
+        {},
+        { ...ctx, state: { customPrimaryHex: '#22D3EE', customSecondaryHex: '#F472B6' } },
+      );
+      expect(colorRes.state.lastApplied.endsWith('custom-skin.gif')).toBe(true);
     } finally {
       if (prevHome === undefined) {
         delete process.env.REEVE_HOME;

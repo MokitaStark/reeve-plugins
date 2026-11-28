@@ -1,8 +1,51 @@
+import { execFile } from 'node:child_process';
 import { copyFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { renderPresetGif, SKIN_PRESETS } from './gif-encoder.mjs';
 import { scanWorkshopDirectory, SUPPORTED_MEDIA_EXTENSIONS } from './workshop.mjs';
+
+const execFileAsync = promisify(execFile);
+
+/**
+ * 呼出系统原生文件选择器，让用户选择本地视频/GIF/图片壁纸文件
+ */
+export async function pickLocalMediaFile() {
+  const platform = os.platform();
+  try {
+    if (platform === 'darwin') {
+      const { stdout } = await execFileAsync(
+        'osascript',
+        ['-e', 'POSIX path of (choose file with prompt "选择动态壁纸（MP4/MOV/WebM/GIF/PNG/JPG）" of type {"public.movie","public.image","com.compuserve.gif"})'],
+        { timeout: 60000 },
+      );
+      return String(stdout || '').trim();
+    }
+    if (platform === 'win32') {
+      const psScript = [
+        'Add-Type -AssemblyName System.Windows.Forms;',
+        '$d = New-Object System.Windows.Forms.OpenFileDialog;',
+        '$d.Filter = "Wallpaper Media|*.mp4;*.mov;*.m4v;*.webm;*.avi;*.mkv;*.gif;*.apng;*.png;*.jpg;*.jpeg;*.webp";',
+        'if ($d.ShowDialog() -eq "OK") { Write-Output $d.FileName }',
+      ].join(' ');
+      const { stdout } = await execFileAsync('powershell', ['-NoProfile', '-Command', psScript], { timeout: 60000 });
+      return String(stdout || '').trim();
+    }
+    const { stdout } = await execFileAsync(
+      'zenity',
+      ['--file-selection', '--title=选择动态壁纸文件'],
+      { timeout: 60000 },
+    );
+    return String(stdout || '').trim();
+  } catch (err) {
+    const msg = String(err?.message || '');
+    if (msg.includes('User canceled') || msg.includes('-128') || err?.code === 1) {
+      return '';
+    }
+    throw new Error(`无法打开系统文件选择器：${msg || '请直接在输入框填写本地文件路径'}`);
+  }
+}
 
 const PREFS_BACKUP_NAME = 'desktop-preferences.wallpaper-backup.json';
 
@@ -273,6 +316,9 @@ export const slots = {
           ...ctx.state,
           opacity: String(ctx.state?.opacity ?? opacity),
           blur: String(ctx.state?.blur ?? blur),
+          customMediaPath: String(ctx.state?.customMediaPath || ''),
+          customPrimaryHex: String(ctx.state?.customPrimaryHex || '#38BDF8'),
+          customSecondaryHex: String(ctx.state?.customSecondaryHex || '#EC4899'),
           workshopDir: String(ctx.state?.workshopDir || ''),
         },
         view: {
@@ -360,6 +406,76 @@ export const slots = {
             },
             {
               type: 'card',
+              title: '自定义本地壁纸与专属配色',
+              subtitle: '选择自己电脑上的 MP4 / MOV / WebM / GIF / 图片文件，或自定义双色生成动态壁纸',
+              children: [
+                {
+                  type: 'row',
+                  gap: 8,
+                  children: [
+                    {
+                      type: 'input',
+                      field: 'customMediaPath',
+                      placeholder: '输入或浏览本地视频/动图/图片路径…',
+                      value: String(ctx.state?.customMediaPath || ''),
+                      grow: 1,
+                      action: { type: 'dispatch', handler: 'apply_custom_media' },
+                    },
+                    {
+                      type: 'button',
+                      label: '浏览本地文件…',
+                      variant: 'default',
+                      action: { type: 'dispatch', handler: 'browse_local_file' },
+                    },
+                    {
+                      type: 'button',
+                      label: '应用本地文件',
+                      variant: 'primary',
+                      action: { type: 'dispatch', handler: 'apply_custom_media' },
+                    },
+                  ],
+                },
+                {
+                  type: 'row',
+                  gap: 8,
+                  wrap: true,
+                  children: [
+                    {
+                      type: 'input',
+                      field: 'customPrimaryHex',
+                      label: '自定义主色 (#RRGGBB)',
+                      value: String(ctx.state?.customPrimaryHex || '#38BDF8'),
+                      grow: 1,
+                    },
+                    {
+                      type: 'input',
+                      field: 'customSecondaryHex',
+                      label: '自定义副色 (#RRGGBB)',
+                      value: String(ctx.state?.customSecondaryHex || '#EC4899'),
+                      grow: 1,
+                    },
+                    {
+                      type: 'button',
+                      label: '生成自定义动态皮肤',
+                      variant: 'default',
+                      action: { type: 'dispatch', handler: 'generate_custom_skin' },
+                    },
+                  ],
+                },
+                ...(localFiles.length === 0
+                  ? []
+                  : localFiles.slice(0, 8).map((file) => ({
+                      type: 'list_item',
+                      title: file.name,
+                      subtitle: `${file.relativePath} · ${file.sizeKB} KB`,
+                      meta: activePath === file.path ? '当前使用' : '切换',
+                      tone: activePath === file.path ? 'accent' : 'neutral',
+                      action: { type: 'dispatch', handler: 'apply_media', payload: { mediaPath: file.path, title: file.name } },
+                    }))),
+              ],
+            },
+            {
+              type: 'card',
               title: 'Steam Wallpaper Engine 创意工坊导入',
               subtitle: workshopRoot ? `已定位目录: ${workshopRoot}` : '自动探测 Steam 431960 创意工坊或指定本地目录',
               children: [
@@ -424,10 +540,86 @@ export const slots = {
       if (handler === 'apply_media') {
         const mediaPath = String(payload.mediaPath || '').trim();
         if (!mediaPath) return { state: ctx.state, toast: '缺少壁纸文件路径' };
-        await tools.apply_wallpaper_skin({ mediaPath }, ctx);
+        const opacity = Number(ctx.state?.opacity);
+        const blur = Number(ctx.state?.blur);
+        await tools.apply_wallpaper_skin(
+          {
+            mediaPath,
+            ...(Number.isFinite(opacity) && opacity >= 0.08 && opacity <= 1 ? { backgroundOpacity: opacity } : {}),
+            ...(Number.isFinite(blur) && blur >= 0 && blur <= 48 ? { backgroundBlur: blur } : {}),
+          },
+          ctx,
+        );
         return {
-          state: { ...ctx.state, lastApplied: mediaPath },
+          state: { ...ctx.state, customMediaPath: mediaPath, lastApplied: mediaPath },
           toast: `已应用壁纸：${payload.title || path.basename(mediaPath)}`,
+        };
+      }
+
+      if (handler === 'browse_local_file') {
+        const picked = await pickLocalMediaFile();
+        if (!picked) {
+          return { state: ctx.state, toast: '未选择本地文件' };
+        }
+        const opacity = Number(ctx.state?.opacity);
+        const blur = Number(ctx.state?.blur);
+        await tools.apply_wallpaper_skin(
+          {
+            mediaPath: picked,
+            ...(Number.isFinite(opacity) && opacity >= 0.08 && opacity <= 1 ? { backgroundOpacity: opacity } : {}),
+            ...(Number.isFinite(blur) && blur >= 0 && blur <= 48 ? { backgroundBlur: blur } : {}),
+          },
+          ctx,
+        );
+        return {
+          state: { ...ctx.state, customMediaPath: picked, lastApplied: picked },
+          toast: `已选择并应用：${path.basename(picked)}`,
+        };
+      }
+
+      if (handler === 'apply_custom_media') {
+        const rawPath = payload?.field === 'customMediaPath'
+          ? payload.value
+          : (payload?.mediaPath ?? ctx.state?.customMediaPath ?? '');
+        const mediaPath = String(rawPath).trim();
+        if (!mediaPath) {
+          return { state: ctx.state, toast: '请先输入或浏览本地壁纸文件路径' };
+        }
+        const opacity = Number(ctx.state?.opacity);
+        const blur = Number(ctx.state?.blur);
+        const res = await tools.apply_wallpaper_skin(
+          {
+            mediaPath,
+            ...(Number.isFinite(opacity) && opacity >= 0.08 && opacity <= 1 ? { backgroundOpacity: opacity } : {}),
+            ...(Number.isFinite(blur) && blur >= 0 && blur <= 48 ? { backgroundBlur: blur } : {}),
+          },
+          ctx,
+        );
+        return {
+          state: { ...ctx.state, customMediaPath: res.applied.backgroundMediaPath, lastApplied: res.applied.backgroundMediaPath },
+          toast: `已应用本地壁纸：${path.basename(res.applied.backgroundMediaPath)}`,
+        };
+      }
+
+      if (handler === 'generate_custom_skin') {
+        const primaryHex = String(ctx.state?.customPrimaryHex || '#38BDF8').trim();
+        const secondaryHex = String(ctx.state?.customSecondaryHex || '#EC4899').trim();
+        const opacity = Number(ctx.state?.opacity);
+        const blur = Number(ctx.state?.blur);
+        const res = await tools.apply_wallpaper_skin(
+          {
+            preset: 'aurora',
+            filename: 'custom-skin.gif',
+            primaryHex,
+            secondaryHex,
+            ...(Number.isFinite(opacity) && opacity >= 0.08 && opacity <= 1 ? { backgroundOpacity: opacity } : {}),
+            ...(Number.isFinite(blur) && blur >= 0 && blur <= 48 ? { backgroundBlur: blur } : {}),
+          },
+          ctx,
+        );
+        return {
+          state: { ...ctx.state, customMediaPath: res.applied.backgroundMediaPath, lastApplied: res.applied.backgroundMediaPath },
+          toast: '已生成并应用自定义配色动态皮肤',
         };
       }
 
@@ -489,6 +681,12 @@ export const slots = {
                     },
                     {
                       type: 'button',
+                      label: '选择本地文件',
+                      variant: 'default',
+                      action: { type: 'dispatch', handler: 'browse_local_file' },
+                    },
+                    {
+                      type: 'button',
                       label: '还原默认',
                       variant: 'quiet',
                       action: { type: 'dispatch', handler: 'restore_default' },
@@ -502,85 +700,6 @@ export const slots = {
               title: preset.name,
               subtitle: preset.description,
               meta: '切换',
-              tone: 'accent',
-              action: { type: 'dispatch', handler: 'apply_preset', payload: { presetId: preset.id } },
-            })),
-          ],
-        },
-      };
-    },
-
-    async action(handler, payload = {}, ctx = {}) {
-      return slots.studio.action(handler, payload, ctx);
-    },
-  },
-
-  'skin-settings': {
-    async render(ctx) {
-      const prefs = await readDesktopPreferences(getDesktopPreferencesPath());
-      const { activePath, fileName, opacity, blur } = buildCurrentSkinSummary(prefs);
-      return {
-        badgeText: activePath ? 'ON' : '',
-        state: {
-          ...ctx.state,
-          opacity: String(ctx.state?.opacity ?? opacity),
-          blur: String(ctx.state?.blur ?? blur),
-        },
-        view: {
-          type: 'column',
-          width: 380,
-          height: 440,
-          gap: 10,
-          children: [
-            {
-              type: 'text',
-              text: `当前壁纸：${fileName}`,
-              weight: 'semibold',
-              size: 'sm',
-            },
-            {
-              type: 'row',
-              gap: 8,
-              children: [
-                {
-                  type: 'input',
-                  field: 'opacity',
-                  label: '不透明度 (0.1~1.0)',
-                  value: String(ctx.state?.opacity ?? opacity),
-                  grow: 1,
-                },
-                {
-                  type: 'input',
-                  field: 'blur',
-                  label: '模糊度 (0~48)',
-                  value: String(ctx.state?.blur ?? blur),
-                  grow: 1,
-                },
-              ],
-            },
-            {
-              type: 'row',
-              gap: 8,
-              children: [
-                {
-                  type: 'button',
-                  label: '打开皮肤工作台',
-                  variant: 'primary',
-                  action: { type: 'open_slot', target: 'studio' },
-                },
-                {
-                  type: 'button',
-                  label: '还原默认背景',
-                  variant: 'quiet',
-                  action: { type: 'dispatch', handler: 'restore_default' },
-                },
-              ],
-            },
-            ...SKIN_PRESETS.map((preset) => ({
-              type: 'list_item',
-              title: preset.name,
-              subtitle: preset.description,
-              meta: '应用',
               tone: 'accent',
               action: { type: 'dispatch', handler: 'apply_preset', payload: { presetId: preset.id } },
             })),

@@ -186,20 +186,6 @@
       }
     },
     {
-      "id": "skin-settings",
-      "slot": "sidebar.nav",
-      "title": "皮肤设置",
-      "description": "侧边栏可调大小浮窗：随时调节壁纸不透明度、模糊度与快速换肤",
-      "icon": "icon.svg",
-      "order": 33,
-      "view": {
-        "type": "empty",
-        "title": "皮肤设置浮窗",
-        "subtitle": "正在加载动态皮肤设置...",
-        "icon": "icon.svg"
-      }
-    },
-    {
       "id": "quick-skin",
       "slot": "right_panel",
       "title": "快捷换肤",
