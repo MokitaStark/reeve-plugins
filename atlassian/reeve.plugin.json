@@ -1,0 +1,240 @@
+{
+  "manifestVersion": 1,
+  "id": "atlassian",
+  "name": "Jira 与 Confluence 协同",
+  "version": "1.1.0",
+  "description": "接入 Atlassian Jira（REST v3/v2）与 Confluence（Cloud & Server/DC，支持 Basic Auth 与 PAT），提供 JQL 需求/缺陷检索、Jira 单据创建/评论/状态流转，以及 Confluence CQL 搜索与正文 Markdown 提取能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:atlassian"
+  ],
+  "tools": [
+    {
+      "name": "search_jira_issues",
+      "description": "使用 JQL 表达式检索 Jira Issue 列表（v3 走 /rest/api/3/search/jql，v2 走 /rest/api/2/search）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "jql": {
+            "type": "string",
+            "minLength": 1,
+            "description": "JQL 查询表达式，例如 project = \"REEVE\" AND status != Done。"
+          },
+          "maxResults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          }
+        },
+        "required": [
+          "jql"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_jira_issue",
+      "description": "读取指定 Jira Issue 的详细信息（标题、状态、经办人、ADF/文本描述与最近评论）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "issueKey": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Jira Issue Key，例如 REEVE-101。"
+          }
+        },
+        "required": [
+          "issueKey"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_jira_issue",
+      "description": "在指定 Jira 项目下创建新的 Issue（Task / Bug / Story 等）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectKey": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标项目 Key，例如 REEVE。"
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Issue 标题摘要。"
+          },
+          "issueType": {
+            "type": "string",
+            "description": "Issue 类型名称，默认 Task。"
+          },
+          "description": {
+            "type": "string",
+            "description": "可选：详细描述文本。"
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：标签数组。"
+          }
+        },
+        "required": [
+          "projectKey",
+          "summary"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "add_jira_comment",
+      "description": "向指定 Jira Issue 追加评论记录。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "issueKey": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Jira Issue Key。"
+          },
+          "comment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "评论正文。"
+          }
+        },
+        "required": [
+          "issueKey",
+          "comment"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "transition_jira_issue",
+      "description": "查询目标 Jira Issue 的可用流转状态并切换到指定状态（支持传入状态名或 transition ID）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "issueKey": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Jira Issue Key。"
+          },
+          "transitionNameOrId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标状态名称（如 In Progress / Done）或 transition ID。"
+          }
+        },
+        "required": [
+          "issueKey",
+          "transitionNameOrId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_confluence_pages",
+      "description": "使用 CQL 查询 Confluence 页面与文档。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cql": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Confluence CQL 表达式，如 type = page AND text ~ \"架构\"。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限（1~50），默认 20。"
+          }
+        },
+        "required": [
+          "cql"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_confluence_page",
+      "description": "读取指定 Confluence 页面详情并将其 Storage 格式正文转换为简洁 Markdown。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Confluence 页面 ID。"
+          }
+        },
+        "required": [
+          "pageId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Jira / Confluence",
+      "description": "校验 Atlassian 站点与账号连通性，并提供 JQL/CQL 检索与单据流转快捷指令",
+      "icon": "icon.svg",
+      "order": 37,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Jira 与 Confluence 协同",
+            "subtitle": "配置 ATLASSIAN_BASE_URL 与 ATLASSIAN_EMAIL + ATLASSIAN_API_TOKEN（或 ATLASSIAN_PAT）。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持 Jira Cloud REST v3 与 Server/DC v2，以及 Confluence Storage 正文转 Markdown 读取。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "检索当前冲刺 Jira 任务与 PRD",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Atlassian 插件检索分配给我或当前冲刺的 Jira Issue（search_jira_issues），并联动 Confluence 查阅相关需求页面。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "atlassian-workflow",
+      "description": "指导智能体使用 Jira JQL 与 Confluence CQL 梳理需求、排查缺陷并流转研发任务状态。",
+      "content": "# Jira & Confluence 协同指南\n\n1. 先调用 `plugin_atlassian__search_jira_issues` 检索冲刺任务或未解决缺陷，并用 `get_jira_issue` 读取 ADF 描述详情与评论上下文。\n2. 关联架构或 PRD 文档时，调用 `search_confluence_pages` 与 `get_confluence_page` 提取 Markdown 正文。\n3. 需新建单据、追加评论或流转状态前，先向用户确认内容或目标状态，再调用 `create_jira_issue` / `add_jira_comment` / `transition_jira_issue`。"
+    }
+  ]
+}

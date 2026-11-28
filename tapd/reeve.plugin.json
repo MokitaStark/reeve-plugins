@@ -1,0 +1,283 @@
+{
+  "manifestVersion": 1,
+  "id": "tapd",
+  "name": "腾讯 TAPD 研发管理",
+  "version": "1.1.0",
+  "description": "接入腾讯 TAPD 开放平台 REST API（Basic Auth），提供项目迭代查询、需求（Story）与缺陷（Bug）检索、新建需求/缺陷，以及状态流转与评论写回能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:tapd"
+  ],
+  "tools": [
+    {
+      "name": "list_iterations",
+      "description": "查询指定 TAPD 项目的迭代列表与排期时间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "TAPD 项目 workspace_id；省略时读取环境变量 TAPD_WORKSPACE_ID。"
+          },
+          "status": {
+            "type": "string",
+            "description": "可选：迭代状态筛选（如 open / done）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_stories",
+      "description": "检索 TAPD 项目中的需求（Story）列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "TAPD 项目 workspace_id；省略时读取环境变量 TAPD_WORKSPACE_ID。"
+          },
+          "name": {
+            "type": "string",
+            "description": "可选：按需求标题关键字过滤。"
+          },
+          "status": {
+            "type": "string",
+            "description": "可选：需求状态过滤。"
+          },
+          "owner": {
+            "type": "string",
+            "description": "可选：处理人名称过滤。"
+          },
+          "iterationId": {
+            "type": "string",
+            "description": "可选：所属迭代 ID。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_bugs",
+      "description": "检索 TAPD 项目中的缺陷（Bug）列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "TAPD 项目 workspace_id；省略时读取环境变量 TAPD_WORKSPACE_ID。"
+          },
+          "title": {
+            "type": "string",
+            "description": "可选：缺陷标题关键字过滤。"
+          },
+          "status": {
+            "type": "string",
+            "description": "可选：缺陷状态过滤。"
+          },
+          "currentOwner": {
+            "type": "string",
+            "description": "可选：当前处理人。"
+          },
+          "severity": {
+            "type": "string",
+            "description": "可选：严重程度过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_story",
+      "description": "在指定 TAPD 项目新建一条需求（Story）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "TAPD 项目 workspace_id；省略时读取 TAPD_WORKSPACE_ID。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "需求标题。"
+          },
+          "description": {
+            "type": "string",
+            "description": "可选：需求详细描述。"
+          },
+          "owner": {
+            "type": "string",
+            "description": "可选：处理人。"
+          },
+          "priority": {
+            "type": "string",
+            "description": "可选：优先级。"
+          },
+          "iterationId": {
+            "type": "string",
+            "description": "可选：关联迭代 ID。"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_bug",
+      "description": "在指定 TAPD 项目新建一条缺陷单（Bug）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workspaceId": {
+            "type": "string",
+            "description": "TAPD 项目 workspace_id；省略时读取 TAPD_WORKSPACE_ID。"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "缺陷标题。"
+          },
+          "description": {
+            "type": "string",
+            "description": "可选：复现步骤与详情描述。"
+          },
+          "currentOwner": {
+            "type": "string",
+            "description": "可选：当前处理人。"
+          },
+          "severity": {
+            "type": "string",
+            "description": "可选：严重程度（如 normal / serious / fatal）。"
+          },
+          "priority": {
+            "type": "string",
+            "description": "可选：优先级。"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_work_item",
+      "description": "更新 TAPD 需求（story）或缺陷（bug）的状态与处理人，并可选追加一条评论记录。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entryType": {
+            "type": "string",
+            "enum": [
+              "story",
+              "bug"
+            ],
+            "description": "单据类型：story（需求）或 bug（缺陷）。"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "需求或缺陷的 ID。"
+          },
+          "workspaceId": {
+            "type": "string",
+            "description": "TAPD 项目 workspace_id；省略时读取 TAPD_WORKSPACE_ID。"
+          },
+          "status": {
+            "type": "string",
+            "description": "可选：更新后的状态标识。"
+          },
+          "owner": {
+            "type": "string",
+            "description": "可选：更新后的处理人。"
+          },
+          "comment": {
+            "type": "string",
+            "description": "可选：同步写入一条单据评论。"
+          }
+        },
+        "required": [
+          "entryType",
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "腾讯 TAPD",
+      "description": "检查 TAPD API 凭据就绪态并查询当前项目迭代与需求缺陷",
+      "icon": "icon.svg",
+      "order": 38,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "腾讯 TAPD 研发管理",
+            "subtitle": "配置 TAPD_API_USER、TAPD_API_PASSWORD 与默认项目 TAPD_WORKSPACE_ID。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持检索迭代、需求（Story）与缺陷（Bug），新建研发单据，并在提交代码后更新单据状态与评论。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "拉取当前迭代需求与缺陷",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 TAPD 插件的 list_iterations、search_stories 与 search_bugs 拉取当前项目未完成需求与缺陷摘要。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "tapd-agile-workflow",
+      "description": "指导智能体对接腾讯 TAPD 迭代管理、排查缺陷并在开发完成后流转需求与缺陷状态。",
+      "content": "# 腾讯 TAPD 协同指南\n\n1. 先调用 `plugin_tapd__list_iterations` 与 `search_stories` / `search_bugs` 获取当前迭代上下文与缺陷描述。\n2. 排查修复代码前核对复现步骤与优先级；若缺少细节可查阅关联的腾讯文档链接。\n3. 需新建单据或更新状态/评论时，先向用户确认，再调用 `create_story` / `create_bug` / `update_work_item`。"
+    }
+  ]
+}

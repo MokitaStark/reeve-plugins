@@ -1,0 +1,137 @@
+{
+  "manifestVersion": 1,
+  "id": "slack",
+  "name": "Slack 消息协同",
+  "version": "1.1.0",
+  "description": "接入 Slack Web API，提供频道列表查询、历史消息读取与消息/线程回复发送能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:slack"
+  ],
+  "tools": [
+    {
+      "name": "list_channels",
+      "description": "列出 Slack 机器人可访问的公开或私有频道。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "types": {
+            "type": "string",
+            "description": "频道类型，默认 public_channel,private_channel。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回条数上限，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_messages",
+      "description": "读取指定 Slack 频道的最近消息记录。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Slack 频道 ID（如 C01234567）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "required": [
+          "channel"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "post_message",
+      "description": "向指定 Slack 频道或消息线程发送通知。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Slack 频道 ID。"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "消息正文（支持 Slack mrkdwn）。"
+          },
+          "threadTs": {
+            "type": "string",
+            "description": "可选：回复目标消息的 ts 时间戳。"
+          }
+        },
+        "required": [
+          "channel",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Slack 协同",
+      "description": "同步 Slack 频道列表并快速读取讨论或发送通知",
+      "icon": "icon.svg",
+      "order": 26,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Slack 消息协同",
+            "subtitle": "配置环境变量 SLACK_BOT_TOKEN 即可浏览频道与发送进度通知。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持查询公开/私有频道列表、读取故障讨论历史消息及回复指定线程。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "汇总 Slack 频道近期讨论",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Slack 插件列出可访问频道，读取核心研发频道的近期消息并汇总待跟进事项。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "slack-collab-workflow",
+      "description": "指导智能体通过 Slack 获取上下文讨论并发送研发进度通知。",
+      "content": "# Slack 协同指南\n\n1. 先调用 `plugin_slack__list_channels` 定位目标频道 ID。\n2. 使用 `read_messages` 了解故障或需求讨论上下文。\n3. 发送团队通知或任务汇报前确认目标频道与正文内容。"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "manifestVersion": 1,
+  "id": "browser-probe",
+  "name": "浏览器页面探针",
+  "version": "1.1.0",
+  "description": "面向本地 Web 服务与线上页面的只读探针（自动探测本机 Chrome/Chromium 无头模式，无浏览器时平滑降级为 HTTP + HTML 诊断），支持采集页面标题、Console 报错与工作区截图保存。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:http",
+    "process:browser",
+    "fs:project-write"
+  ],
+  "tools": [
+    {
+      "name": "probe_page",
+      "description": "探测指定 URL 的 HTTP 状态、页面标题、关键 Meta 与 DOM/Console 异常（优先使用本机无头 Chrome，否则使用 HTTP 探针）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要探测的完整 http/https URL。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 30000,
+            "description": "超时毫秒数，默认 10000。"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "capture_screenshot",
+      "description": "使用本机无头 Chrome/Chromium 将目标页面截图保存到项目 .reeve/screenshots/ 目录。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 URL。"
+          },
+          "filename": {
+            "type": "string",
+            "description": "可选：输出文件名（如 home.png）。"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 320,
+            "maximum": 3840,
+            "description": "视口宽度，默认 1280。"
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 240,
+            "maximum": 2160,
+            "description": "视口高度，默认 800。"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "browser-probe-workflow",
+      "description": "指导智能体在启动本地开发服务后验证页面渲染与基础可用性。",
+      "content": "# 浏览器探针使用指南\n\n1. 启动本地 Web 服务后，先调用 `plugin_browser_probe__probe_page` 检查 HTTP 状态、标题与 DOM 渲染内容。\n2. 需要视觉留档时调用 `capture_screenshot`，截图会安全存放在项目 `.reeve/screenshots/` 目录。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "页面探针",
+      "description": "快速探测本地开发服务或线上页面状态、标题与控制台异常",
+      "icon": "icon.svg",
+      "order": 22,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "检查 HTTP 状态、DOM 标题与页面截图",
+        "children": [
+          {
+            "type": "button",
+            "label": "探测本地开发页面",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 browser-probe 插件探测当前本地开发服务页面的状态、标题与前端报错。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

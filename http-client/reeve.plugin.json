@@ -1,0 +1,326 @@
+{
+  "manifestVersion": 1,
+  "id": "http-client",
+  "name": "HTTP 接口调试",
+  "version": "1.1.0",
+  "description": "面向 REST 与 GraphQL 的接口调试插件：支持 GET/HEAD 只读探测、全方法 HTTP 请求、OpenAPI 文档摘要、环境预设（${ENV} 占位符）及请求/响应凭据脱敏。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:http",
+    "fs:project-config",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "list_profiles",
+      "description": "列出当前项目的 HTTP 接口环境预设（含 baseUrl 与脱敏默认请求头）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "save_profile",
+      "description": "保存或切换项目的 HTTP 环境预设（如 local、staging）；凭据请使用 ${ENV_VAR} 占位符，避免明文写入配置文件。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "minLength": 1,
+            "description": "环境预设名称，如 local、staging。"
+          },
+          "baseUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "基础 URL，如 http://127.0.0.1:8791。"
+          },
+          "headers": {
+            "type": "object",
+            "description": "可选：默认请求头对象，值支持 ${ENV_VAR} 环境变量引用。"
+          },
+          "persist": {
+            "type": "boolean",
+            "description": "是否保存到项目 .reeve/http.json，默认 false。"
+          }
+        },
+        "required": [
+          "profile",
+          "baseUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get",
+      "description": "发送只读 HTTP GET 或 HEAD 请求并返回状态码、耗时、脱敏响应头与结构化响应体。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "完整 http(s):// 地址，或配合 profile 使用的相对路径（如 /api/health）。"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "HEAD"
+            ],
+            "description": "只读 HTTP 方法，默认 GET。"
+          },
+          "profile": {
+            "type": "string",
+            "description": "可选：引用的环境预设名称。"
+          },
+          "query": {
+            "type": "object",
+            "description": "可选：URL 查询参数键值对。"
+          },
+          "headers": {
+            "type": "object",
+            "description": "可选：附加请求头，值支持 ${ENV_VAR} 占位符。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 25000,
+            "description": "超时毫秒数，默认 10000。"
+          },
+          "maxBytes": {
+            "type": "integer",
+            "minimum": 512,
+            "maximum": 262144,
+            "description": "响应体最大读取字节数，默认 65536。"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "request",
+      "description": "发送完整 HTTP 请求（GET/POST/PUT/PATCH/DELETE/OPTIONS/HEAD），支持 JSON、表单或文本请求体。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "HEAD",
+              "OPTIONS",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "description": "HTTP 方法，默认 GET。"
+          },
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "完整 http(s):// 地址，或配合 profile 使用的相对路径。"
+          },
+          "profile": {
+            "type": "string",
+            "description": "可选：引用的环境预设名称。"
+          },
+          "query": {
+            "type": "object",
+            "description": "可选：URL 查询参数。"
+          },
+          "headers": {
+            "type": "object",
+            "description": "可选：附加请求头，值支持 ${ENV_VAR} 占位符。"
+          },
+          "json": {
+            "description": "可选：JSON 请求体（任意 JSON 值，自动设置 Content-Type: application/json）。"
+          },
+          "form": {
+            "type": "object",
+            "description": "可选：application/x-www-form-urlencoded 表单键值对。"
+          },
+          "body": {
+            "type": "string",
+            "description": "可选：原始文本请求体。"
+          },
+          "followRedirects": {
+            "type": "boolean",
+            "description": "是否自动跟随重定向，默认 true。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 25000,
+            "description": "超时毫秒数，默认 15000。"
+          },
+          "maxBytes": {
+            "type": "integer",
+            "minimum": 512,
+            "maximum": 262144,
+            "description": "响应体最大读取字节数，默认 65536。"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "graphql",
+      "description": "向 GraphQL 端点发送 Query 或 Mutation 请求并返回结构化 data 与 errors。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GraphQL 端点 URL 或相对路径。"
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "GraphQL 查询或变更文本。"
+          },
+          "variables": {
+            "type": "object",
+            "description": "可选：GraphQL 变量对象。"
+          },
+          "operationName": {
+            "type": "string",
+            "description": "可选：操作名称。"
+          },
+          "profile": {
+            "type": "string",
+            "description": "可选：引用的环境预设名称。"
+          },
+          "headers": {
+            "type": "object",
+            "description": "可选：附加请求头，支持 ${ENV_VAR}。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 25000,
+            "description": "超时毫秒数，默认 15000。"
+          }
+        },
+        "required": [
+          "url",
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_openapi",
+      "description": "从 HTTP URL 或项目工作区相对 JSON 文件读取 OpenAPI / Swagger 规范并生成精简接口端点目录。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "OpenAPI JSON 的 http(s):// 地址，或项目内相对文件路径（如 docs/openapi.json）。"
+          },
+          "profile": {
+            "type": "string",
+            "description": "可选：当 source 为相对 URL 路径时引用的环境预设。"
+          },
+          "filter": {
+            "type": "string",
+            "description": "可选：按路径、tag 或摘要关键字过滤端点。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最多返回的端点条数，默认 60。"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "http-api-testing",
+      "description": "使用 Reeve HTTP 接口调试插件探测健康检查、阅读 OpenAPI 契约与安全传递鉴权头的操作指南。",
+      "content": "# HTTP 接口调试指引\n\n1. **只读优先**：探测 `/health`、读取列表或阅读 `openapi.json` 时，优先使用 `plugin_http_client__get` 与 `plugin_http_client__inspect_openapi`（在 `plan` 模式下即可执行）。\n2. **环境变量引用**：保存环境预设（`save_profile`）时，鉴权头请写成 `\"Authorization\": \"Bearer ${API_TOKEN}\"`，不要在配置文件中保存真实令牌。\n3. **控制输出体积**：查询大列表时配合 `query` 分页参数或调整 `maxBytes`，避免响应截断。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "HTTP 调试",
+      "description": "查看环境预设与 OpenAPI 规范，支持快速探测本地或远端只读接口",
+      "icon": "icon.svg",
+      "order": 12,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "HTTP 接口调试",
+            "subtitle": "安全管理 REST / GraphQL 环境预设与 OpenAPI 端点目录",
+            "tone": "subtle",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "面板支持扫描项目环境预设与本地 OpenAPI 文档，并自动对敏感响应头与令牌执行脱敏。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "row",
+                "gap": 8,
+                "wrap": true,
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "查看接口环境预设",
+                    "variant": "primary",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_http_client__list_profiles 查看当前项目的 HTTP 环境预设配置。"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "解析 OpenAPI 规范",
+                    "variant": "quiet",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请使用 plugin_http_client__inspect_openapi 解析工作区中的 OpenAPI/Swagger 文档并列出核心接口。"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

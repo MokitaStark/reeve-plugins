@@ -1,0 +1,196 @@
+{
+  "manifestVersion": 1,
+  "id": "dingtalk",
+  "name": "钉钉协同连接",
+  "version": "1.1.0",
+  "description": "接入钉钉加签群机器人 Webhook（HMAC-SHA256）与钉钉新版 OpenAPI v1.0，提供群消息通知、用户待办事项查询与创建以及企业内部机器人群发消息能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:dingtalk"
+  ],
+  "tools": [
+    {
+      "name": "send_webhook_message",
+      "description": "通过钉钉群自定义机器人 Webhook 发送文本或 Markdown 通知（配置 DINGTALK_WEBHOOK_SECRET 时自动计算 HMAC-SHA256 加签）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "消息正文内容。"
+          },
+          "title": {
+            "type": "string",
+            "description": "可选：Markdown 模式标题（传入 title 时默认按 markdown 发送，除非显式传 msgType=\"text\"）。"
+          },
+          "msgType": {
+            "type": "string",
+            "enum": [
+              "text",
+              "markdown"
+            ],
+            "description": "消息类型，默认当有 title 时为 markdown，否则 text。"
+          },
+          "atMobiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：需 @ 的成员手机号列表。"
+          },
+          "isAtAll": {
+            "type": "boolean",
+            "description": "可选：是否 @ 所有人。"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_todos",
+      "description": "查询指定钉钉用户的组织内待办任务列表（需 DINGTALK_APP_KEY 与 DINGTALK_APP_SECRET）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "unionId": {
+            "type": "string",
+            "description": "目标用户 unionId；省略时读取环境变量 DINGTALK_UNION_ID。"
+          },
+          "isDone": {
+            "type": "boolean",
+            "description": "可选：筛选是否已完成。"
+          },
+          "nextToken": {
+            "type": "string",
+            "description": "可选：分页游标。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_todo",
+      "description": "为指定钉钉用户创建一条新的待办任务。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "description": "待办标题。"
+          },
+          "description": {
+            "type": "string",
+            "description": "可选：待办详情说明。"
+          },
+          "dueTimeMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：截止时间（毫秒时间戳）。"
+          },
+          "unionId": {
+            "type": "string",
+            "description": "目标用户 unionId；省略时读取 DINGTALK_UNION_ID。"
+          }
+        },
+        "required": [
+          "subject"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "send_robot_group_message",
+      "description": "通过钉钉开放平台企业内部机器人（v1.0/robot/groupMessages/send）向指定群发送消息。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "openConversationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标钉钉群 openConversationId。"
+          },
+          "robotCode": {
+            "type": "string",
+            "minLength": 1,
+            "description": "机器人编码 robotCode。"
+          },
+          "msgKey": {
+            "type": "string",
+            "description": "消息模板 key，默认 sampleText。"
+          },
+          "msgParam": {
+            "type": [
+              "string",
+              "object"
+            ],
+            "description": "消息模板参数（JSON 字符串或对象）。"
+          }
+        },
+        "required": [
+          "openConversationId",
+          "robotCode",
+          "msgParam"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "钉钉协同",
+      "description": "检查钉钉加签机器人与开放平台应用状态，同步待办事项并发送研发通知",
+      "icon": "icon.svg",
+      "order": 36,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "钉钉协同连接",
+            "subtitle": "支持加签群机器人 Webhook 与钉钉新版 OpenAPI v1.0（DINGTALK_APP_KEY / DINGTALK_APP_SECRET）。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "自动计算 HMAC-SHA256 加签并发送群通知，或接入企业应用查询/创建用户待办与群发机器人消息。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "起草钉钉研发播报或创建待办",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请梳理本次迭代进度或待排查事项，起草钉钉群通知或待办清单，经我确认后调用钉钉插件同步。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "dingtalk-collab-workflow",
+      "description": "指导智能体在钉钉中发送加签群通知、查看用户待办与跟进任务同步。",
+      "content": "# 钉钉协同指南\n\n1. 发送群通知（构建结果、上线公告等）前先整理内容并向用户确认，再调用 `plugin_dingtalk__send_webhook_message` 或 `send_robot_group_message`。\n2. 需同步个人或团队后续待办时，先用 `list_todos` 避免重复，确认后再调用 `create_todo`。"
+    }
+  ]
+}

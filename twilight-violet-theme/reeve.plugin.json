@@ -1,0 +1,59 @@
+{
+  "manifestVersion": 1,
+  "id": "twilight-violet-theme",
+  "name": "暮光星紫",
+  "version": "1.0.0",
+  "kind": "theme",
+  "author": "Reeve Official",
+  "description": "克制静谧的暮光薰衣紫渐变主题，兼顾夜间深邃星空紫与日间丁香浅雾质感。",
+  "themes": [
+    {
+      "id": "twilight-violet",
+      "name": "暮光薰衣",
+      "light": {
+        "background": "#F4F0FF",
+        "gradientFrom": "#F9F6FF",
+        "gradientTo": "#E2D7FF",
+        "ambientGlow": "#A78BFA33",
+        "ambientGlowSecondary": "#818CF824",
+        "surface": "#FFFFFFDB",
+        "surfaceHover": "#EFE9FF",
+        "surfacePressed": "#E4DAFF",
+        "border": "#D3C5FA",
+        "text": "#1B1233",
+        "textMuted": "#584A7D",
+        "accent": "#6D28D9",
+        "accentHover": "#5B21B6",
+        "accentPressed": "#4C1D95",
+        "accentText": "#FFFFFF",
+        "focus": "#7C3AED",
+        "selection": "#7C3AED24",
+        "success": "#0F8A61",
+        "warning": "#B4690E",
+        "danger": "#D1344A"
+      },
+      "dark": {
+        "background": "#110D21",
+        "gradientFrom": "#0D0A1A",
+        "gradientTo": "#231943",
+        "ambientGlow": "#8B5CF62E",
+        "ambientGlowSecondary": "#6366F124",
+        "surface": "#1B1532E0",
+        "surfaceHover": "#241C42",
+        "surfacePressed": "#2E2454",
+        "border": "#392D66",
+        "text": "#F5F2FF",
+        "textMuted": "#A59AC7",
+        "accent": "#A78BFA",
+        "accentHover": "#C4B5FD",
+        "accentPressed": "#8B5CF6",
+        "accentText": "#140B29",
+        "focus": "#A78BFA",
+        "selection": "#A78BFA38",
+        "success": "#34D399",
+        "warning": "#FBBF24",
+        "danger": "#FB7185"
+      }
+    }
+  ]
+}

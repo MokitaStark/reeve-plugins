@@ -1,0 +1,59 @@
+{
+  "manifestVersion": 1,
+  "id": "sunset-amber-theme",
+  "name": "落日鎏金",
+  "version": "1.0.0",
+  "kind": "theme",
+  "author": "Reeve Official",
+  "description": "温润暖杏与暮色琥珀渐变主题，带来纸感阅读的柔和暖意。",
+  "themes": [
+    {
+      "id": "sunset-amber",
+      "name": "暖杏落霞",
+      "light": {
+        "background": "#FDF5EA",
+        "gradientFrom": "#FFFBF4",
+        "gradientTo": "#FBE3C6",
+        "ambientGlow": "#F59E0B30",
+        "ambientGlowSecondary": "#FB923C24",
+        "surface": "#FFFFFFDB",
+        "surfaceHover": "#FBF0E1",
+        "surfacePressed": "#F6E3CA",
+        "border": "#ECD3B4",
+        "text": "#2B1A0C",
+        "textMuted": "#73543A",
+        "accent": "#C2610C",
+        "accentHover": "#9A4A08",
+        "accentPressed": "#7C3A06",
+        "accentText": "#FFFFFF",
+        "focus": "#D97706",
+        "selection": "#D9770624",
+        "success": "#0F8A61",
+        "warning": "#B4690E",
+        "danger": "#C8283B"
+      },
+      "dark": {
+        "background": "#1A120B",
+        "gradientFrom": "#150E08",
+        "gradientTo": "#342010",
+        "ambientGlow": "#F59E0B2C",
+        "ambientGlowSecondary": "#EA580C22",
+        "surface": "#261A11E0",
+        "surfaceHover": "#332317",
+        "surfacePressed": "#422E1E",
+        "border": "#4E3724",
+        "text": "#FDF5EC",
+        "textMuted": "#C4A488",
+        "accent": "#F59E0B",
+        "accentHover": "#FBBF24",
+        "accentPressed": "#D97706",
+        "accentText": "#1C1105",
+        "focus": "#FBBF24",
+        "selection": "#F59E0B36",
+        "success": "#34D399",
+        "warning": "#FBBF24",
+        "danger": "#FB7185"
+      }
+    }
+  ]
+}

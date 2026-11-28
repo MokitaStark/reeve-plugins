@@ -1,0 +1,321 @@
+{
+  "manifestVersion": 1,
+  "id": "godot",
+  "name": "Godot 引擎",
+  "version": "1.1.0",
+  "description": "面向 Godot 3/4 工程的官方插件：解析 project.godot、export_presets.cfg 与 .tscn 场景节点/信号树，提供零依赖 res:// 引用与 class_name 静态校验，探测本机 Godot CLI 并支持无头脚本检查、GUT/GdUnit4 测试与导出构建。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "fs:project-config",
+    "process:godot"
+  ],
+  "tools": [
+    {
+      "name": "detect_project",
+      "description": "识别当前工作区的 project.godot 工程，解析项目名称、Godot 版本/渲染器特性、主场景、Autoload 单例、Input 动作、插件（含 GUT/GdUnit4 探测）及 export_presets.cfg 导出预设。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：Godot 工程相对项目根目录的子目录；留空时自动在根目录及一级子目录探测。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "discover_editors",
+      "description": "跨平台探测本机受信任目录与环境变量 GODOT_BIN 安装的 Godot 3/4 可执行程序，并查询 --version 版本与 Mono/C# 支持状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "connect",
+      "description": "设置当前会话的 Godot CLI 可执行路径或工程子目录配置，并可选择持久化到 .reeve/godot.json。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "godotBin": {
+            "type": "string",
+            "description": "Godot 可执行文件路径（或 macOS .app 包路径）。"
+          },
+          "projectSubDir": {
+            "type": "string",
+            "description": "Godot 工程相对于工作区根目录的子目录（默认 .）。"
+          },
+          "persist": {
+            "type": "boolean",
+            "description": "是否保存到项目 .reeve/godot.json，默认 false。"
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "设为 true 时清除自定义配置并恢复自动发现。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_project_files",
+      "description": "跳过 .godot/.import/bin/obj 等缓存目录，列出 Godot 工程中的 .gd 脚本、.cs 脚本、.tscn 场景、.tres 资源、.gdshader 着色器、.gdextension 与 addons。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：Godot 工程子目录。"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "all",
+              "scripts",
+              "scenes",
+              "resources",
+              "shaders",
+              "addons"
+            ],
+            "description": "文件类别过滤，默认 all。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "每类返回条目上限，默认 150。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_scene",
+      "description": "只读解析 Godot 文本场景文件（.tscn），提取外部资源（脚本/子场景）、节点层级树（类型、挂载脚本、所属分组）与信号连接（signal/from/to/method）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": ".tscn 场景文件相对于工作区根目录（或 res://）的路径。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：Godot 工程子目录（传入 res:// 路径时用于定位工程根）。"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "lint_project_references",
+      "description": "无需启动 Godot 二进制的纯只读静态完整性校验：检查 project.godot、.tscn/.tres 外部资源与 .gd preload/load 中断链的 res:// 路径、重复 class_name 定义以及 .tscn 中失效的信号节点路径。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：Godot 工程子目录。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_logs",
+      "description": "只读分析 Godot 运行日志（支持工作区内指定 logPath，或自动读取本机 Godot app_userdata/<ProjectName>/logs/godot.log），提取 SCRIPT ERROR、Parse Error、ERROR、WARNING 与最近日志尾部。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "logPath": {
+            "type": "string",
+            "description": "可选：工作区内日志相对路径；留空时读取本机 Godot 默认用户日志目录。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：Godot 工程子目录。"
+          },
+          "tailLines": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1000,
+            "description": "返回的末尾日志行数，默认 120。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "check_scripts",
+      "description": "调用本机 Godot CLI（--headless --check-only）校验指定 .gd 脚本或整个工程加载时的 GDScript 语法与解析错误。",
+      "readOnly": false,
+      "timeoutMs": 120000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scriptPaths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：待检查的脚本路径列表（如 scripts/player.gd 或 res://scripts/player.gd）；留空时检查工程自动扫描的脚本或启动加载检查。"
+          },
+          "godotBin": {
+            "type": "string",
+            "description": "可选：覆盖使用的 Godot CLI 路径。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：Godot 工程子目录。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 5000,
+            "maximum": 300000,
+            "description": "超时时间（毫秒），默认 60000。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_tests",
+      "description": "自动识别项目内的 GUT（addons/gut）或 GdUnit4（addons/gdUnit4）框架，或运行指定测试场景/脚本，在 --headless 模式下返回结构化测试通过/失败统计。",
+      "readOnly": false,
+      "timeoutMs": 300000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "framework": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "gut",
+              "gdunit4",
+              "scene",
+              "script"
+            ],
+            "description": "测试执行模式，默认 auto（自动识别 GUT / GdUnit4）。"
+          },
+          "target": {
+            "type": "string",
+            "description": "可选：测试目录、测试场景（.tscn）或测试脚本（.gd）路径。"
+          },
+          "godotBin": {
+            "type": "string",
+            "description": "可选：覆盖使用的 Godot CLI 路径。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：Godot 工程子目录。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 5000,
+            "maximum": 600000,
+            "description": "超时时间（毫秒），默认 180000。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "export_build",
+      "description": "校验 export_presets.cfg 中的导出预设后，以 --headless 模式调用 Godot 导出包或可执行构建（输出路径严格限制在工作区内）。",
+      "readOnly": false,
+      "timeoutMs": 300000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": "string",
+            "minLength": 1,
+            "description": "export_presets.cfg 中配置的预设名称。"
+          },
+          "outputPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "工作区内的导出目标文件相对路径（如 build/game.pck 或 build/Game.x86_64）。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "release",
+              "debug",
+              "pack"
+            ],
+            "description": "导出模式，默认 release。"
+          },
+          "godotBin": {
+            "type": "string",
+            "description": "可选：覆盖使用的 Godot CLI 路径。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：Godot 工程子目录。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 5000,
+            "maximum": 600000,
+            "description": "超时时间（毫秒），默认 240000。"
+          }
+        },
+        "required": [
+          "preset",
+          "outputPath"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "godot-project-workflow",
+      "description": "Godot 3/4 工程规范：project.godot 配置、.tscn 场景树与信号约定、GDScript 2.0 类型安全、res:// 静态校验与 GUT/GdUnit4 无头测试。",
+      "content": "# Godot 工程协作与验证规范\n\n## 1. 先探查工程与场景结构\n- 优先调用 `plugin_godot__detect_project` 查看 Godot 版本、渲染器（Forward Plus / Mobile / GL Compatibility）、Autoload 单例、Input 映射与导出预设。\n- 阅读或修改场景前，调用 `plugin_godot__inspect_scene` 把握 `.tscn` 节点父子层级、外挂脚本与信号连接（`[connection]`），避免破坏节点路径。\n\n## 2. 路径引用与 GDScript 2.0 规范\n- 所有工程内资源引用统一使用 `res://...`；重构或移动文件后，务必运行 `plugin_godot__lint_project_references` 检查是否有断链的 `res://` 引用、重复 `class_name` 或失效的信号节点路径。\n- Godot 4 中注意使用 `@export`、`@onready`、`super()`、`await`（替代 Godot 3 的 `export`/`onready`/`.call`/`yield`），并尽量补充静态类型注解。\n\n## 3. 校验与无头测试\n- 若本机已安装 Godot CLI，可通过 `plugin_godot__check_scripts` 检查脚本解析错误；使用 `plugin_godot__run_tests` 自动调用 GUT 或 GdUnit4 执行真实无头测试。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Godot 引擎",
+      "description": "自动解析 project.godot、主场景配置与 res:// 静态引用完整性",
+      "icon": "icon.svg",
+      "order": 31,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "解析 project.godot / .tscn 信号树与 res:// 引用校验",
+        "children": [
+          {
+            "type": "button",
+            "label": "检查 Godot 场景与 res:// 引用",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 godot 插件探测当前 Godot 工程配置，并运行 lint_project_references 检查是否存在失效的 res:// 引用或信号连接。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

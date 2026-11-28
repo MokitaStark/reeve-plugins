@@ -1,0 +1,308 @@
+{
+  "manifestVersion": 1,
+  "id": "vercel",
+  "name": "Vercel 部署连接",
+  "version": "1.1.0",
+  "description": "接入 Vercel REST API 与本地 .vercel/project.json 配置，提供项目查询、部署状态监控、构建日志排查、环境变量元数据检查（自动脱敏）以及受控重部署能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:vercel",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "list_projects",
+      "description": "列出当前 Vercel 账号或团队下的项目列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "可选：按项目名称关键字过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          },
+          "teamId": {
+            "type": "string",
+            "description": "可选：Vercel Team ID（未传时尝试读取 .vercel/project.json 的 orgId 或 VERCEL_ORG_ID）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_project",
+      "description": "获取 Vercel 项目详情、关联 Git 仓库与生产域名（未传 projectId 时自动读取项目目录 .vercel/project.json）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Vercel 项目 ID 或名称。"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_deployments",
+      "description": "列出项目的最近部署记录，支持按环境（production/preview）与构建状态过滤。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：项目 ID；省略时自动从 .vercel/project.json 读取。"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "production",
+              "preview"
+            ],
+            "description": "可选：部署目标环境。"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "BUILDING",
+              "ERROR",
+              "INITIALIZING",
+              "QUEUED",
+              "READY",
+              "CANCELED"
+            ],
+            "description": "可选：部署状态过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 15。"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_deployment",
+      "description": "查看指定部署的详细信息、Git 提交信息、访问 URL 与错误摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "deploymentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "部署 ID 或部署域名。"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deploymentId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_deployment_events",
+      "description": "获取指定部署的构建日志与事件流，用于只读排查构建失败原因（自动脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "deploymentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "部署 ID。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最多返回的日志行/事件数，默认 120。"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deploymentId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_env_vars",
+      "description": "只读列出项目环境变量的键名、类型与生效环境（严格脱敏，绝不返回明文值）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：项目 ID 或名称。"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "trigger_redeploy",
+      "description": "基于已有部署 ID 触发一次重新部署。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "deploymentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要重部署的源部署 ID。"
+          },
+          "name": {
+            "type": "string",
+            "description": "可选：Vercel 项目名称。"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "production",
+              "preview"
+            ],
+            "description": "可选：目标环境，默认沿用或 preview。"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deploymentId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "upsert_env_var",
+      "description": "在 Vercel 项目中新增或更新环境变量（返回值仅确认键名与目标环境，不回显明文值）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：项目 ID 或名称。"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "环境变量键名。"
+          },
+          "value": {
+            "type": "string",
+            "description": "环境变量值。"
+          },
+          "target": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "production",
+                "preview",
+                "development"
+              ]
+            },
+            "description": "生效环境列表，默认 [\"production\", \"preview\"]。"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "encrypted",
+              "plain",
+              "sensitive"
+            ],
+            "description": "存储类型，默认 encrypted。"
+          },
+          "gitBranch": {
+            "type": "string",
+            "description": "可选：仅对指定 Git 分支生效（仅 preview）。"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "vercel-deploy-workflow",
+      "description": "指导智能体安全排查 Vercel 部署失败、核对环境变量与执行受控重部署。",
+      "content": "# Vercel 部署排查与协同规范\n\n1. **项目定位**：先调用 `plugin_vercel__get_project` 确认本地 `.vercel/project.json` 绑定的项目、框架与生产域名。\n2. **失败排查**：使用 `list_deployments` 定位状态为 `ERROR` 的部署，再通过 `get_deployment` 与 `get_deployment_events` 读取构建报错日志。\n3. **安全核验**：检查环境变量时调用 `list_env_vars`（仅返回键名与目标环境，不暴露明文密钥）；写入或重部署前向用户确认影响环境。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Vercel 部署",
+      "description": "识别本地项目配置并同步最近 Vercel 部署状态与环境概览",
+      "icon": "icon.svg",
+      "order": 19,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Vercel 部署监控",
+            "subtitle": "自动读取 .vercel/project.json 并监控云端部署状态与构建日志。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请在环境变量中配置 VERCEL_TOKEN 后使用部署状态同步与构建排障能力。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "排查最近部署状态",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 vercel 插件查看当前项目最近的部署记录，若存在失败部署请提取构建错误日志分析原因。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

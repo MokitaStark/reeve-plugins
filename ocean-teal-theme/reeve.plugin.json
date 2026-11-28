@@ -1,0 +1,59 @@
+{
+  "manifestVersion": 1,
+  "id": "ocean-teal-theme",
+  "name": "碧海青澜",
+  "version": "1.0.0",
+  "kind": "theme",
+  "author": "Reeve Official",
+  "description": "清冽海盐青调渐变主题，结合深海琉璃微光，呈现舒展透亮的专注空间。",
+  "themes": [
+    {
+      "id": "ocean-teal",
+      "name": "碧海青澜",
+      "light": {
+        "background": "#EBF8FA",
+        "gradientFrom": "#F2FCFD",
+        "gradientTo": "#CBECEF",
+        "ambientGlow": "#22D3EE33",
+        "ambientGlowSecondary": "#0284C722",
+        "surface": "#FFFFFFD9",
+        "surfaceHover": "#E3F6F9",
+        "surfacePressed": "#D0EEF3",
+        "border": "#B7E1E8",
+        "text": "#0B242B",
+        "textMuted": "#3E6570",
+        "accent": "#0891B2",
+        "accentHover": "#0E7490",
+        "accentPressed": "#155E75",
+        "accentText": "#FFFFFF",
+        "focus": "#06B6D4",
+        "selection": "#0891B224",
+        "success": "#0D9488",
+        "warning": "#B4690E",
+        "danger": "#D1344A"
+      },
+      "dark": {
+        "background": "#07181C",
+        "gradientFrom": "#061418",
+        "gradientTo": "#0F343D",
+        "ambientGlow": "#06B6D42E",
+        "ambientGlowSecondary": "#38BDF820",
+        "surface": "#0D242AE0",
+        "surfaceHover": "#13313A",
+        "surfacePressed": "#1A404B",
+        "border": "#1F4854",
+        "text": "#EBFAFC",
+        "textMuted": "#88B4BE",
+        "accent": "#22D3EE",
+        "accentHover": "#67E8F9",
+        "accentPressed": "#06B6D4",
+        "accentText": "#062026",
+        "focus": "#22D3EE",
+        "selection": "#22D3EE34",
+        "success": "#2DD4BF",
+        "warning": "#FBBF24",
+        "danger": "#FB7185"
+      }
+    }
+  ]
+}

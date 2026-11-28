@@ -1,0 +1,399 @@
+{
+  "manifestVersion": 1,
+  "id": "tencent-docs",
+  "name": "腾讯文档连接",
+  "version": "1.1.0",
+  "description": "接入腾讯文档（双模式授权：支持开放平台 OAuth 2.0 自动刷新读写与本机 Chrome 微信/QQ 扫码登录只读打开链接），提供目录浏览、检索、Doc 正文 Markdown 提取、异步导出及新建/追加能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:tencent-docs",
+    "process:browser",
+    "fs:user-credentials"
+  ],
+  "tools": [
+    {
+      "name": "auth_status",
+      "description": "检查当前腾讯文档开放平台 OAuth 2.0 与浏览器扫码登录双模式授权状态（全程脱敏，不返回任何明文凭据）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "start_oauth_login",
+      "description": "发起腾讯文档开放平台 OAuth 2.0 登录流程，启动本地 127.0.0.1 回调服务并生成授权跳转链接（支持后续自动刷新令牌）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "description": "开放平台应用 Client-Id；若已在环境变量或历史配置中提供可省略。"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "开放平台应用 Client-Secret；若已在环境变量或历史配置中提供可省略。"
+          },
+          "redirectUri": {
+            "type": "string",
+            "description": "可选：自定义 OAuth 回调 URL；留空时自动绑定本地 127.0.0.1:43821/callback。"
+          },
+          "scope": {
+            "type": "string",
+            "description": "可选：申请授权范围，默认 all。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "complete_oauth_login",
+      "description": "使用授权码 code 或授权回跳后的完整回调 URL 完成 OAuth 2.0 换票并保存可自动刷新凭据。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "codeOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "OAuth 授权码 code，或浏览器回跳后的完整回调 URL。"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "可选：开放平台应用 Client-Id。"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "可选：开放平台应用 Client-Secret。"
+          },
+          "redirectUri": {
+            "type": "string",
+            "description": "可选：与发起授权时一致的回调 URL。"
+          }
+        },
+        "required": [
+          "codeOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "browser_login",
+      "description": "打开独立持久化的 Chrome/Chromium 窗口访问 docs.qq.com，供用户使用微信或 QQ 扫码登录（无需开放平台资质即可只读读取文档）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "可选：打开的腾讯文档官方页面地址，默认 https://docs.qq.com/desktop/。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "logout",
+      "description": "退出腾讯文档授权并清除本地已保存的 OAuth 凭据和/或独立浏览器扫码会话目录。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clearOAuth": {
+            "type": "boolean",
+            "description": "是否清除本地保存的 OAuth 凭据文件，默认 true。"
+          },
+          "clearBrowser": {
+            "type": "boolean",
+            "description": "是否清除独立的 Chrome 登录态目录，默认 false。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_folder",
+      "description": "列出腾讯文档云盘目录或近期可见文档（支持 OpenAPI 模式与浏览器登录态自动降级）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "目标文件夹 ID；不传或传 \"/\" 表示根目录。"
+          },
+          "listType": {
+            "type": "string",
+            "enum": [
+              "all",
+              "folder",
+              "file"
+            ],
+            "description": "可选：筛选返回类型（all / folder / file，OpenAPI 模式生效）。"
+          },
+          "sortType": {
+            "type": "string",
+            "enum": [
+              "browse",
+              "mtime",
+              "title"
+            ],
+            "description": "可选：排序方式（browse / mtime / title，OpenAPI 模式生效）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限（1~50），默认 20。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "openapi",
+              "browser"
+            ],
+            "description": "可选：鉴权模式，默认 auto（优先 OpenAPI，未配置时自动降级浏览器登录态）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_files",
+      "description": "按关键字检索腾讯文档云盘中的文档、表格与文件夹（需开放平台 OpenAPI 授权）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "搜索关键字。"
+          },
+          "start": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：分页起始偏移量，默认 0。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限（1~50），默认 20。"
+          }
+        },
+        "required": [
+          "keyword"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_file_metadata",
+      "description": "读取腾讯文档的文件元数据（支持传入 fileID、encodedID 或 https://docs.qq.com/... 链接，支持浏览器模式只读回退）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileIdOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "腾讯文档 fileID、URL 中的 encodedID 或完整 docs.qq.com 链接。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "openapi",
+              "browser"
+            ],
+            "description": "可选：鉴权模式，默认 auto。"
+          }
+        },
+        "required": [
+          "fileIdOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_doc_content",
+      "description": "读取腾讯在线文档正文并提取简洁 Markdown（有 OpenAPI 时走 Doc v3；无开放平台应用时支持通过微信/QQ 浏览器扫码登录态直接打开链接提取）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileIdOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "腾讯文档 fileID、URL 中的 encodedID 或完整 docs.qq.com 链接。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "openapi",
+              "browser"
+            ],
+            "description": "可选：鉴权模式，默认 auto（优先 OpenAPI，未配置时自动降级浏览器登录态）。"
+          }
+        },
+        "required": [
+          "fileIdOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "export_file",
+      "description": "发起腾讯文档异步导出任务，或传入 operationId 查询已有导出任务的进度与下载链接（需开放平台 OpenAPI 授权）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileIdOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "腾讯文档 fileID、URL 中的 encodedID 或完整 docs.qq.com 链接。"
+          },
+          "exportType": {
+            "type": "string",
+            "enum": [
+              "docx",
+              "xlsx",
+              "pdf",
+              "pptx",
+              "md"
+            ],
+            "description": "目标导出格式，默认 docx。"
+          },
+          "operationId": {
+            "type": "string",
+            "description": "可选：已发起导出任务的操作 ID；传入后直接查询进度而不重复创建导出任务。"
+          }
+        },
+        "required": [
+          "fileIdOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_document",
+      "description": "在腾讯文档云盘新建空白文档、表格、幻灯片或智能文档（需开放平台 OpenAPI 授权）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "新建文档标题。"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "doc",
+              "sheet",
+              "slide",
+              "smartsheet",
+              "mind",
+              "flowchart"
+            ],
+            "description": "文档品类，默认 doc。"
+          },
+          "folderId": {
+            "type": "string",
+            "description": "可选：目标父文件夹 ID；省略时创建在根目录。"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "append_doc_text",
+      "description": "向腾讯在线文档（Doc）末尾或指定索引位置原子追加文本段落（需开放平台 OpenAPI 授权）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileIdOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标腾讯文档 fileID、URL 中的 encodedID 或完整 docs.qq.com 链接。"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要插入的文本内容。"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：插入位置索引；省略时自动追加到文档末尾。"
+          }
+        },
+        "required": [
+          "fileIdOrUrl",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "腾讯文档",
+      "description": "双模式授权管理（微信/QQ 浏览器扫码登录 + OAuth 2.0 自动刷新）与云盘连通诊断",
+      "icon": "icon.svg",
+      "order": 32,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "腾讯文档连接",
+            "subtitle": "支持「微信/QQ 浏览器扫码登录（免开放平台直读链接）」与「开放平台 OAuth 2.0 自动刷新（完整读写）」。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "个人打开文档可直接扫码复用本机浏览器会话；团队协作接入开放平台后支持自动刷新令牌、搜索、导出与文档写入。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "检查腾讯文档授权并读取文档",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请先调用腾讯文档插件的 auth_status 检查当前授权模式；若尚未登录请引导我扫码，已授权则直接读取或检索文档正文。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "tencent-docs-workflow",
+      "description": "指导智能体使用双模式授权（微信/QQ 浏览器扫码或 OAuth 2.0）读取、检索或更新腾讯文档。",
+      "content": "# 腾讯文档协同指南\n\n1. 先调用 `plugin_tencent_docs__auth_status` 确认当前处于 `openapi`、`browser` 还是未授权状态。\n2. **无开放平台应用时**：可调用 `browser_login` 拉起独立 Chrome 让用户微信/QQ 扫码登录 `docs.qq.com`（登录后关闭登录窗口），随后直接将文档链接传给 `get_doc_content` / `get_file_metadata` / `list_folder` 只读读取。\n3. **已授权开放平台 OAuth 或配置环境变量时**：令牌过期前会自动通过 `refresh_token` 刷新，可使用 `search_files`、`get_doc_content`、`export_file`，以及经用户确认后的 `create_document` / `append_doc_text`。"
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+{
+  "manifestVersion": 1,
+  "id": "grafana",
+  "name": "Grafana 与 Prometheus",
+  "version": "1.1.0",
+  "description": "接入 Grafana（Cloud / 自建）与 Prometheus / Loki，提供看板与数据源列举、统一告警排查，以及支持 Grafana 数据源代理或直连端点的 PromQL 指标与 Loki LogQL 日志只读查询能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:grafana"
+  ],
+  "tools": [
+    {
+      "name": "list_dashboards",
+      "description": "检索 Grafana 看板列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "可选：看板标题关键字。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_datasources",
+      "description": "列出 Grafana 已配置的数据源及 UID / 类型（如 prometheus / loki）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_alerts",
+      "description": "查询 Grafana Alertmanager 当前触发与静默的告警实例列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "activeOnly": {
+            "type": "boolean",
+            "description": "是否仅返回激活中的告警（默认 true）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_promql",
+      "description": "执行 PromQL 指标查询（优先经 Grafana 数据源代理，未设 Grafana 时支持直连 PROMETHEUS_URL）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "PromQL 查询表达式，例如 up 或 rate(http_requests_total[5m])。"
+          },
+          "datasourceUid": {
+            "type": "string",
+            "description": "可选：Grafana Prometheus 数据源 UID；省略时自动匹配首个 prometheus 类型数据源。"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_loki",
+      "description": "执行 Loki LogQL 区间日志查询（支持 Grafana 代理或直连 LOKI_URL）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "LogQL 查询表达式，例如 {app=\"api\"} |= \"error\"。"
+          },
+          "datasourceUid": {
+            "type": "string",
+            "description": "可选：Grafana Loki 数据源 UID；省略时自动匹配首个 loki 类型数据源。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回日志行数上限，默认 50。"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Grafana 监控",
+      "description": "检查 Grafana / Prometheus / Loki 连通态与当前活跃告警列表",
+      "icon": "icon.svg",
+      "order": 44,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Grafana & Prometheus",
+            "subtitle": "配置 GRAFANA_URL + GRAFANA_TOKEN（或独立 PROMETHEUS_URL / LOKI_URL）。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持查看活跃告警、自动发现数据源并执行只读 PromQL 指标与 Loki 日志排查。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "检查 Grafana 告警并查指标/日志",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Grafana 插件的 list_alerts 与 list_datasources 检查当前触发中的告警，再用 query_promql / query_loki 排查受影响服务。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "grafana-monitoring-workflow",
+      "description": "指导智能体结合 Grafana 告警、PromQL 指标与 Loki 日志排查集群与服务故障。",
+      "content": "# Grafana & Prometheus 排障指南\n\n1. 先调用 `plugin_grafana__list_alerts` 获取当前触发中的告警名称与标签上下文。\n2. 通过 `query_promql` 核查 QPS、延迟 P99 与错误率突变曲线；通过 `query_loki` 检索匹配时间窗内的业务错误日志。\n3. 全部工具均为只读诊断，排查后直接在本地工作区修复对应问题。"
+    }
+  ]
+}

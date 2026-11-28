@@ -1,0 +1,314 @@
+{
+  "manifestVersion": 1,
+  "id": "unreal",
+  "name": "Unreal Engine（UE）",
+  "version": "1.1.0",
+  "description": "面向 Unreal Engine（UE4/UE5）工程的官方插件：识别 .uproject、Config/*.ini 与 .uplugin，解析 C++ .Build.cs/.Target.cs 模块依赖，发现本机引擎与 UBT/UAT 工具链，分析 Saved/Logs 并执行编译、Automation 测试与打包校验。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "fs:project-config",
+    "process:unreal-editor",
+    "process:ubt"
+  ],
+  "tools": [
+    {
+      "name": "detect_project",
+      "description": "识别当前工作区中的 *.uproject 工程，解析 EngineAssociation、Modules、Plugins、TargetPlatforms、Config/DefaultEngine.ini（默认地图/Lumen/Nanite/RHI）以及 .uplugin / .Target.cs 概览。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：UE 工程相对项目根目录的子目录；留空时自动探测根目录及一级子目录。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "discover_engines",
+      "description": "跨平台探测本机受信任目录、Epic Launcher 与 UE_ENGINE_ROOT 配置的 Unreal Engine 4/5 根目录、Build.version 版本号，以及工具链可用状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：用于核对 EngineAssociation 的 UE 工程子目录。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "connect",
+      "description": "设置当前会话的 Unreal Engine 根目录或工程子目录配置，并可选择持久化到 .reeve/unreal.json。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "engineRoot": {
+            "type": "string",
+            "description": "Unreal Engine 安装根目录路径（包含 Engine/ 子目录）。"
+          },
+          "projectSubDir": {
+            "type": "string",
+            "description": "UE 工程相对于工作区根目录的子目录（默认 .）。"
+          },
+          "persist": {
+            "type": "boolean",
+            "description": "是否保存到项目 .reeve/unreal.json，默认 false。"
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "设为 true 时清除自定义配置并恢复自动发现。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_modules",
+      "description": "跳过 Intermediate/Saved/Binaries/DerivedDataCache 等缓存目录，解析 C++ .Build.cs 模块依赖与 .Target.cs 目标配置，列出 C++ 源码、.uplugin 插件及 Content 地图/资产统计。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：UE 工程子目录。"
+          },
+          "includeContentMaps": {
+            "type": "boolean",
+            "description": "是否列出 Content/ 下的 .umap 关卡列表，默认 true。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "源码文件返回上限，默认 150。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "lint_project_integrity",
+      "description": "无需启动 UE 即可静态检查工程完整性：校验 .uproject 模块与 .Build.cs 对齐、DefaultEngine.ini 默认关卡是否存在，以及 UCLASS/USTRUCT 头文件的 *.generated.h 顺序与 GENERATED_BODY() 规范。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：UE 工程子目录。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_logs",
+      "description": "只读分析 Saved/Logs/*.log（默认自动定位最新日志文件），结构化提取编译错误、Fatal error、Ensure 断言、Automation 测试输出与日志尾部。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "logPath": {
+            "type": "string",
+            "description": "可选：工作区内日志相对路径（如 Saved/Logs/MyGame.log）；留空时自动选择最新修改的 Saved/Logs/*.log。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：UE 工程子目录。"
+          },
+          "tailLines": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1000,
+            "description": "返回的末尾行数，默认 120。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "build_target",
+      "description": "调用 UnrealBuildTool（Build.sh / Build.bat）编译指定 Target（如 MyGameEditor）、平台与配置，解析编译器错误与警告诊断。",
+      "readOnly": false,
+      "timeoutMs": 300000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "Target 名称（如 MyGameEditor）；留空时自动从 Source/*.Target.cs 推断 Editor Target。"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "Mac",
+              "Win64",
+              "Linux"
+            ],
+            "description": "目标编译平台，默认按当前操作系统推断。"
+          },
+          "configuration": {
+            "type": "string",
+            "enum": [
+              "Development",
+              "DebugGame",
+              "Shipping",
+              "Test"
+            ],
+            "description": "构建配置，默认 Development。"
+          },
+          "engineRoot": {
+            "type": "string",
+            "description": "可选：覆盖使用的 Unreal Engine 根目录。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：UE 工程子目录。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 5000,
+            "maximum": 600000,
+            "description": "超时时间（毫秒），默认 240000。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_automation_tests",
+      "description": "以无头模式（-nullrhi -unattended）调用 UnrealEditor-Cmd 执行 Automation 测试，并解析生成的测试报告或控制台测试结果。",
+      "readOnly": false,
+      "timeoutMs": 300000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "testFilter": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Automation 测试过滤前缀（如 Project.Gameplay 或 System.Core）。"
+          },
+          "engineRoot": {
+            "type": "string",
+            "description": "可选：覆盖使用的 Unreal Engine 根目录。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：UE 工程子目录。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 5000,
+            "maximum": 600000,
+            "description": "超时时间（毫秒），默认 240000。"
+          }
+        },
+        "required": [
+          "testFilter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_uat",
+      "description": "调用 RunUAT 执行 BuildCookRun 打包校验（归档目录严格限制在工作区内），返回执行状态与错误摘要。",
+      "readOnly": false,
+      "timeoutMs": 300000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "targetPlatform": {
+            "type": "string",
+            "enum": [
+              "Mac",
+              "Win64",
+              "Linux",
+              "Android",
+              "IOS"
+            ],
+            "description": "目标打包平台，默认按当前主机平台推断。"
+          },
+          "configuration": {
+            "type": "string",
+            "enum": [
+              "Development",
+              "DebugGame",
+              "Shipping"
+            ],
+            "description": "构建配置，默认 Development。"
+          },
+          "cook": {
+            "type": "boolean",
+            "description": "是否执行 Cook，默认 true。"
+          },
+          "packageBuild": {
+            "type": "boolean",
+            "description": "是否执行 Package，默认 true。"
+          },
+          "archiveDir": {
+            "type": "string",
+            "description": "可选：工作区内的相对归档输出目录，默认 .reeve/ue-package。"
+          },
+          "engineRoot": {
+            "type": "string",
+            "description": "可选：覆盖使用的 Unreal Engine 根目录。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：UE 工程子目录。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 5000,
+            "maximum": 600000,
+            "description": "超时时间（毫秒），默认 240000。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "unreal-project-workflow",
+      "description": "Unreal Engine（UE4/UE5）工程结构、.uproject/.Build.cs 模块依赖、UHT 反射宏与无头编译测试最佳实践。",
+      "content": "# Unreal Engine（UE4/UE5）工程协作规范\n\n## 1. 先探查工程与模块依赖\n- 优先调用 `plugin_unreal__detect_project` 读取 `.uproject`、`EngineAssociation`、已启用插件及 `DefaultEngine.ini` 关键渲染/地图配置。\n- 调用 `plugin_unreal__inspect_modules` 解析 `Source/*/*.Build.cs` 的 `PublicDependencyModuleNames` / `PrivateDependencyModuleNames`，避免盲目扫描 `Intermediate/`、`Saved/`、`Binaries/`、`DerivedDataCache/`。\n\n## 2. C++ 与 UHT 反射编码注意\n- 修改或新增 `UCLASS`、`USTRUCT`、`UENUM`、`UPROPERTY`、`UFUNCTION` 时，确保头文件包含正确的 `*.generated.h`（且必须位于 `#include` 列表最后）与 `GENERATED_BODY()`。\n- 新增引擎模块类型时（如 `EnhancedInput`、`Niagara`、`AIModule`、`GameplayAbilities`），必须同步更新对应模块的 `.Build.cs` 依赖列表。\n\n## 3. 编译、日志与 Automation 测试验证\n- 使用 `plugin_unreal__build_target` 验证 C++/UHT 编译是否通过；若失败，结合 `plugin_unreal__read_logs` 检查 `Saved/Logs` 中的 `LogCompile` / `Ensure` 信息。\n- 使用 `plugin_unreal__run_automation_tests` 运行真实 Automation 测试验证逻辑正确性。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Unreal 引擎",
+      "description": "自动识别 .uproject 引擎关联、C++ 模块依赖与本机 UE 实例",
+      "icon": "icon.svg",
+      "order": 30,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "解析 .uproject / .Build.cs、UBT 编译与 Automation 测试",
+        "children": [
+          {
+            "type": "button",
+            "label": "检查 UE 工程模块与完整性",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 unreal 插件探测当前 UE 工程版本、C++ 模块依赖并运行完整性检查。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

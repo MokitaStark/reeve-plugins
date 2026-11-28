@@ -1,0 +1,155 @@
+{
+  "manifestVersion": 1,
+  "id": "posthog",
+  "name": "PostHog 产品分析与开关",
+  "version": "1.1.0",
+  "description": "接入 PostHog REST & Query API（支持 US/EU Cloud 与自部署实例），提供 Feature Flags 特性开关查询与切换、安全只读 HogQL 指标分析查询，以及 Insights 洞察报表列表。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:posthog"
+  ],
+  "tools": [
+    {
+      "name": "list_feature_flags",
+      "description": "列出指定 PostHog 项目的 Feature Flags 特性开关状态与发布规则。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "PostHog 项目 ID；省略时读取环境变量 POSTHOG_PROJECT_ID。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 25。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "toggle_feature_flag",
+      "description": "启用或关闭指定 PostHog Feature Flag 特性开关。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "flagId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Feature Flag 数字 ID。"
+          },
+          "active": {
+            "type": "boolean",
+            "description": "目标激活状态（true 启用，false 关闭）。"
+          },
+          "projectId": {
+            "type": "string",
+            "description": "PostHog 项目 ID；省略时读取环境变量 POSTHOG_PROJECT_ID。"
+          }
+        },
+        "required": [
+          "flagId",
+          "active"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_hogql",
+      "description": "执行只读 HogQL 分析查询（仅允许 SELECT / WITH 查询语句）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "只读 HogQL 查询语句，例如 SELECT event, count() FROM events GROUP BY event LIMIT 10。"
+          },
+          "projectId": {
+            "type": "string",
+            "description": "PostHog 项目 ID；省略时读取环境变量 POSTHOG_PROJECT_ID。"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_insights",
+      "description": "列出 PostHog 项目已保存的 Insights 指标报表与趋势图。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "PostHog 项目 ID；省略时读取环境变量 POSTHOG_PROJECT_ID。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "PostHog 分析",
+      "description": "检查 PostHog Feature Flags 开关状态与项目分析指标",
+      "icon": "icon.svg",
+      "order": 46,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "PostHog 产品分析与特性开关",
+            "subtitle": "配置 POSTHOG_PERSONAL_API_KEY 与默认项目 POSTHOG_PROJECT_ID。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持查看与灰度切换 Feature Flags、执行只读 HogQL 事件统计，以及检查项目 Insights 报表。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "分析近期异常事件与 Feature Flags",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 PostHog 插件的 list_feature_flags 与 run_hogql 检查最近开启的特性开关以及核心页面/报错事件变化。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "posthog-analytics-workflow",
+      "description": "指导智能体使用 PostHog Feature Flags 与 HogQL 分析发布后行为变化与灰度状态。",
+      "content": "# PostHog 分析指南\n\n1. 先调用 `plugin_posthog__list_feature_flags` 检查当前灰度开启状态，再结合工作区代码确认特性开关命名是否一致。\n2. 使用 `run_hogql` 进行只读统计（仅允许 `SELECT` / `WITH`）。\n3. 切换线上 `toggle_feature_flag` 开关前必须经用户明确确认。"
+    }
+  ]
+}

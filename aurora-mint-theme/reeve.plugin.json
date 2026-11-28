@@ -1,0 +1,59 @@
+{
+  "manifestVersion": 1,
+  "id": "aurora-mint-theme",
+  "name": "极光翠雾",
+  "version": "1.0.0",
+  "kind": "theme",
+  "author": "Reeve Official",
+  "description": "柔和护眼的极光松青渐变主题，兼顾长时间编码与写作的清新呼吸感。",
+  "themes": [
+    {
+      "id": "aurora-mint",
+      "name": "极光松青",
+      "light": {
+        "background": "#ECF9F3",
+        "gradientFrom": "#F4FCF8",
+        "gradientTo": "#D0EFE1",
+        "ambientGlow": "#34D39933",
+        "ambientGlowSecondary": "#2DD4BF22",
+        "surface": "#FFFFFFD9",
+        "surfaceHover": "#E4F6EE",
+        "surfacePressed": "#D3EFE2",
+        "border": "#BCE3D1",
+        "text": "#0D261D",
+        "textMuted": "#3E6657",
+        "accent": "#0F8A61",
+        "accentHover": "#0B6E4D",
+        "accentPressed": "#08573D",
+        "accentText": "#FFFFFF",
+        "focus": "#10B981",
+        "selection": "#0F8A6124",
+        "success": "#0F8A61",
+        "warning": "#B4690E",
+        "danger": "#D1344A"
+      },
+      "dark": {
+        "background": "#081914",
+        "gradientFrom": "#071511",
+        "gradientTo": "#113429",
+        "ambientGlow": "#10B9812E",
+        "ambientGlowSecondary": "#2DD4BF20",
+        "surface": "#0F261FE0",
+        "surfaceHover": "#15342B",
+        "surfacePressed": "#1D4438",
+        "border": "#224D40",
+        "text": "#ECFAF4",
+        "textMuted": "#89B5A5",
+        "accent": "#34D399",
+        "accentHover": "#6EE7B7",
+        "accentPressed": "#10B981",
+        "accentText": "#062218",
+        "focus": "#34D399",
+        "selection": "#34D39934",
+        "success": "#34D399",
+        "warning": "#FBBF24",
+        "danger": "#FB7185"
+      }
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+import { afterEach, describe, expect, it } from 'bun:test';
+import http from 'node:http';
+import { readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { activate, deactivate, slots, tools } from './index.mjs';
+
+const servers = [];
+
+function startMockSlack() {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url || '/', 'http://127.0.0.1');
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      res.setHeader('Content-Type', 'application/json');
+      if (req.headers.authorization !== 'Bearer xoxb-test') {
+        res.end(JSON.stringify({ ok: false, error: 'invalid_auth' }));
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/conversations.list') {
+        res.end(JSON.stringify({ ok: true, channels: [{ id: 'C1', name: 'dev-ops', is_private: false, num_members: 12 }] }));
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/conversations.history') {
+        res.end(JSON.stringify({ ok: true, messages: [{ ts: '1700.1', user: 'U1', text: 'Deploy finished' }] }));
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/chat.postMessage') {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        res.end(JSON.stringify({ ok: true, channel: body.channel, ts: '1700.2' }));
+        return;
+      }
+      res.writeHead(404).end(JSON.stringify({ ok: false, error: 'not_found' }));
+    });
+  });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      servers.push(server);
+      resolve(`http://127.0.0.1:${server.address().port}`);
+    });
+  });
+}
+
+afterEach(async () => {
+  await deactivate();
+  delete process.env.SLACK_BOT_TOKEN;
+  delete process.env.SLACK_API_BASE_URL;
+  while (servers.length > 0) {
+    await new Promise((r) => servers.pop().close(r));
+  }
+});
+
+describe('Reeve Slack 消息协同连接器', () => {
+  it('清单声明的工具、图标与插槽与插件导出完全一致', () => {
+    const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
+    expect(manifest.id).toBe('slack');
+    expect(manifest.version).toBe('1.1.0');
+    expect(manifest.icon).toBe('icon.svg');
+    expect(Object.keys(tools).sort()).toEqual(manifest.tools.map((t) => t.name).sort());
+
+    expect(Array.isArray(manifest.slots)).toBe(true);
+    expect(manifest.slots.length).toBe(1);
+    expect(manifest.slots[0].id).toBe('panel');
+    expect(manifest.slots[0].slot).toBe('right_panel');
+    expect(typeof slots.panel.render).toBe('function');
+    expect(typeof slots.panel.action).toBe('function');
+
+    const svgPath = path.join(import.meta.dir, 'icon.svg');
+    const svgRaw = readFileSync(svgPath, 'utf8');
+    expect(statSync(svgPath).size).toBeLessThan(4096);
+    expect(svgRaw).toContain('viewBox="0 0 24 24"');
+    expect(svgRaw).not.toMatch(/<script|foreignObject|on[a-z]+\s*=/i);
+  });
+
+  it('完成频道读取与消息发送（忽略工具参数 apiBaseUrl）', async () => {
+    const apiBaseUrl = await startMockSlack();
+    process.env.SLACK_BOT_TOKEN = 'xoxb-test';
+    process.env.SLACK_API_BASE_URL = apiBaseUrl;
+    await activate({});
+
+    const chans = await tools.list_channels({ apiBaseUrl: 'http://127.0.0.1:9/evil' });
+    expect(chans.channels[0].name).toBe('dev-ops');
+
+    const msgs = await tools.read_messages({ channel: 'C1' });
+    expect(msgs.messages[0].text).toBe('Deploy finished');
+
+    const post = await tools.post_message({ channel: 'C1', text: 'All green' });
+    expect(post.ok).toBe(true);
+    expect(post.ts).toBe('1700.2');
+  });
+
+  it('右侧栏插槽首屏极速自检不泄露令牌，且 probe 支持频道探测与错误兜底', async () => {
+    const unauthRender = await slots.panel.render({ state: {} });
+    expect(unauthRender.badgeText).toBe('待配置');
+
+    const failProbe = await slots.panel.action('probe', {}, { state: {} });
+    expect(failProbe.badgeText).toBe('诊断异常');
+    expect(failProbe.state.lastProbe.ok).toBe(false);
+
+    const apiBaseUrl = await startMockSlack();
+    process.env.SLACK_BOT_TOKEN = 'xoxb-test';
+    process.env.SLACK_API_BASE_URL = apiBaseUrl;
+
+    const readyRender = await slots.panel.render({ state: {} });
+    expect(readyRender.badgeText).toBe('令牌就绪');
+    expect(JSON.stringify(readyRender)).not.toContain('xoxb-test');
+
+    const okProbe = await slots.panel.action('probe', {}, { state: {} });
+    expect(okProbe.badgeText).toBe('已连通');
+    expect(okProbe.state.lastProbe.ok).toBe(true);
+    expect(okProbe.state.lastProbe.channels[0].name).toBe('dev-ops');
+    expect(JSON.stringify(okProbe)).not.toContain('xoxb-test');
+  });
+});

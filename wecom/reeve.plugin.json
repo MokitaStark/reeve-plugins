@@ -1,0 +1,223 @@
+{
+  "manifestVersion": 1,
+  "id": "wecom",
+  "name": "企业微信协同连接",
+  "version": "1.1.0",
+  "description": "接入企业微信群机器人 Webhook 与企业自建应用 API，支持群聊文本/Markdown 通知推送、应用消息下发以及企业微信微文档（WeDoc）信息查询、正文提取与创建能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:wecom"
+  ],
+  "tools": [
+    {
+      "name": "send_webhook_message",
+      "description": "通过企业微信群机器人 Webhook 发送文本或 Markdown 群通知（支持 @ 成员提醒）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "通知正文内容（text 或 markdown）。"
+          },
+          "msgType": {
+            "type": "string",
+            "enum": [
+              "text",
+              "markdown"
+            ],
+            "description": "消息类型，默认 text。"
+          },
+          "mentionedList": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：text 模式下需 @ 的企微成员 userid 列表（如 [\"@all\"]）。"
+          },
+          "mentionedMobileList": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：text 模式下需 @ 的手机号列表。"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "send_app_message",
+      "description": "通过企业微信自建应用接口向成员或部门发送文本/Markdown 消息（需 WECOM_CORP_ID、WECOM_CORP_SECRET 与 WECOM_AGENT_ID）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "消息正文内容。"
+          },
+          "msgType": {
+            "type": "string",
+            "enum": [
+              "text",
+              "markdown"
+            ],
+            "description": "消息类型，默认 text。"
+          },
+          "toUser": {
+            "type": "string",
+            "description": "接收成员 ID（多个用 | 分隔，默认 \"@all\"）。"
+          },
+          "toParty": {
+            "type": "string",
+            "description": "可选：接收部门 ID（多个用 | 分隔）。"
+          },
+          "agentId": {
+            "type": "integer",
+            "description": "可选：覆盖默认环境变量 WECOM_AGENT_ID。"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_doc_info",
+      "description": "查询企业微信微文档（WeDoc）或表格的基础元数据信息。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "docId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "企业微信文档 docid。"
+          }
+        },
+        "required": [
+          "docId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_doc",
+      "description": "读取企业微信智能文档（WeDoc）正文内容并提取纯文本摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "docId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "企业微信文档 docid。"
+          }
+        },
+        "required": [
+          "docId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_doc",
+      "description": "通过企业微信自建应用新建空白文档、表格或智能表格。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "docName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "新文档名称。"
+          },
+          "docType": {
+            "type": "string",
+            "enum": [
+              "doc",
+              "sheet",
+              "smartsheet"
+            ],
+            "description": "文档类型（doc=文档，sheet=表格，smartsheet=智能表），默认 doc。"
+          },
+          "spaceId": {
+            "type": "string",
+            "description": "可选：微盘空间 spaceid。"
+          },
+          "fatherId": {
+            "type": "string",
+            "description": "可选：目标父目录 fatherid。"
+          },
+          "adminUsers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：文档管理员成员 userid 列表。"
+          }
+        },
+        "required": [
+          "docName"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "企业微信",
+      "description": "检查企业微信自建应用与群机器人 Webhook 状态，并触发通知/微文档快捷指令",
+      "icon": "icon.svg",
+      "order": 35,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "企业微信协同连接",
+            "subtitle": "支持企业微信自建应用（WECOM_CORP_ID / WECOM_CORP_SECRET）与群机器人 Webhook。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持发送群机器人 Markdown 通知、应用消息推送，以及企业微信微文档（WeDoc）查询、正文读取与创建。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "起草并发送企业微信研发通知",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请汇总当前任务进度与构建结论，起草企业微信 Markdown 通知草稿，经我确认后调用 send_webhook_message 推送。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "wecom-collab-workflow",
+      "description": "指导智能体通过企业微信发送构建/告警通知并协同读写微文档（WeDoc）。",
+      "content": "# 企业微信协同指南\n\n1. 发送群聊构建报告或告警摘要前，先整理清晰 Markdown 内容并向用户确认，再调用 `plugin_wecom__send_webhook_message` 或 `send_app_message`。\n2. 涉及企业微信微文档时，先用 `get_doc_info` 与 `read_doc` 提取结构化文本，需要新建归档时调用 `create_doc`。"
+    }
+  ]
+}

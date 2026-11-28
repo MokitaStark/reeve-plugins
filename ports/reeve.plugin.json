@@ -1,0 +1,229 @@
+{
+  "manifestVersion": 1,
+  "id": "ports",
+  "name": "端口与网络探针",
+  "version": "1.1.0",
+  "description": "跨平台排查本机端口占用进程、TCP 服务连通性、TLS 证书有效期与 DNS 解析状态，全部工具均为只读诊断。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:probe",
+    "process:port-inspect"
+  ],
+  "tools": [
+    {
+      "name": "list_listening",
+      "description": "列出本机正在监听的 TCP 端口及对应进程名称与 PID（支持按端口或进程名过滤）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "可选：仅查看指定端口号。"
+          },
+          "command": {
+            "type": "string",
+            "description": "可选：按进程名称关键字过滤（如 node、reeve、postgres）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最大返回条数，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "check_port",
+      "description": "检查单个本机端口的占用进程详情及回环 TCP 连通性（用于排查端口冲突或确认本地服务是否已启动）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "要检查的端口号。"
+          },
+          "host": {
+            "type": "string",
+            "description": "可选：TCP 探测目标地址，默认 127.0.0.1。"
+          }
+        },
+        "required": [
+          "port"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "probe_tcp",
+      "description": "测试远端或本地主机的 TCP 端口连通性与连接耗时（毫秒）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标主机名或 IP。"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "目标 TCP 端口。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 15000,
+            "description": "超时毫秒数，默认 3000。"
+          }
+        },
+        "required": [
+          "host",
+          "port"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "probe_tls",
+      "description": "连接 TLS 服务并检查证书主题、颁发者、SAN 域名、过期时间与剩余有效天数。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标域名或 IP。"
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "TLS 端口，默认 443。"
+          },
+          "servername": {
+            "type": "string",
+            "description": "可选：SNI 主机名（默认同 host）。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 15000,
+            "description": "超时毫秒数，默认 5000。"
+          }
+        },
+        "required": [
+          "host"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "dns_lookup",
+      "description": "解析指定域名的 IPv4/IPv6 地址、CNAME、MX 或 TXT 记录。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标域名。"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "A",
+              "AAAA",
+              "CNAME",
+              "MX",
+              "TXT"
+            ],
+            "description": "记录类型，默认 ALL。"
+          }
+        },
+        "required": [
+          "hostname"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "network-port-diagnostics",
+      "description": "定位本地服务端口冲突、TCP 不通与 TLS 证书异常的只读诊断流程。",
+      "content": "# 端口与网络探针诊断指引\n\n1. **本地服务未响应或端口被占**：先调用 `plugin_ports__check_port` 核对监听进程 PID、命令名及 `127.0.0.1` 连通性，再通过 `list_listening` 浏览同进程组端口。\n2. **依赖服务或数据库不通**：用 `plugin_ports__probe_tcp` 验证端口级连通性，再用 `dns_lookup` 与 `probe_tls` 区分域名解析、防火墙或证书过期问题。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "端口与网络",
+      "description": "排查本机活跃监听端口、进程占用与指定端口连通性",
+      "icon": "icon.svg",
+      "order": 14,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "端口与网络探针",
+            "subtitle": "纯只读排查本机端口冲突、TCP 连通性与 TLS 证书状态",
+            "tone": "subtle",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "可在面板内一键列出本机监听端口或检查指定端口号占用情况，也可直接填入网络诊断指令。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "row",
+                "gap": 8,
+                "wrap": true,
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "查看本机监听端口",
+                    "variant": "primary",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_ports__list_listening 列出本机当前正在监听的 TCP 端口及对应进程。"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "排查端口占用冲突",
+                    "variant": "quiet",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请帮我用端口探针检查本地开发服务端口是否被占用以及 127.0.0.1 回环是否可达。"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

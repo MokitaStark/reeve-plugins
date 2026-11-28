@@ -1,0 +1,259 @@
+{
+  "manifestVersion": 1,
+  "id": "feishu",
+  "name": "飞书协同连接",
+  "version": "1.1.0",
+  "description": "接入飞书开放平台与群机器人 Webhook（支持 HMAC-SHA256 签名校验），提供群聊消息读写、通知卡片发送，以及飞书云文档（Docx）、知识库节点（Wiki）与多维表格（Bitable）读写协同能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:feishu"
+  ],
+  "tools": [
+    {
+      "name": "list_chats",
+      "description": "列出飞书应用机器人所在的群聊列表（需配置 FEISHU_APP_ID 与 FEISHU_APP_SECRET）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_messages",
+      "description": "读取指定飞书群聊的最近消息记录。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "chatId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "飞书群聊 chat_id（如 oc_xxx）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "required": [
+          "chatId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "send_message",
+      "description": "向飞书群发送文本通知（若传入 chatId 则走开放平台应用消息，否则走 FEISHU_WEBHOOK_URL 群机器人）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "通知正文内容。"
+          },
+          "title": {
+            "type": "string",
+            "description": "可选：若提供标题则发送富文本 post 卡片。"
+          },
+          "chatId": {
+            "type": "string",
+            "description": "可选：目标群聊 chat_id。"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "resolve_wiki_node",
+      "description": "解析飞书知识库 Wiki 节点或链接，返回底层实际文档的 objType 与 objToken。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tokenOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "飞书知识库节点 token 或完整 wiki 链接。"
+          }
+        },
+        "required": [
+          "tokenOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_doc",
+      "description": "读取飞书云文档（Docx 或 Wiki 挂载的文档）标题、版本号与纯文本正文内容。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentIdOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "飞书文档 document_id，或完整 docx / wiki 链接。"
+          }
+        },
+        "required": [
+          "documentIdOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "append_doc_text",
+      "description": "向指定飞书新版云文档（Docx）追加文本段落（自动按换行拆分为多个段落块）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentIdOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "飞书文档 document_id，或完整 docx / wiki 链接。"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要追加的正文内容。"
+          },
+          "blockId": {
+            "type": "string",
+            "description": "可选：目标父块 ID；省略时追加到文档根节点。"
+          }
+        },
+        "required": [
+          "documentIdOrUrl",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_bitable_records",
+      "description": "查询飞书多维表格（Bitable）记录列表（支持从 base/wiki 链接自动解析 app_token 与 table_id）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appTokenOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "多维表格 app_token，或完整 base / wiki 链接。"
+          },
+          "tableId": {
+            "type": "string",
+            "description": "可选：数据表 table_id；省略时优先取链接参数或自动选取第一张表。"
+          },
+          "filter": {
+            "type": "string",
+            "description": "可选：飞书多维表格筛选表达式（filter 参数）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回记录数上限（1~100），默认 25。"
+          }
+        },
+        "required": [
+          "appTokenOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_bitable_record",
+      "description": "向飞书多维表格（Bitable）指定数据表新增一条结构化记录。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appTokenOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "多维表格 app_token，或完整 base / wiki 链接。"
+          },
+          "tableId": {
+            "type": "string",
+            "description": "可选：数据表 table_id；省略时优先取链接参数或自动选取第一张表。"
+          },
+          "fields": {
+            "type": "object",
+            "description": "新增记录的字段键值对象（列名 -> 值）。"
+          }
+        },
+        "required": [
+          "appTokenOrUrl",
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "飞书协同",
+      "description": "检查飞书应用与机器人状态，支持群聊、云文档（Docx/Wiki）与多维表格（Bitable）协同",
+      "icon": "icon.svg",
+      "order": 27,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "飞书协同连接",
+            "subtitle": "支持飞书开放平台应用（FEISHU_APP_ID / FEISHU_APP_SECRET）与群机器人 Webhook。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持群聊消息读写、签名通知推送、云文档（Docx/Wiki）正文读取与追加，以及多维表格记录查询与写入。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "汇总飞书研发群与文档进展",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用飞书插件列出机器人所在的研发群聊并读取最新消息；如有飞书文档或知识库链接，请同时调用 read_doc 提炼核心结论。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "feishu-notify-workflow",
+      "description": "指导智能体在飞书中读取群聊、云文档（Docx/Wiki）与多维表格（Bitable），并发送研发进度通知。",
+      "content": "# 飞书协同指南\n\n1. 群消息：调用 `plugin_feishu__list_chats` 与 `read_messages` 获取群聊上下文；发送通知或告警总结时调用 `send_message`。\n2. 云文档与知识库：可直接将飞书 `docx` 或 `wiki` 链接传给 `read_doc` 读取正文；需要写入结论时调用 `append_doc_text`。\n3. 多维表格：传入 `base` 或 `wiki` 链接调用 `query_bitable_records` 检索排期或缺陷表，需新增记录时调用 `create_bitable_record`。"
+    }
+  ]
+}

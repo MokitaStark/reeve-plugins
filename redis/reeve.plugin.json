@@ -1,0 +1,140 @@
+{
+  "manifestVersion": 1,
+  "id": "redis",
+  "name": "Redis 缓存连接",
+  "version": "1.1.0",
+  "description": "零依赖原生 RESP2 协议 Redis 连接器（支持 redis:// 与 rediss://），提供服务状态探测、安全 SCAN 键扫描、多类型键值读取（敏感字段脱敏）与受控键删除能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:redis",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "ping_info",
+      "description": "测试 Redis 连通性并返回服务器版本、内存占用与连接数摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "可选：Redis 连接串（默认读取 REDIS_URL 或 redis://127.0.0.1:6379）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "scan_keys",
+      "description": "使用非阻塞 SCAN 命令安全迭代匹配的键名、类型与 TTL。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "匹配模式，默认 *。"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回键数上限，默认 50。"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "游标起点，默认 0。"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_value",
+      "description": "只读获取指定 Key 的类型、TTL 与内容（自动识别 string / hash / list / set / zset 并对敏感键值脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要读取的 Redis Key。"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_keys",
+      "description": "删除一个或多个指定 Redis Key（用于清理脏缓存）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "description": "要删除的 Key 列表。"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "redis-inspect-workflow",
+      "description": "指导智能体安全排查 Redis 缓存、TTL 与队列堆积状态。",
+      "content": "# Redis 排查规范\n\n1. 先调用 `plugin_redis__ping_info` 确认连接与内存使用。\n2. 使用非阻塞 `scan_keys` 检索键名（切勿全量拉取大 Key），再调用 `get_value` 核对 TTL 与内容。\n3. 清理缓存前先向用户确认具体 Key 列表。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Redis 缓存",
+      "description": "探测 Redis 内存与连接指标，非阻塞预览键空间与 TTL",
+      "icon": "icon.svg",
+      "order": 16,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "零依赖 RESP2 协议连通性探测与安全键扫描",
+        "children": [
+          {
+            "type": "button",
+            "label": "检查 Redis 状态与键空间",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 redis 插件执行 ping_info 与 scan_keys，检查当前 Redis 内存占用与主要缓存键前缀分布。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

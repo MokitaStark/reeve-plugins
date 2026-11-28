@@ -1,0 +1,160 @@
+{
+  "manifestVersion": 1,
+  "id": "notion",
+  "name": "Notion 知识库连接",
+  "version": "1.1.0",
+  "description": "接入 Notion REST API，提供页面与数据库搜索、页面正文 Markdown 提取、数据库查询与段落追加能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:notion"
+  ],
+  "tools": [
+    {
+      "name": "search",
+      "description": "按关键字检索已授权的 Notion 页面与数据库。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "搜索关键字。"
+          },
+          "filterType": {
+            "type": "string",
+            "enum": [
+              "page",
+              "database"
+            ],
+            "description": "可选：仅搜索页面或数据库。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_page_markdown",
+      "description": "读取指定 Notion 页面标题与正文 Blocks，并转换为简洁 Markdown。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notion Page ID。"
+          }
+        },
+        "required": [
+          "pageId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_database",
+      "description": "查询指定 Notion 数据库的条目列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "databaseId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Notion Database ID。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 25。"
+          }
+        },
+        "required": [
+          "databaseId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "append_paragraph",
+      "description": "向指定 Notion 页面或块追加文本段落（自动按换行拆分多个段落块）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Page 或 Block ID。"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要追加的文本内容。"
+          }
+        },
+        "required": [
+          "pageId",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Notion 知识库",
+      "description": "检索 Notion 知识库最近更新的页面与数据库条目",
+      "icon": "icon.svg",
+      "order": 25,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Notion 知识库连接",
+            "subtitle": "配置环境变量 NOTION_TOKEN（或 NOTION_API_KEY）即可启用检索与沉淀。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持检索已授权页面与数据库、提取正文 Markdown 并向指定页面追加段落总结。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "检索 Notion 知识库并总结",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Notion 插件检索与当前任务相关的需求或架构页面，读取正文 Markdown 并提炼核心要点。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "notion-knowledge-workflow",
+      "description": "指导智能体检索 Notion 团队文档并将研发结论沉淀回知识库。",
+      "content": "# Notion 知识库协同指南\n\n1. 先调用 `plugin_notion__search` 定位需求文档或架构规范页面。\n2. 使用 `get_page_markdown` 读取正文上下文，避免遗漏细节。\n3. 需沉淀总结时调用 `append_paragraph` 追加到目标页面。"
+    }
+  ]
+}

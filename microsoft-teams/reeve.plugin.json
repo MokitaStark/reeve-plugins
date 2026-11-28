@@ -1,0 +1,186 @@
+{
+  "manifestVersion": 1,
+  "id": "microsoft-teams",
+  "name": "Microsoft Teams 协同",
+  "version": "1.1.0",
+  "description": "接入 Microsoft Graph API 与 Teams Incoming Webhook / Power Automate Workflows，支持团队与频道查询、频道消息读取与发送，以及 Adaptive Card 卡片通知推送能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:microsoft-teams"
+  ],
+  "tools": [
+    {
+      "name": "list_teams",
+      "description": "列出当前用户已加入的 Microsoft Teams 团队列表（需配置 TEAMS_GRAPH_TOKEN）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_channels",
+      "description": "列出指定 Microsoft Teams 团队下的频道列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Microsoft Teams 团队 ID。"
+          }
+        },
+        "required": [
+          "teamId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_channel_messages",
+      "description": "读取指定 Teams 频道的最近消息记录。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Microsoft Teams 团队 ID。"
+          },
+          "channelId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标频道 ID。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限（1~50），默认 20。"
+          }
+        },
+        "required": [
+          "teamId",
+          "channelId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "send_channel_message",
+      "description": "通过 Microsoft Graph API 向指定 Teams 频道发送文本或 HTML 消息。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Microsoft Teams 团队 ID。"
+          },
+          "channelId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标频道 ID。"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "消息正文内容。"
+          },
+          "subject": {
+            "type": "string",
+            "description": "可选：消息标题。"
+          }
+        },
+        "required": [
+          "teamId",
+          "channelId",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "send_webhook_card",
+      "description": "通过 Teams Webhook 或 Power Automate Workflow 发送标准 Adaptive Card 通知。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "卡片标题。"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "卡片正文说明。"
+          },
+          "subtitle": {
+            "type": "string",
+            "description": "可选：副标题或状态标签。"
+          }
+        },
+        "required": [
+          "title",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Microsoft Teams",
+      "description": "检查 Microsoft Graph 与 Teams Webhook 凭据态并拉取团队频道讨论",
+      "icon": "icon.svg",
+      "order": 41,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Microsoft Teams 协同",
+            "subtitle": "配置 TEAMS_GRAPH_TOKEN（或 MICROSOFT_GRAPH_TOKEN）或 TEAMS_WEBHOOK_URL。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持团队与频道消息读取、频道回复以及 Adaptive Card 构建通知推送。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "汇总 Teams 研发频道讨论",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Microsoft Teams 插件的 list_teams、list_channels 与 read_channel_messages 获取目标研发频道最近讨论并梳理待办。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "teams-collab-workflow",
+      "description": "指导智能体在 Microsoft Teams 中读取团队频道消息并发送 Adaptive Card 通知。",
+      "content": "# Microsoft Teams 协同指南\n\n1. 先调用 `plugin_microsoft_teams__list_teams` 与 `list_channels` 定位研发频道，再调用 `read_channel_messages` 阅读上下文。\n2. 推送上线公告、测试报告或告警卡片前先向用户确认内容，再调用 `send_webhook_card` 或 `send_channel_message`。"
+    }
+  ]
+}

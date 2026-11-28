@@ -1,0 +1,59 @@
+{
+  "manifestVersion": 1,
+  "id": "sakura-rose-theme",
+  "name": "绯樱晨露",
+  "version": "1.0.0",
+  "kind": "theme",
+  "author": "Reeve Official",
+  "description": "柔和玫樱渐层主题，轻盈晨雾粉与低饱和暮玫瑰调让灵感空间更具情绪表达。",
+  "themes": [
+    {
+      "id": "sakura-rose",
+      "name": "绯樱粉雾",
+      "light": {
+        "background": "#FCF1F5",
+        "gradientFrom": "#FFF7FA",
+        "gradientTo": "#F9DCE7",
+        "ambientGlow": "#F472B630",
+        "ambientGlowSecondary": "#FB718522",
+        "surface": "#FFFFFFDB",
+        "surfaceHover": "#FAECF2",
+        "surfacePressed": "#F5DCE6",
+        "border": "#EBC7D6",
+        "text": "#2D111E",
+        "textMuted": "#754B5F",
+        "accent": "#C8286B",
+        "accentHover": "#A81F58",
+        "accentPressed": "#891847",
+        "accentText": "#FFFFFF",
+        "focus": "#DB2777",
+        "selection": "#DB277722",
+        "success": "#0F8A61",
+        "warning": "#B4690E",
+        "danger": "#C8283B"
+      },
+      "dark": {
+        "background": "#1C0E15",
+        "gradientFrom": "#160B11",
+        "gradientTo": "#361828",
+        "ambientGlow": "#EC48992C",
+        "ambientGlowSecondary": "#F43F5E22",
+        "surface": "#281520E0",
+        "surfaceHover": "#361C2B",
+        "surfacePressed": "#462438",
+        "border": "#522B42",
+        "text": "#FDF2F7",
+        "textMuted": "#C298AE",
+        "accent": "#F472B6",
+        "accentHover": "#F9A8D4",
+        "accentPressed": "#EC4899",
+        "accentText": "#240A17",
+        "focus": "#F472B6",
+        "selection": "#F472B636",
+        "success": "#34D399",
+        "warning": "#FBBF24",
+        "danger": "#FB7185"
+      }
+    }
+  ]
+}

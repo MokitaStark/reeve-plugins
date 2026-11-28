@@ -1,0 +1,337 @@
+{
+  "manifestVersion": 1,
+  "id": "git-forge",
+  "name": "GitHub / GitLab 协同",
+  "version": "1.1.0",
+  "description": "自动识别项目 Git 远端（GitHub / GitLab / 自建实例），提供远端仓库信息、Issue 与 PR/MR 查询、CI 流水线状态查看以及创建 PR 与评论协同能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:git-forge",
+    "process:git",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "repo_info",
+      "description": "自动解析项目 Git remote（支持 github.com 与 gitlab.com / 自建 GitLab），检查远端仓库元数据与当前 Token 鉴权状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "remote": {
+            "type": "string",
+            "description": "可选：Git remote 名称，默认 origin。"
+          },
+          "repo": {
+            "type": "string",
+            "description": "可选：显式指定 owner/repo 或 group/subgroup/repo。"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab"
+            ],
+            "description": "可选：强制指定平台类型（自建 GitLab 建议指定 gitlab）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_pull_requests",
+      "description": "列出远端仓库的 Pull Requests（GitHub）或 Merge Requests（GitLab）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ],
+            "description": "状态过滤，默认 open。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_pull_request",
+      "description": "查看指定 PR / MR 的详细描述、合入分支、变更统计与最近评论。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "PR 编号或 GitLab MR IID。"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab"
+            ]
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_issues",
+      "description": "列出远端仓库的 Issue 列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ],
+            "description": "状态过滤，默认 open。"
+          },
+          "labels": {
+            "type": "string",
+            "description": "可选：逗号分隔的标签过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_ci_runs",
+      "description": "查看远端仓库最近的 CI 运行记录（GitHub Actions Workflow Runs 或 GitLab Pipelines）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string",
+            "description": "可选：按分支名称过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限，默认 15。"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_pull_request",
+      "description": "在远端仓库创建 Pull Request（GitHub）或 Merge Request（GitLab），需要环境变量中的访问令牌。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "PR / MR 标题。"
+          },
+          "head": {
+            "type": "string",
+            "minLength": 1,
+            "description": "源分支名。"
+          },
+          "base": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标合入分支名（如 main）。"
+          },
+          "body": {
+            "type": "string",
+            "description": "可选：PR / MR 正文说明。"
+          },
+          "draft": {
+            "type": "boolean",
+            "description": "是否创建为草稿 PR，默认 false。"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab"
+            ]
+          }
+        },
+        "required": [
+          "title",
+          "head",
+          "base"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "comment_issue_or_pr",
+      "description": "向指定 Issue 或 PR/MR 添加评论（GitLab 默认评论 Merge Request，可通过 targetType=\"issue\" 指定 Issue）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Issue / PR / MR 编号。"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "description": "评论内容。"
+          },
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "pr",
+              "issue"
+            ],
+            "description": "GitLab 区分 merge_requests 与 issues 时使用，默认 pr。"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab"
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "body"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "git-forge-workflow",
+      "description": "在 Reeve 中读取远端 Issue、PR/MR、CI 状态并安全发起远端协作的指南。",
+      "content": "# GitHub / GitLab 远端协同指引\n\n1. **自动识别仓库**：优先调用 `plugin_git_forge__repo_info` 确认当前项目对应的远端平台、仓库路径与环境变量 Token 是否就绪（支持 `GITHUB_TOKEN`/`GH_TOKEN`/`GITLAB_TOKEN`）。\n2. **只读核验先于写入**：分析问题或跟进流水线时，先使用 `list_pull_requests`、`get_pull_request`、`list_issues` 与 `list_ci_runs`。\n3. **发起 PR 前核对分支**：创建 PR 前先通过 Reeve 内置 `git_status` / `git_log` 确认本地分支已推送到远端。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "代码仓协同",
+      "description": "识别远端 GitHub / GitLab 仓库并同步 PR/MR、Issue 与 CI 状态",
+      "icon": "icon.svg",
+      "order": 13,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "GitHub / GitLab 远端协同",
+            "subtitle": "自动解析 .git/config 中的远端仓库，支持查询 PR/MR、Issue 与 CI 流水线。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请确保工作区已绑定 Git remote，并按需配置 GITHUB_TOKEN 或 GITLAB_TOKEN 环境变量。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "检查远端仓库与开放 PR",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 git-forge 插件检查当前项目的远端仓库信息，并列出开放的 PR/MR 与最近 CI 状态。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

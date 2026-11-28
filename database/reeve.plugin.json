@@ -1,0 +1,207 @@
+{
+  "manifestVersion": 1,
+  "id": "database",
+  "name": "数据库连接",
+  "version": "1.1.0",
+  "description": "接入 SQLite（内置零依赖）、PostgreSQL（原生 Wire 协议 / psql）与 MySQL 数据库，提供连接管理、表结构自省、只读安全查询与受控 SQL 执行能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:database",
+    "fs:project-db",
+    "fs:project-config",
+    "process:db-cli"
+  ],
+  "tools": [
+    {
+      "name": "status",
+      "description": "探测当前数据库连接状态，自动发现项目 SQLite 文件、环境变量 DATABASE_URL 或 .reeve/database.json 预设，返回引擎版本与可用连接列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "profile": {
+            "type": "string",
+            "description": "可选：指定要检查的已保存连接名称（如 default、dev、test）。"
+          },
+          "dsn": {
+            "type": "string",
+            "description": "可选：临时探测的连接串（sqlite://...、postgres://...、mysql://...）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "connect",
+      "description": "验证并切换当前项目的活跃数据库连接，支持 SQLite 文件路径或 PostgreSQL/MySQL DSN；持久化时仅保存脱敏端点与环境变量名，不落盘明文密码。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dsn": {
+            "type": "string",
+            "description": "数据库连接串或 SQLite 文件相对/绝对路径（如 ./data/app.db、postgres://user:pass@127.0.0.1:5432/app）。"
+          },
+          "dsnEnv": {
+            "type": "string",
+            "description": "可选：从环境变量读取完整 DSN（如 DATABASE_URL），推荐用于含密码的远端库。"
+          },
+          "passwordEnv": {
+            "type": "string",
+            "description": "可选：从环境变量读取密码（如 PGPASSWORD / DB_PASSWORD）。"
+          },
+          "profile": {
+            "type": "string",
+            "description": "可选：连接配置名称，默认 default。"
+          },
+          "ssl": {
+            "type": "boolean",
+            "description": "可选：PostgreSQL/MySQL 是否启用 TLS 加密连接。"
+          },
+          "persist": {
+            "type": "boolean",
+            "description": "是否保存非密钥连接配置到项目 .reeve/database.json，默认 false。"
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "设为 true 时恢复默认连接自动探测。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_tables",
+      "description": "列出当前数据库中的表与视图名称、类型及估算行数。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "schema": {
+            "type": "string",
+            "description": "可选：目标 schema（PostgreSQL 默认 public，MySQL 为当前库）。"
+          },
+          "profile": {
+            "type": "string",
+            "description": "可选：指定连接配置名称。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "describe_table",
+      "description": "查看指定数据表的列定义、数据类型、可空性、默认值、主键与索引结构。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "table": {
+            "type": "string",
+            "minLength": 1,
+            "description": "表名（支持 schema.table 写法）。"
+          },
+          "schema": {
+            "type": "string",
+            "description": "可选：schema 名称。"
+          },
+          "profile": {
+            "type": "string",
+            "description": "可选：指定连接配置名称。"
+          }
+        },
+        "required": [
+          "table"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query",
+      "description": "执行严格只读 SQL 查询（仅允许单条 SELECT/WITH/EXPLAIN/SHOW/PRAGMA 只读语句，自动限制返回行数并对敏感列脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string",
+            "minLength": 1,
+            "description": "只读 SQL 语句。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最大返回行数，默认 50，上限 200。"
+          },
+          "profile": {
+            "type": "string",
+            "description": "可选：指定连接配置名称。"
+          }
+        },
+        "required": [
+          "sql"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "execute",
+      "description": "在执行模式下执行受控 DDL/DML SQL 语句（如建表、插入、更新或删除），返回变更结果与耗时。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要执行的 SQL 语句（单条语句）。"
+          },
+          "profile": {
+            "type": "string",
+            "description": "可选：指定连接配置名称。"
+          }
+        },
+        "required": [
+          "sql"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "database-workflow",
+      "description": "使用 Reeve 数据库插件排查数据结构、执行只读查询与保护凭据安全的操作规范。",
+      "content": "# 数据库连接与安全查询指引\n\n1. **先探测再查询**：先调用 `plugin_database__status` 确认当前数据库引擎与连接配置；如需切换，使用 `plugin_database__connect`（推荐通过 `dsnEnv: \"DATABASE_URL\"` 或 `passwordEnv` 引用环境变量，避免在项目文件中写入明文密码）。\n2. **先看结构再写 SQL**：查询前优先调用 `list_tables` 与 `describe_table` 核实表名和字段名。\n3. **严格只读门控**：`query` 仅允许单条只读语句并自动对 `password`/`token`/`secret`/`api_key` 等敏感列脱敏；写操作（`INSERT`/`UPDATE`/`DELETE`/`DDL`）仅可通过非只读工具 `execute` 在执行模式下运行。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "数据库连接",
+      "description": "查看本地 SQLite / PostgreSQL / MySQL 连接状态并自省表结构",
+      "icon": "icon.svg",
+      "order": 11,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "SQLite / PostgreSQL / MySQL 表自省与只读脱敏查询",
+        "children": [
+          {
+            "type": "button",
+            "label": "探测数据库与表结构",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请调用 database 插件检查当前项目数据库连接状态并列出所有数据表结构。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

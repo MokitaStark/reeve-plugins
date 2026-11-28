@@ -1,0 +1,174 @@
+{
+  "manifestVersion": 1,
+  "id": "sentry",
+  "name": "Sentry 错误监控",
+  "version": "1.1.0",
+  "description": "接入 Sentry REST API（支持 sentry.io 与自建实例），提供项目列表、未解决 Issue 检索、最新异常堆栈提取、Release 查询与 Issue 状态更新能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:sentry",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "list_projects",
+      "description": "列出 Sentry 组织下的项目列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "org": {
+            "type": "string",
+            "description": "可选：Sentry 组织 slug（默认读取 SENTRY_ORG）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_issues",
+      "description": "检索 Sentry 项目的异常 Issue 列表（支持按状态、关键字、环境过滤）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "org": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string",
+            "description": "可选：项目 slug（默认读取 SENTRY_PROJECT）。"
+          },
+          "query": {
+            "type": "string",
+            "description": "搜索语法，默认 is:unresolved。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_issue_details",
+      "description": "获取指定 Sentry Issue 的详细信息与最新 Event 的异常堆栈帧（自动脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Sentry Issue ID。"
+          }
+        },
+        "required": [
+          "issueId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_releases",
+      "description": "列出最近的 Sentry Release 版本及关联的错误统计。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "org": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_issue_status",
+      "description": "更新指定 Sentry Issue 的处理状态（resolved / unresolved / ignored）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "issueId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "resolved",
+              "unresolved",
+              "ignored"
+            ]
+          }
+        },
+        "required": [
+          "issueId",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "sentry-triage-workflow",
+      "description": "指导智能体从 Sentry 拉取线上异常堆栈并定位源码修复。",
+      "content": "# Sentry 异常排查规范\n\n1. 先调用 `plugin_sentry__list_issues` 查找高频或最新未解决的 Issue。\n2. 使用 `get_issue_details` 提取堆栈帧中的文件名、行号与函数名，再到项目代码中核查根因。\n3. 确认修复并验证后，可按需调用 `update_issue_status` 将 Issue 标记为 `resolved`。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Sentry 监控",
+      "description": "查看 Sentry 凭据状态并同步项目与未解决异常堆栈概览",
+      "icon": "icon.svg",
+      "order": 21,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Sentry 错误监控",
+            "subtitle": "拉取线上未解决 Issue、异常堆栈帧与最近 Release 统计。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请配置环境变量 SENTRY_AUTH_TOKEN（以及可选 SENTRY_ORG / SENTRY_PROJECT 或本地 .sentryclirc）。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "排查未解决线上异常",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 sentry 插件检索当前项目未解决的高频异常 Issue，并提取堆栈帧定位源码根因。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

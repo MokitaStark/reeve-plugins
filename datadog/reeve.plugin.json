@@ -1,0 +1,180 @@
+{
+  "manifestVersion": 1,
+  "id": "datadog",
+  "name": "Datadog 可观测与日志",
+  "version": "1.1.0",
+  "description": "接入 Datadog REST API v1/v2（支持多区域 DATADOG_SITE），提供鉴权校验、Monitors 告警状态排查、Logs v2 日志检索、Metrics 时序查询与 Incidents 只读诊断能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:datadog"
+  ],
+  "tools": [
+    {
+      "name": "validate_auth",
+      "description": "验证当前 DD_API_KEY（及 DD_APP_KEY）与目标 Datadog 区域站点的连通性。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_monitors",
+      "description": "列出 Datadog Monitors 告警监控器及当前状态（支持按告警状态与标签筛选）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "可选：按 Monitor 名称关键字筛选。"
+          },
+          "groupStates": {
+            "type": "string",
+            "description": "可选：状态筛选（如 alert,warn 或 no data）。"
+          },
+          "tags": {
+            "type": "string",
+            "description": "可选：逗号分隔标签列表。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 25。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_logs",
+      "description": "检索 Datadog Logs v2 线上日志事件（默认查询最近 1 小时）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Datadog 日志查询语句（例如 service:api status:error）。"
+          },
+          "from": {
+            "type": "string",
+            "description": "起始时间（ISO8601 或相对时间如 now-1h），默认 now-1h。"
+          },
+          "to": {
+            "type": "string",
+            "description": "结束时间（ISO8601 或 now），默认 now。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 25。"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_metrics",
+      "description": "查询 Datadog 时序监控指标（/api/v1/query），默认最近 1 小时窗口。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Datadog 指标表达式（如 avg:system.cpu.user{*}）。"
+          },
+          "fromSec": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "起始 Unix 秒时间戳；默认当前时间前 1 小时。"
+          },
+          "toSec": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "结束 Unix 秒时间戳；默认当前时间。"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_incidents",
+      "description": "列出 Datadog Incident Management 线上事故记录。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限（1~50），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Datadog 监控",
+      "description": "校验 Datadog 凭据并检查当前告警中的 Monitors 与线上日志报错",
+      "icon": "icon.svg",
+      "order": 43,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Datadog 可观测与日志",
+            "subtitle": "配置 DATADOG_API_KEY 与 DATADOG_APP_KEY（或 DD_API_KEY / DD_APP_KEY）。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "全部工具均为只读诊断：检索 Logs v2 报错日志、排查告警 Monitors 与查询服务时序指标。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "排查线上告警 Monitors 与错误日志",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Datadog 插件的 list_monitors（groupStates=\"alert,warn\"）与 search_logs（status:error）排查最近线上异常并关联仓库代码。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "datadog-observability-workflow",
+      "description": "指导智能体利用 Datadog Monitors、Logs 与 Metrics 关联排查线上故障。",
+      "content": "# Datadog 排障指南\n\n1. 先调用 `plugin_datadog__list_monitors` 找出当前处于 Alert / Warn 状态的监控项。\n2. 围绕异常服务调用 `search_logs`（如 `service:xxx status:error`）与 `query_metrics` 定位错误爆发时间窗。\n3. 结合错误堆栈在本地仓库定位代码根因并给出修复方案。"
+    }
+  ]
+}

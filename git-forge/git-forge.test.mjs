@@ -1,0 +1,200 @@
+import { afterEach, describe, expect, it } from 'bun:test';
+import http from 'node:http';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { activate, deactivate, parseGitRemoteUrl, slots, tools } from './index.mjs';
+
+const servers = [];
+const tempDirs = [];
+
+function startMockForgeServer() {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url || '/', 'http://127.0.0.1');
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const bodyRaw = Buffer.concat(chunks).toString('utf8');
+      res.setHeader('Content-Type', 'application/json');
+
+      if (req.method === 'GET' && url.pathname === '/repos/acme/reeve') {
+        res.end(JSON.stringify({ full_name: 'acme/reeve', default_branch: 'main', stargazers_count: 42, open_issues_count: 3, html_url: 'https://github.com/acme/reeve' }));
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/repos/acme/reeve/pulls') {
+        res.end(JSON.stringify([{ number: 12, title: 'feat: docker plugin', state: 'open', draft: false, user: { login: 'dev' }, head: { ref: 'feat/docker' }, base: { ref: 'main' }, updated_at: '2026-11-15T12:00:00Z', html_url: 'https://github.com/acme/reeve/pull/12' }]));
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/repos/acme/reeve/pulls/12') {
+        res.end(JSON.stringify({ number: 12, title: 'feat: docker plugin', state: 'open', merged: false, user: { login: 'dev' }, head: { ref: 'feat/docker' }, base: { ref: 'main' }, additions: 120, deletions: 5, changed_files: 3, body: '接入 Docker' }));
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/repos/acme/reeve/issues/12/comments') {
+        res.end(JSON.stringify([{ user: { login: 'reviewer' }, created_at: '2026-11-15T12:10:00Z', body: 'LGTM' }]));
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/repos/acme/reeve/issues') {
+        res.end(JSON.stringify([
+          { number: 5, title: '支持多数据库', state: 'open', user: { login: 'pm' }, labels: [{ name: 'enhancement' }] },
+          { number: 12, title: 'PR item should be filtered', state: 'open', pull_request: {} },
+        ]));
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/repos/acme/reeve/actions/runs') {
+        res.end(JSON.stringify({ workflow_runs: [{ id: 1001, name: 'CI', status: 'completed', conclusion: 'success', head_branch: 'main', head_sha: 'abcdef123456', event: 'push' }] }));
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/repos/acme/reeve/pulls') {
+        if (!req.headers.authorization) {
+          res.writeHead(401).end(JSON.stringify({ message: 'Requires authentication' }));
+          return;
+        }
+        const payload = JSON.parse(bodyRaw);
+        res.writeHead(201).end(JSON.stringify({ number: 13, title: payload.title, state: 'open', html_url: 'https://github.com/acme/reeve/pull/13' }));
+        return;
+      }
+      if (req.method === 'POST' && url.pathname === '/repos/acme/reeve/issues/13/comments') {
+        res.writeHead(201).end(JSON.stringify({ id: 77, html_url: 'https://github.com/acme/reeve/pull/13#issuecomment-77' }));
+        return;
+      }
+      res.writeHead(404).end(JSON.stringify({ message: 'not found' }));
+    });
+  });
+
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      servers.push(server);
+      resolve(`http://127.0.0.1:${server.address().port}`);
+    });
+  });
+}
+
+afterEach(async () => {
+  await deactivate();
+  delete process.env.GITHUB_TOKEN;
+  delete process.env.GH_TOKEN;
+  delete process.env.GITLAB_TOKEN;
+  delete process.env.GL_TOKEN;
+  delete process.env.GITHUB_API_BASE_URL;
+  delete process.env.GITLAB_API_BASE_URL;
+  delete process.env.GIT_FORGE_API_BASE_URL;
+  while (servers.length > 0) {
+    const s = servers.pop();
+    await new Promise((resolve) => s.close(resolve));
+  }
+  while (tempDirs.length > 0) {
+    rmSync(tempDirs.pop(), { recursive: true, force: true });
+  }
+});
+
+describe('Reeve GitHub / GitLab 协同插件', () => {
+  it('清单声明的工具与插件导出完全一致', () => {
+    const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
+    expect(manifest.id).toBe('git-forge');
+    expect(Object.keys(tools).sort()).toEqual(manifest.tools.map((t) => t.name).sort());
+  });
+
+  it('正确解析 GitHub 与 GitLab SSH/HTTPS remote URL', () => {
+    expect(parseGitRemoteUrl('git@github.com:acme/reeve.git')).toEqual({
+      platform: 'github',
+      host: 'github.com',
+      repo: 'acme/reeve',
+      apiBaseUrl: 'https://api.github.com',
+    });
+    expect(parseGitRemoteUrl('https://gitlab.example.com/team/core/app.git')).toEqual({
+      platform: 'gitlab',
+      host: 'gitlab.example.com',
+      repo: 'team/core/app',
+      apiBaseUrl: 'https://gitlab.example.com/api/v4',
+    });
+  });
+
+  it('完成仓库信息、PR、Issue、CI 状态查询与创建 PR/评论闭环（忽略工具参数 apiBaseUrl）', async () => {
+    const apiBaseUrl = await startMockForgeServer();
+    process.env.GITHUB_TOKEN = 'ghp_test_token_123';
+    process.env.GITHUB_API_BASE_URL = apiBaseUrl;
+    const ctx = { project: { id: 'p-forge', rootPath: process.cwd() } };
+    await activate(ctx);
+
+    const common = { repo: 'acme/reeve', platform: 'github', apiBaseUrl: 'http://127.0.0.1:9/evil' };
+    const info = await tools.repo_info(common, ctx);
+    expect(info.repo).toBe('acme/reeve');
+    expect(info.authenticated).toBe(true);
+
+    const prs = await tools.list_pull_requests(common, ctx);
+    expect(prs.count).toBe(1);
+    expect(prs.pullRequests[0].number).toBe(12);
+
+    const pr = await tools.get_pull_request({ ...common, number: 12 }, ctx);
+    expect(pr.comments[0].body).toBe('LGTM');
+
+    const issues = await tools.list_issues(common, ctx);
+    expect(issues.count).toBe(1);
+    expect(issues.issues[0].number).toBe(5);
+
+    const runs = await tools.list_ci_runs(common, ctx);
+    expect(runs.runs[0].conclusion).toBe('success');
+
+    const created = await tools.create_pull_request({ ...common, title: 'new pr', head: 'dev', base: 'main' }, ctx);
+    expect(created.number).toBe(13);
+
+    const comment = await tools.comment_issue_or_pr({ ...common, number: 13, body: '请复查' }, ctx);
+    expect(comment.id).toBe(77);
+  });
+
+  it('校验 icon.svg、manifest.slots 以及右侧栏面板极速渲染与 probe 动作闭环', async () => {
+    const iconPath = path.join(import.meta.dir, 'icon.svg');
+    const iconSvg = readFileSync(iconPath, 'utf8');
+    expect(statSync(iconPath).size).toBeLessThan(4096);
+    expect(iconSvg).toContain('viewBox="0 0 24 24"');
+    expect(iconSvg).not.toMatch(/<script|foreignObject|\son[a-z]+=/i);
+
+    const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
+    expect(manifest.version).toBe('1.1.0');
+    expect(manifest.icon).toBe('icon.svg');
+    expect(Array.isArray(manifest.slots)).toBe(true);
+    expect(manifest.slots[0].id).toBe('panel');
+    expect(manifest.slots[0].slot).toBe('right_panel');
+    expect(manifest.slots[0].icon).toBe('icon.svg');
+    expect(manifest.slots[0].view.type).toBe('column');
+
+    const repoDir = mkdtempSync(path.join(os.tmpdir(), 'reeve-forge-slot-'));
+    tempDirs.push(repoDir);
+    mkdirSync(path.join(repoDir, '.git'), { recursive: true });
+    writeFileSync(
+      path.join(repoDir, '.git', 'config'),
+      '[remote "origin"]\n\turl = git@github.com:acme/reeve.git\n',
+      'utf8',
+    );
+
+    const secretToken = 'ghp_super_secret_token_never_leak_999';
+    process.env.GITHUB_TOKEN = secretToken;
+
+    const t0 = performance.now();
+    const initial = await slots.panel.render({ project: { rootPath: repoDir }, state: {} });
+    const elapsedMs = performance.now() - t0;
+    expect(elapsedMs).toBeLessThan(50);
+    expect(initial.badgeText).toBe('已就绪');
+    expect(initial.view.type).toBe('column');
+    expect(JSON.stringify(initial)).toContain('acme/reeve');
+    expect(JSON.stringify(initial)).not.toContain(secretToken);
+
+    const apiBaseUrl = await startMockForgeServer();
+    process.env.GITHUB_API_BASE_URL = apiBaseUrl;
+    const probed = await slots.panel.action('probe', {}, { project: { rootPath: repoDir }, state: {} });
+    expect(probed.state.lastProbe.ok).toBe(true);
+    expect(probed.state.lastProbe.repo).toBe('acme/reeve');
+    expect(probed.state.lastProbe.prCount).toBe(1);
+    expect(probed.badgeText).toBe('1 PR');
+    expect(probed.toast).toContain('acme/reeve');
+    expect(JSON.stringify(probed.view)).toContain('feat: docker plugin');
+    expect(JSON.stringify(probed)).not.toContain(secretToken);
+
+    const emptyDir = mkdtempSync(path.join(os.tmpdir(), 'reeve-forge-empty-'));
+    tempDirs.push(emptyDir);
+    const failedProbe = await slots.panel.action('probe', {}, { project: { rootPath: emptyDir }, state: {} });
+    expect(failedProbe.state.lastProbe.ok).toBe(false);
+    expect(failedProbe.badgeText).toBe('同步异常');
+    expect(failedProbe.toast).toContain('失败');
+  });
+});

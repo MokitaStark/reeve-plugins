@@ -1,0 +1,227 @@
+{
+  "manifestVersion": 1,
+  "id": "yuque",
+  "name": "语雀知识库连接",
+  "version": "1.1.0",
+  "description": "接入语雀 OpenAPI v2（支持 yuque.com 与企业私有空间），提供个人与团队知识库浏览、文档目录、全文检索、Markdown 正文读取及新建/更新发布能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:yuque"
+  ],
+  "tools": [
+    {
+      "name": "get_user",
+      "description": "获取当前 YUQUE_TOKEN 所属用户信息，用于确认身份与空间权限。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_repos",
+      "description": "列出当前用户或指定团队/用户的语雀知识库列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "login": {
+            "type": "string",
+            "description": "可选：团队或用户 login/id；省略时自动读取当前认证用户的知识库列表。"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Book",
+              "Design",
+              "all"
+            ],
+            "description": "可选：知识库类型筛选。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_docs",
+      "description": "列出指定语雀知识库（namespace 或链接）下的文档列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "namespaceOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "知识库标识（group/book）或完整语雀知识库链接。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "分页偏移量，默认 0。"
+          }
+        },
+        "required": [
+          "namespaceOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_docs",
+      "description": "按关键字搜索语雀中的文档或知识库内容。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "搜索关键字。"
+          },
+          "scope": {
+            "type": "string",
+            "description": "可选：限定搜索作用域（如团队或 group/book）。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "页码，默认 1。"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_doc",
+      "description": "读取语雀指定文档的元数据与原生 Markdown 正文（支持传入完整文档 URL 或 namespace + slug）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "namespaceOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "知识库标识（group/book）或完整语雀文档链接（如 https://www.yuque.com/team/docs/rfc）。"
+          },
+          "slug": {
+            "type": "string",
+            "description": "文档 slug 或数字 ID；若上一参数已是完整文档链接或 group/book/slug 可省略。"
+          }
+        },
+        "required": [
+          "namespaceOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "upsert_doc",
+      "description": "在语雀知识库新建或更新 Markdown 文档（提供 slug 为更新，不提供 slug 为新建）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "namespaceOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "知识库标识（group/book）或语雀链接。"
+          },
+          "slug": {
+            "type": "string",
+            "description": "可选：目标文档 slug/ID；传入时执行更新，省略时执行新建。"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "文档标题。"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Markdown 正文内容。"
+          },
+          "public": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "description": "可选可见性（0=私密，1=公开，2=企业内公开），默认 0。"
+          }
+        },
+        "required": [
+          "namespaceOrUrl",
+          "title",
+          "body"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "语雀知识库",
+      "description": "检测语雀 Token 状态、列出知识库目录并快速阅读/沉淀 Markdown 文档",
+      "icon": "icon.svg",
+      "order": 34,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "语雀知识库连接",
+            "subtitle": "配置环境变量 YUQUE_TOKEN 即可浏览知识库目录、全文检索并读写原生 Markdown 文档。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持个人与企业私有空间（YUQUE_API_BASE_URL），直接读取 RFC、架构设计文档或回写研发总结。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "检索并汇总语雀技术文档",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用语雀插件的 list_repos 与 search_docs 检索与当前任务相关的技术文档，并用 get_doc 读取 Markdown 正文总结关键点。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "yuque-knowledge-workflow",
+      "description": "指导智能体检索语雀知识库、阅读 Markdown 设计文档并将项目结论沉淀回语雀。",
+      "content": "# 语雀知识库协同指南\n\n1. 先调用 `plugin_yuque__list_repos` 或 `search_docs` 定位相关知识库与文档（可直接传入完整语雀 URL）。\n2. 使用 `get_doc` 读取原生 Markdown 正文核对技术规范、接口约束与历史决策。\n3. 需新建或更新技术文档时，先向用户确认目标知识库（`group/book`）与正文内容，再调用 `upsert_doc`。"
+    }
+  ]
+}

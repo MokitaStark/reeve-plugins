@@ -1,0 +1,288 @@
+{
+  "manifestVersion": 1,
+  "id": "google-drive",
+  "name": "Google Drive / Docs / Sheets",
+  "version": "1.1.0",
+  "description": "接入 Google Workspace（Drive v3 / Docs v1 / Sheets v4），支持本地 OAuth 2.0 授权与 refresh_token 自动刷新，提供云盘搜索、Google Docs 正文 Markdown 读取与创建追加、以及 Google Sheets 范围读取与行追加能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:google",
+    "fs:user-credentials"
+  ],
+  "tools": [
+    {
+      "name": "auth_status",
+      "description": "检查当前 Google OAuth 2.0 与环境变量令牌授权状态（全程脱敏，绝不返回明文密钥）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "start_oauth_login",
+      "description": "发起 Google OAuth 2.0 离线授权流程，启动本地 127.0.0.1 回调端口并生成含 refresh_token 请求的授权页面链接。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "description": "Google Cloud OAuth Client ID（已设 GOOGLE_CLIENT_ID 或历史保存时可省略）。"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "Google Cloud OAuth Client Secret（已设 GOOGLE_CLIENT_SECRET 或历史保存时可省略）。"
+          },
+          "redirectUri": {
+            "type": "string",
+            "description": "可选：自定义 OAuth 回调地址；留空时默认监听本地 127.0.0.1:43822/callback。"
+          },
+          "scope": {
+            "type": "string",
+            "description": "可选：OAuth Scope（默认覆盖 Drive / Docs / Sheets 所需作用域）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "complete_oauth_login",
+      "description": "提交授权码 code 或回跳后的完整回调 URL 完成 Google OAuth 2.0 换票，并以 0600 权限保存凭据。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "codeOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "授权码 code 或包含 code=... 的完整回调 URL。"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "可选：Google OAuth Client ID。"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "可选：Google OAuth Client Secret。"
+          },
+          "redirectUri": {
+            "type": "string",
+            "description": "可选：与发起授权一致的 redirect_uri。"
+          }
+        },
+        "required": [
+          "codeOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "logout",
+      "description": "退出 Google OAuth 授权并删除本地持久化凭据文件。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_files",
+      "description": "按关键字或 Drive 查询语法检索 Google Drive 中的文档、表格、文件夹与共享文件。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "搜索关键字或原生 Drive q 条件表达式（如 name contains 'RFC'）。留空返回最近修改文件。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_doc",
+      "description": "读取指定 Google Docs 文档并将正文段落、标题、列表与表格转换为简洁 Markdown，同时返回末尾索引。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentIdOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Google Docs fileId 或完整 https://docs.google.com/document/d/... 链接。"
+          }
+        },
+        "required": [
+          "documentIdOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "append_doc_text",
+      "description": "向指定 Google Docs 文档末尾（或指定索引）原子插入文本段落。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentIdOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Google Docs fileId 或链接。"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要追加的文本内容。"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "可选：显式指定插入索引；省略时自动追加到文档末尾。"
+          }
+        },
+        "required": [
+          "documentIdOrUrl",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_sheet",
+      "description": "读取指定 Google Sheets 电子表格的指定单元格区域数据（A1 表示法）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spreadsheetIdOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Google Sheets spreadsheetId 或完整 https://docs.google.com/spreadsheets/d/... 链接。"
+          },
+          "range": {
+            "type": "string",
+            "minLength": 1,
+            "description": "读取范围（如 Sheet1!A1:Z100）。"
+          }
+        },
+        "required": [
+          "spreadsheetIdOrUrl",
+          "range"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "append_sheet_rows",
+      "description": "向指定 Google Sheets 电子表格区域末尾追加一行或多行数据。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "spreadsheetIdOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Google Sheets spreadsheetId 或链接。"
+          },
+          "range": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标表名或范围（如 Sheet1!A:D）。"
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "array"
+            },
+            "description": "待追加的二维行数据数组（例如 [[\"需求A\", \"Done\"]]）。"
+          }
+        },
+        "required": [
+          "spreadsheetIdOrUrl",
+          "range",
+          "values"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_doc",
+      "description": "创建一个新的空白 Google Docs 文档。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "新文档标题。"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Google Drive",
+      "description": "管理 Google OAuth 2.0 离线自动刷新授权并诊断云盘、Docs 与 Sheets 连通性",
+      "icon": "icon.svg",
+      "order": 39,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Google Drive / Docs / Sheets",
+            "subtitle": "支持配置 GOOGLE_ACCESS_TOKEN 或在面板中完成 Google OAuth 2.0 授权（支持 refresh_token 自动续期）。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持搜索云盘文档、读取与追加 Google Docs 正文 Markdown，以及读写 Google Sheets 数据行。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "检索并阅读 Google Drive 文档",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Google Drive 插件的 auth_status 与 search_files 检索相关文档，并调用 read_doc 提取正文内容。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "google-drive-workflow",
+      "description": "指导智能体在 Google Drive、Google Docs 与 Google Sheets 中检索需求设计并归档工程结论。",
+      "content": "# Google Workspace 协同指南\n\n1. 先调用 `plugin_google_drive__auth_status` 检查授权是否就绪。\n2. 检索文件使用 `search_files`，读取 Docs 正文使用 `read_doc`（支持直接传 `docs.google.com` 链接），读取表格数据使用 `read_sheet`。\n3. 写入操作（`create_doc`、`append_doc_text`、`append_sheet_rows`）前务必先向用户确认目标文档与写入内容。"
+    }
+  ]
+}

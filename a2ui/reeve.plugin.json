@@ -1,0 +1,342 @@
+{
+  "manifestVersion": 1,
+  "id": "a2ui",
+  "name": "Google A2UI 生成式 UI",
+  "version": "1.1.0",
+  "description": "兼容 Google A2UI（v0.8 / v0.9 / v1.0）生成式界面协议：提供多版本 JSONL 解析校验、RFC 6901 数据模型绑定、Reeve 原生插件槽实时画布、render_ui 对话卡片编译及双向 userAction 事件闭环。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "fs:project-write",
+    "network:a2ui"
+  ],
+  "tools": [
+    {
+      "name": "get_catalog",
+      "description": "查询 Google A2UI 标准组件目录（18 种 Basic Catalog 组件）、支持协议版本、内置示例模板及远端端点配置状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "validate_stream",
+      "description": "只读校验 A2UI JSON / JSONL / Markdown 代码块消息流（支持 v0.8 / v0.9 / v1.0），检测组件循环引用、缺失根组件与目录合规性。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "description": "A2UI 消息对象或消息数组。"
+          },
+          "jsonl": {
+            "type": "string",
+            "description": "A2UI JSONL 多行文本或 Markdown fenced 代码块。"
+          },
+          "strictCatalog": {
+            "type": "boolean",
+            "description": "是否严格拒绝非标准目录组件，默认 false（仅告警）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "apply_messages",
+      "description": "解析并应用 A2UI 消息流（createSurface/beginRendering、updateComponents/surfaceUpdate、updateDataModel/dataModelUpdate、deleteSurface）到运行时 Surface 画布。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "messages": {
+            "description": "单条 A2UI 消息对象或消息数组。"
+          },
+          "jsonl": {
+            "type": "string",
+            "description": "A2UI JSONL 字符串流。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_surfaces",
+      "description": "列出当前运行时所有活跃 A2UI Surface 摘要与组件数量。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_surface",
+      "description": "读取指定 Surface 的完整归一化组件树、数据模型与最近用户交互事件日志。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "surfaceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Surface 标识符。"
+          }
+        },
+        "required": ["surfaceId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_data_model",
+      "description": "按 RFC 6901 JSON Pointer 路径增量更新或删除指定 Surface 的数据模型，触发界面重渲染。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "surfaceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Surface 标识符。"
+          },
+          "path": {
+            "type": "string",
+            "description": "JSON Pointer 路径（如 /form/destination 或 /），默认 /。"
+          },
+          "value": {
+            "description": "要写入的 JSON 值。"
+          },
+          "remove": {
+            "type": "boolean",
+            "description": "设为 true 时删除指定路径字段。"
+          }
+        },
+        "required": ["surfaceId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_surface",
+      "description": "从当前运行时画布销毁并移除指定 A2UI Surface。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "surfaceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要移除的 Surface 标识符。"
+          }
+        },
+        "required": ["surfaceId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "compile_to_render_ui",
+      "description": "将指定 A2UI Surface 智能编译为 Reeve 内置 render_ui 工具可直接渲染的 GenUISpec 结构体。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "surfaceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "待编译的 Surface 标识符。"
+          },
+          "title": {
+            "type": "string",
+            "description": "可选：覆盖编译后的卡片标题。"
+          }
+        },
+        "required": ["surfaceId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "export_jsonl",
+      "description": "将指定 A2UI Surface 序列化为标准 v0.8、v0.9 或 v1.0 协议的 JSONL 文本。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "surfaceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "待导出的 Surface 标识符。"
+          },
+          "version": {
+            "type": "string",
+            "enum": ["v0.8", "v0.9", "v1.0"],
+            "description": "目标 A2UI 协议版本，默认沿用 Surface 原版本。"
+          }
+        },
+        "required": ["surfaceId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "dispatch_user_action",
+      "description": "模拟或触发一次 A2UI userAction 用户交互事件并记录到事件日志（若配置 A2UI_ENDPOINT_URL 则自动安全转发并应用回流更新）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "surfaceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Surface 标识符。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "动作名称（如 submit_booking）。"
+          },
+          "sourceComponentId": {
+            "type": "string",
+            "description": "触发事件的源组件 ID。"
+          },
+          "context": {
+            "type": "object",
+            "description": "携带的交互上下文键值对。"
+          },
+          "forwardRemote": {
+            "type": "boolean",
+            "description": "是否在配置了 A2UI_ENDPOINT_URL 时向远端转发，默认 true。"
+          }
+        },
+        "required": ["surfaceId", "name"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "load_template",
+      "description": "一键加载内置 A2UI 示例模板（travel-booking / release-dashboard / incident-triage）到实时画布。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "enum": ["travel-booking", "release-dashboard", "incident-triage"],
+            "description": "内置模板 ID，默认 travel-booking。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "save_surface_file",
+      "description": "将指定 A2UI Surface 导出为 JSONL 并安全保存到当前项目工作区内（默认 .reeve/a2ui/<surfaceId>.a2ui.jsonl）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "surfaceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "待保存的 Surface 标识符。"
+          },
+          "filePath": {
+            "type": "string",
+            "description": "工作区内相对文件路径，默认 .reeve/a2ui/<surfaceId>.a2ui.jsonl。"
+          },
+          "version": {
+            "type": "string",
+            "enum": ["v0.8", "v0.9", "v1.0"],
+            "description": "导出协议版本。"
+          }
+        },
+        "required": ["surfaceId"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "load_surface_file",
+      "description": "只读读取并校验工作区内的 .a2ui.jsonl / .a2ui.json 文件内容，不直接修改运行时画布。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "工作区内相对文件路径。"
+          }
+        },
+        "required": ["filePath"],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "A2UI 生成式画布",
+      "description": "实时渲染 Google A2UI Surface 交互组件树与数据模型事件流",
+      "icon": "icon.svg",
+      "order": 38,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "children": [
+          {
+            "type": "card",
+            "title": "Google A2UI 生成式画布",
+            "subtitle": "兼容 A2UI v0.8 / v0.9 / v1.0，支持双向数据绑定与原生交互。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "button",
+                "label": "打开全幅 A2UI 工作台",
+                "variant": "primary",
+                "action": {
+                  "type": "open_slot",
+                  "target": "studio"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "studio",
+      "slot": "main",
+      "title": "A2UI 工作台",
+      "description": "全幅 A2UI Surface 调试画布、JSONL 流编辑器与 render_ui 编译器",
+      "icon": "icon.svg",
+      "order": 38,
+      "view": {
+        "type": "column",
+        "gap": 12,
+        "children": [
+          {
+            "type": "empty",
+            "title": "A2UI 工作台正在初始化",
+            "subtitle": "请启用 Worker 后加载模板或粘贴 A2UI JSONL 流。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "studio",
+      "slot": "sidebar.nav",
+      "title": "A2UI 工作台",
+      "description": "打开全幅 Google A2UI 生成式界面工作台",
+      "icon": "icon.svg",
+      "order": 38
+    }
+  ],
+  "skills": [
+    {
+      "name": "a2ui-generative-ui",
+      "description": "指导智能体使用 Google A2UI（v0.8 / v0.9 / v1.0）协议构建声明式交互界面并联动 Reeve render_ui 与原生画布。",
+      "content": "# Google A2UI 生成式 UI 工作流\n\n1. 先调用 `plugin_a2ui__get_catalog` 确认支持的 18 种标准组件（`Column`、`Row`、`Card`、`ListView`、`Tabs`、`Modal`、`Text`、`TextField`、`CheckBox`、`Slider`、`ChoicePicker`、`DateTimeInput`、`Button` 等）。\n2. 生成 A2UI 消息流（推荐 v0.9 `createSurface` + `updateComponents` + `updateDataModel`），调用 `plugin_a2ui__apply_messages` 挂载到实时画布（`right_panel` 与 `main` 工作台会立即可视化渲染）。\n3. 若需直接在对话消息流内嵌渲染交互卡片，调用 `plugin_a2ui__compile_to_render_ui` 获取 `renderUiSpec`，再原样传入内置 `render_ui` 工具。\n4. 当用户在画布点击按钮触发 `userAction` 并回传上下文时，可调用 `plugin_a2ui__update_data_model` 增量更新数据或推送新的组件流。"
+    }
+  ]
+}

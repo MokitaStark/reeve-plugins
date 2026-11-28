@@ -1,0 +1,181 @@
+{
+  "manifestVersion": 1,
+  "id": "linear",
+  "name": "Linear 研发协同",
+  "version": "1.1.0",
+  "description": "接入 Linear GraphQL API，提供团队与工作流状态查询、Issue 检索、详情与评论读取以及创建/更新 Issue 能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:linear"
+  ],
+  "tools": [
+    {
+      "name": "list_teams",
+      "description": "列出 Linear 团队及其工作流状态（Workflow States）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_issues",
+      "description": "检索 Linear Issue 列表，支持按团队 Key、状态名称或关键词过滤。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "teamKey": {
+            "type": "string",
+            "description": "可选：团队 Key（如 ENG）。"
+          },
+          "state": {
+            "type": "string",
+            "description": "可选：状态名称过滤（如 In Progress）。"
+          },
+          "query": {
+            "type": "string",
+            "description": "可选：标题或描述搜索关键字。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 25。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_issue",
+      "description": "获取指定 Linear Issue（如 ENG-123 或 UUID）的详情与评论列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Issue ID 或 Identifier（如 ENG-123）。"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_issue",
+      "description": "在指定 Linear 团队中创建新的 Issue。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Linear 团队 UUID。"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Issue 标题。"
+          },
+          "description": {
+            "type": "string",
+            "description": "可选：Markdown 描述。"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4,
+            "description": "优先级 0-4（1=Urgent, 4=Low）。"
+          },
+          "stateId": {
+            "type": "string",
+            "description": "可选：初始状态 UUID。"
+          }
+        },
+        "required": [
+          "teamId",
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_issue",
+      "description": "更新指定 Linear Issue 的状态、标题、优先级或添加评论。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Issue ID 或 Identifier。"
+          },
+          "stateId": {
+            "type": "string",
+            "description": "可选：目标工作流状态 UUID。"
+          },
+          "title": {
+            "type": "string",
+            "description": "可选：新标题。"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "comment": {
+            "type": "string",
+            "description": "可选：附带发布的评论内容。"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "linear-workflow",
+      "description": "指导智能体通过 Linear 查询需求任务并同步研发进度。",
+      "content": "# Linear 协同指南\n\n1. 先调用 `plugin_linear__list_teams` 获取团队 ID 与工作流状态 ID。\n2. 使用 `list_issues` / `get_issue` 阅读需求上下文与评论。\n3. 开发完成提交 PR 后，使用 `update_issue` 更新状态并附带进度评论。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Linear 协同",
+      "description": "同步 Linear 团队工作流状态并拉取高优待办 Issue",
+      "icon": "icon.svg",
+      "order": 24,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "检索团队工作流与待处理 Issue",
+        "children": [
+          {
+            "type": "button",
+            "label": "梳理进行中 Issue 清单",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请调用 linear 插件查询当前团队进行中与高优先级的 Issue，并整理开发待办计划。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+{
+  "manifestVersion": 1,
+  "id": "airtable",
+  "name": "Airtable 多维表连接",
+  "version": "1.1.0",
+  "description": "接入 Airtable Web API（Personal Access Token），提供 Base 列表、数据表 Schema 自省、filterByFormula 条件检索以及记录创建与更新能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:airtable"
+  ],
+  "tools": [
+    {
+      "name": "list_bases",
+      "description": "列出当前 Airtable Token 有权访问的所有 Base 列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_base_schema",
+      "description": "读取指定 Airtable Base 下全部数据表及其字段 Schema（含字段类型与选项）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "baseId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Airtable Base ID（如 appXXXXXXXX）。"
+          }
+        },
+        "required": [
+          "baseId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_records",
+      "description": "按视图或公式条件查询指定 Airtable 数据表记录。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "baseId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Airtable Base ID。"
+          },
+          "tableIdOrName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "数据表 ID（tblXXX）或表名。"
+          },
+          "filterByFormula": {
+            "type": "string",
+            "description": "可选：Airtable 公式筛选表达式，例如 {Status}='Todo'。"
+          },
+          "view": {
+            "type": "string",
+            "description": "可选：视图名称或 ID。"
+          },
+          "maxRecords": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回最大条数（1~100），默认 25。"
+          }
+        },
+        "required": [
+          "baseId",
+          "tableIdOrName"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_record",
+      "description": "向指定 Airtable 数据表新增一条记录。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "baseId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Airtable Base ID。"
+          },
+          "tableIdOrName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "数据表 ID 或表名。"
+          },
+          "fields": {
+            "type": "object",
+            "description": "记录字段对象（列名 -> 值）。"
+          }
+        },
+        "required": [
+          "baseId",
+          "tableIdOrName",
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "update_record",
+      "description": "局部更新（PATCH）指定 Airtable 记录的字段值。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "baseId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Airtable Base ID。"
+          },
+          "tableIdOrName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "数据表 ID 或表名。"
+          },
+          "recordId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "记录 ID（recXXX）。"
+          },
+          "fields": {
+            "type": "object",
+            "description": "待更新的字段对象。"
+          }
+        },
+        "required": [
+          "baseId",
+          "tableIdOrName",
+          "recordId",
+          "fields"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Airtable 多维表",
+      "description": "检验 Airtable 令牌并列举可访问 Base，支持 Schema 自省与记录查询",
+      "icon": "icon.svg",
+      "order": 42,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Airtable 多维表连接",
+            "subtitle": "配置 AIRTABLE_TOKEN（Personal Access Token）即可读取表结构与业务记录。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持 Base 与字段 Schema 自省、filterByFormula 条件检索，以及新增/更新结构化记录。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "探测 Airtable Base 与表结构",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Airtable 插件的 list_bases 与 get_base_schema 检查目标 Base 的表与字段设计，并拉取相关记录。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "airtable-workflow",
+      "description": "指导智能体先自省 Airtable 表结构再执行精确公式检索与记录写回。",
+      "content": "# Airtable 多维表协同指南\n\n1. 先调用 `plugin_airtable__list_bases` 与 `get_base_schema` 确认准确表名和字段名，避免字段拼写错误。\n2. 使用 `list_records` 结合 `filterByFormula` 检索记录。\n3. 写入或更新（`create_record` / `update_record`）前向用户确认具体字段。"
+    }
+  ]
+}

@@ -1,0 +1,161 @@
+{
+  "manifestVersion": 1,
+  "id": "stripe",
+  "name": "Stripe 支付调试",
+  "version": "1.1.0",
+  "description": "接入 Stripe REST API，提供最近事件流、PaymentIntents、订阅状态与 Webhook 端点只读排查，以及受控退款能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:stripe"
+  ],
+  "tools": [
+    {
+      "name": "list_events",
+      "description": "列出最近的 Stripe 事件（支持按 type 过滤，如 checkout.session.completed / invoice.payment_failed）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "可选：事件类型过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_payment_intents",
+      "description": "列出最近的 PaymentIntents 支付单及状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "type": "string",
+            "description": "可选：Customer ID。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_subscriptions",
+      "description": "列出 Stripe 订阅状态与周期信息。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "past_due",
+              "canceled",
+              "trialing",
+              "all"
+            ],
+            "description": "状态过滤，默认 all。"
+          },
+          "customer": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_webhook_endpoints",
+      "description": "列出已配置的 Stripe Webhook 端点 URL 与订阅事件列表（自动脱敏签名密钥）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_refund",
+      "description": "针对指定的 PaymentIntent 发起退款（支持全额或部分金额）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "paymentIntent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "PaymentIntent ID（pi_xxx）。"
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "可选：退款金额（最小货币单位，如美分）；省略则全额退款。"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "duplicate",
+              "fraudulent",
+              "requested_by_customer"
+            ]
+          }
+        },
+        "required": [
+          "paymentIntent"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "stripe-debug-workflow",
+      "description": "指导智能体安全排查 Stripe 支付回调、订阅状态与测试退款。",
+      "content": "# Stripe 支付排查指南\n\n1. 先调用 `plugin_stripe__list_events` 与 `list_webhook_endpoints` 排查回调事件与端点配置。\n2. 核对订单或订阅问题请使用 `list_payment_intents` 与 `list_subscriptions`。\n3. 执行 `create_refund` 前务必确认当前处于测试环境（`sk_test_`）或已获用户明确授权。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Stripe 支付",
+      "description": "识别测试/生产密钥模式并拉取最近支付事件与回调状态",
+      "icon": "icon.svg",
+      "order": 28,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "安全排查事件流、支付单与 Webhook 回调",
+        "children": [
+          {
+            "type": "button",
+            "label": "排查最近失败支付与回调",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请调用 stripe 插件查看最近的支付事件与 Webhook 端点状态，排查是否存在失败订单或待重试回调。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

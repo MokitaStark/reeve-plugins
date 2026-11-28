@@ -1,0 +1,317 @@
+{
+  "manifestVersion": 1,
+  "id": "unity",
+  "name": "Unity 引擎",
+  "version": "1.1.0",
+  "description": "面向 Unity 工程的官方插件：识别 ProjectVersion/Packages/URP/HDRP 与 BuildSettings，解析 .unity 场景/.prefab 预制体/.asmdef 程序集，自动发现本机 Unity Editor，分析 Editor.log 编译报错并执行 EditMode/PlayMode 无头测试与批处理构建。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "fs:project-config",
+    "process:unity-editor"
+  ],
+  "tools": [
+    {
+      "name": "detect_project",
+      "description": "识别当前工作区内的 Unity 工程结构，解析 Unity 版本、ProjectSettings、Packages/manifest.json（含 URP/HDRP/TestFramework 等关键包）、BuildSettings 场景列表及 .sln/.csproj 状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：Unity 工程相对项目根目录的子目录（如 Client）；留空时自动在根目录及一级子目录探测。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "discover_editors",
+      "description": "跨平台探测本机受信任目录与环境变量 UNITY_EDITOR_PATH 安装的 Unity Editor 版本列表，并与当前工程所需 Unity 版本进行匹配校验。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：用于比对目标版本的 Unity 工程子目录。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "connect",
+      "description": "设置当前会话的 Unity Editor 路径或工程子目录配置，并可选择持久化到 .reeve/unity.json（不含密钥）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "editorPath": {
+            "type": "string",
+            "description": "Unity Editor 可执行文件路径（或 macOS .app 路径）。"
+          },
+          "projectSubDir": {
+            "type": "string",
+            "description": "Unity 工程相对于工作区根目录的路径（默认 .）。"
+          },
+          "persist": {
+            "type": "boolean",
+            "description": "是否保存到项目 .reeve/unity.json，默认 false。"
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "设为 true 时清除自定义配置并恢复自动发现。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_assets",
+      "description": "跳过 Library/Temp/Obj/Logs 等巨型缓存目录，扫描 Unity 工程内的 C# 脚本、场景、预制体、Shader 及解析后的 .asmdef 程序集定义。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：Unity 工程子目录。"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "all",
+              "scripts",
+              "scenes",
+              "prefabs",
+              "asmdef",
+              "shaders"
+            ],
+            "description": "资源类别过滤，默认 all。"
+          },
+          "pathPrefix": {
+            "type": "string",
+            "description": "可选：限定扫描的相对子目录前缀（如 Assets/Scripts）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "每类返回条目上限，默认 100。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_scene_or_prefab",
+      "description": "只读解析 Unity YAML 格式的 .unity 场景或 .prefab 预制体文件，提取 GameObject 层级树、激活状态、组件列表并通过 .meta 文件解析挂载的 MonoBehaviour 脚本。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": ".unity 或 .prefab 文件相对于工作区根目录的路径。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：Unity 工程子目录，用于联合解析 Assets 中的 .meta 脚本 GUID。"
+          },
+          "maxObjects": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "最多返回的 GameObject 数量，默认 200。"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "lint_project_integrity",
+      "description": "无需启动 Unity 即可静态校验工程完整性：检查孤立 .meta 文件、重复 GUID、失效的 EditorBuildSettings 场景路径及重复/损坏的 .asmdef 定义。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：Unity 工程子目录。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_editor_logs",
+      "description": "只读分析 Unity Editor.log 或工作区内指定日志文件，结构化提取 C# 编译错误（error CSxxxx）、Shader 错误、异常堆栈与最近日志片段。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "logPath": {
+            "type": "string",
+            "description": "可选：工作区内的相对日志文件路径（如 .reeve/unity-test.log）；留空时读取本机系统默认 Unity Editor.log。"
+          },
+          "tailLines": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1000,
+            "description": "返回的末尾日志行数，默认 120。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_tests",
+      "description": "调用本机 Unity Editor 以 -batchmode -nographics 无头模式运行 EditMode 或 PlayMode 测试，生成并解析 NUnit TestResults.xml 结果。",
+      "readOnly": false,
+      "timeoutMs": 300000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "testPlatform": {
+            "type": "string",
+            "enum": [
+              "EditMode",
+              "PlayMode"
+            ],
+            "description": "测试平台模式，默认 EditMode。"
+          },
+          "testFilter": {
+            "type": "string",
+            "description": "可选：-testFilter 过滤表达式（按命名空间/类名/方法名）。"
+          },
+          "assemblyNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：指定运行的程序集名称列表。"
+          },
+          "editorPath": {
+            "type": "string",
+            "description": "可选：覆盖使用的 Unity Editor 路径。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：Unity 工程子目录。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 5000,
+            "maximum": 600000,
+            "description": "超时时间（毫秒），默认 240000。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_batchmode",
+      "description": "以受控参数调用 Unity -batchmode -nographics -quit 执行指定静态方法（-executeMethod）或切换构建目标，并解析日志诊断结果。",
+      "readOnly": false,
+      "timeoutMs": 300000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "executeMethod": {
+            "type": "string",
+            "description": "可选：要执行的静态构建/校验方法（如 MyGame.Editor.BuildTool.BuildAll）。"
+          },
+          "buildTarget": {
+            "type": "string",
+            "enum": [
+              "StandaloneOSX",
+              "StandaloneWindows64",
+              "StandaloneLinux64",
+              "Android",
+              "iOS",
+              "WebGL"
+            ],
+            "description": "可选：目标构建平台。"
+          },
+          "extraArgs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：附加 CLI 参数列表（禁止包含破坏沙箱的路径参数）。"
+          },
+          "editorPath": {
+            "type": "string",
+            "description": "可选：覆盖使用的 Unity Editor 路径。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：Unity 工程子目录。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 5000,
+            "maximum": 600000,
+            "description": "超时时间（毫秒），默认 240000。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Unity 引擎",
+      "description": "自动识别 Unity 工程版本、渲染管线、本机编辑器与完整性状态",
+      "icon": "icon.svg",
+      "order": 29,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Unity 工程工作台",
+            "subtitle": "自动解析 ProjectSettings、Packages、场景层级与 Editor.log 编译报错。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持静态校验孤立 .meta 与重复 GUID，无需启动图形界面即可运行 EditMode/PlayMode 无头测试。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "分析 Editor.log 编译错误",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Unity 插件识别当前工程配置，读取 Editor.log 提取 C# 编译错误（error CSxxxx）并给出修复方案。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "unity-project-workflow",
+      "description": "Unity 工程结构、.meta 文件规范、Asmdef 模块化、场景 YAML 解析与无头测试/构建最佳实践。",
+      "content": "# Unity 工程协作与验证规范\n\n## 1. 先探查工程全貌\n- 优先调用 `plugin_unity__detect_project` 获取 Unity 版本、Packages（URP/HDRP/Built-in/InputSystem/TestFramework）和 BuildSettings 场景。\n- 浏览脚本和资产请调用 `plugin_unity__inspect_assets`，避免直接全盘扫描 `Library/`、`Temp/`、`Obj/`、`Logs/`。\n- 需要理解场景层级和挂载脚本时，调用 `plugin_unity__inspect_scene_or_prefab` 直接读取层级与 `MonoBehaviour` GUID 映射。\n\n## 2. 严格遵守 .meta 与资产约定\n- 切勿手工删除、重命名或孤立 `.cs`/`.prefab`/`.unity`/资源对应的 `.meta` 文件；若移动文件，必须连带 `.meta` 一起移动以保持 GUID 引用不断裂。\n- 新增 C# 脚本后，若项目使用 `.asmdef` 程序集隔离，务必检查目标目录所属 `.asmdef` 的 `references` 依赖是否完整。\n\n## 3. 编译错误排查与无头验证\n- 修改代码后先检查 `.reeve` 或本机 `Editor.log`（`plugin_unity__read_editor_logs`）中的 `error CSxxxx` 诊断。\n- 项目若安装 `com.unity.test-framework`，优先用 `plugin_unity__run_tests`（`EditMode` / `PlayMode`）获取真实 NUnit 测试结果，禁止未运行测试就宣称通过。"
+    }
+  ]
+}

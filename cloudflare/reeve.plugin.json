@@ -1,0 +1,197 @@
+{
+  "manifestVersion": 1,
+  "id": "cloudflare",
+  "name": "Cloudflare 边缘连接",
+  "version": "1.1.0",
+  "description": "接入 Cloudflare API v4 与本地 wrangler.toml / wrangler.jsonc 配置，提供 Workers 脚本、Pages 部署、DNS 记录、KV 命名空间查询与 CDN 缓存清理能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:cloudflare",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "account_overview",
+      "description": "识别本地 wrangler.toml / wrangler.jsonc 配置，验证 Cloudflare API Token 并列出可用账户。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_workers",
+      "description": "列出 Cloudflare 账户下的 Workers 脚本列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "可选：Cloudflare Account ID。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_pages_projects",
+      "description": "列出账户下的 Cloudflare Pages 项目与生产域名。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_pages_deployments",
+      "description": "查看指定 Cloudflare Pages 项目的最近部署记录与阶段状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectName": {
+            "type": "string",
+            "description": "Pages 项目名称（省略时尝试读取本地 wrangler 配置）。"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限，默认 10。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_dns_records",
+      "description": "查询指定 Cloudflare Zone 的 DNS 解析记录。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "zoneId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cloudflare Zone ID。"
+          },
+          "type": {
+            "type": "string",
+            "description": "可选：记录类型（A / AAAA / CNAME / TXT / MX 等）。"
+          },
+          "name": {
+            "type": "string",
+            "description": "可选：完整域名过滤。"
+          }
+        },
+        "required": [
+          "zoneId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_kv_namespaces",
+      "description": "列出账户下的 Workers KV 命名空间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "purge_cache",
+      "description": "清理指定 Cloudflare Zone 的 CDN 缓存（支持按 URL 列表精准清理或全量清理）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "zoneId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cloudflare Zone ID。"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：要清理的完整 URL 列表。"
+          },
+          "purgeEverything": {
+            "type": "boolean",
+            "description": "是否全量清理整个 Zone 缓存（未传 files 时需显式设为 true）。"
+          }
+        },
+        "required": [
+          "zoneId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "cloudflare-edge-workflow",
+      "description": "指导智能体在 Reeve 中排查 Cloudflare Workers / Pages 部署与 DNS 缓存状态。",
+      "content": "# Cloudflare 边缘协同指南\n\n1. **识别配置**：先调用 `plugin_cloudflare__account_overview` 检查本地 `wrangler.toml`/`wrangler.jsonc` 及 `CLOUDFLARE_API_TOKEN` 有效性。\n2. **只读排查**：使用 `list_workers`、`list_pages_projects`、`list_pages_deployments` 与 `list_dns_records` 定位异常。\n3. **谨慎清缓存**：执行 `purge_cache` 优先使用 `files` 精准清理，避免误清全站缓存。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Cloudflare",
+      "description": "识别 Wrangler 配置并同步 Workers 脚本与边缘账户概览",
+      "icon": "icon.svg",
+      "order": 20,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Cloudflare 边缘协同",
+            "subtitle": "自动检测 wrangler.toml / wrangler.jsonc，支持 Workers、Pages、DNS 与 KV 查询。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请配置环境变量 CLOUDFLARE_API_TOKEN 后使用边缘资源查询与缓存清理功能。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "巡检边缘服务与部署",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 cloudflare 插件检查当前项目的 Wrangler 配置、账户状态以及 Workers / Pages 最新部署情况。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

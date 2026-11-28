@@ -1,0 +1,189 @@
+{
+  "manifestVersion": 1,
+  "id": "discord",
+  "name": "Discord 协同连接",
+  "version": "1.1.0",
+  "description": "接入 Discord Bot REST API v10 与群组 Webhook，提供服务器（Guild）与频道浏览、历史消息读取，以及支持富文本 Embed 卡片的频道/Webhook 消息通知能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:discord"
+  ],
+  "tools": [
+    {
+      "name": "list_guilds",
+      "description": "列出当前 Discord Bot 所在的服务器（Guild）列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_channels",
+      "description": "列出指定 Discord 服务器下的频道列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "guildId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Discord 服务器 guildId。"
+          }
+        },
+        "required": [
+          "guildId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "read_messages",
+      "description": "读取指定 Discord 频道的最近消息记录。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Discord 频道 channelId。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          }
+        },
+        "required": [
+          "channelId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "send_channel_message",
+      "description": "通过 Discord Bot 向指定频道发送文本或 Embed 卡片消息。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "channelId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标频道 channelId。"
+          },
+          "content": {
+            "type": "string",
+            "description": "消息正文（或搭配 Embed 卡片使用）。"
+          },
+          "embedTitle": {
+            "type": "string",
+            "description": "可选：富文本 Embed 标题。"
+          },
+          "embedDescription": {
+            "type": "string",
+            "description": "可选：富文本 Embed 正文描述。"
+          },
+          "embedColor": {
+            "type": "integer",
+            "description": "可选：Embed 边栏十进制颜色（例如 5793266）。"
+          }
+        },
+        "required": [
+          "channelId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "send_webhook_message",
+      "description": "通过 Discord Webhook 发送纯文本或 Embed 通知卡片。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "消息正文内容。"
+          },
+          "embedTitle": {
+            "type": "string",
+            "description": "可选：Embed 卡片标题。"
+          },
+          "embedDescription": {
+            "type": "string",
+            "description": "可选：Embed 卡片描述。"
+          },
+          "embedColor": {
+            "type": "integer",
+            "description": "可选：Embed 边栏颜色。"
+          },
+          "username": {
+            "type": "string",
+            "description": "可选：覆盖发送者显示名称。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Discord 协同",
+      "description": "检查 Discord Bot 与 Webhook 凭据状态，浏览服务器频道并发送通知",
+      "icon": "icon.svg",
+      "order": 40,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Discord 协同连接",
+            "subtitle": "配置 DISCORD_BOT_TOKEN 或 DISCORD_WEBHOOK_URL 即可同步频道讨论与发布通知。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持查看 Bot 所在服务器与频道消息，并通过 Bot 或 Webhook 发送富文本 Embed 构建/社区播报。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "拉取 Discord 频道近期反馈",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Discord 插件的 list_guilds、list_channels 与 read_messages 查看近期开发或社区频道反馈并整理核心问题。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "discord-collab-workflow",
+      "description": "指导智能体在 Discord 中收集社区/研发频道讨论并发送 Embed 通知。",
+      "content": "# Discord 协同指南\n\n1. 先调用 `plugin_discord__list_guilds` 与 `list_channels` 定位目标频道，再调用 `read_messages` 提取讨论上下文。\n2. 发送构建通知、Release 说明或状态 Embed 卡片前先向用户确认，再调用 `send_channel_message` 或 `send_webhook_message`。"
+    }
+  ]
+}

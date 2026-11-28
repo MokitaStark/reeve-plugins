@@ -1,0 +1,59 @@
+{
+  "manifestVersion": 1,
+  "id": "blue-gradient-theme",
+  "name": "蔚蓝渐变",
+  "version": "1.1.0",
+  "kind": "theme",
+  "author": "Reeve Official",
+  "description": "通透清澈的晴空天蓝渐变主题，支持浅色晨雾与深色星空靛蓝双模式及悬浮玻璃侧栏。",
+  "themes": [
+    {
+      "id": "azure-breeze",
+      "name": "晴空蔚蓝",
+      "light": {
+        "background": "#EEF5FF",
+        "gradientFrom": "#F5FAFF",
+        "gradientTo": "#D7E9FF",
+        "ambientGlow": "#60A5FA33",
+        "ambientGlowSecondary": "#38BDF824",
+        "surface": "#FFFFFFD9",
+        "surfaceHover": "#EAF3FF",
+        "surfacePressed": "#DCEBFF",
+        "border": "#C7DCF7",
+        "text": "#0F1D36",
+        "textMuted": "#4A6284",
+        "accent": "#2563EB",
+        "accentHover": "#1D4ED8",
+        "accentPressed": "#1E40AF",
+        "accentText": "#FFFFFF",
+        "focus": "#3B82F6",
+        "selection": "#2563EB24",
+        "success": "#0F8A61",
+        "warning": "#B4690E",
+        "danger": "#D1344A"
+      },
+      "dark": {
+        "background": "#0B1528",
+        "gradientFrom": "#091222",
+        "gradientTo": "#162E54",
+        "ambientGlow": "#3B82F62E",
+        "ambientGlowSecondary": "#38BDF822",
+        "surface": "#13223CE0",
+        "surfaceHover": "#1A2E50",
+        "surfacePressed": "#223A63",
+        "border": "#263F68",
+        "text": "#F0F6FF",
+        "textMuted": "#93AECB",
+        "accent": "#3B82F6",
+        "accentHover": "#60A5FA",
+        "accentPressed": "#2563EB",
+        "accentText": "#FFFFFF",
+        "focus": "#60A5FA",
+        "selection": "#3B82F638",
+        "success": "#34D399",
+        "warning": "#FBBF24",
+        "danger": "#FB7185"
+      }
+    }
+  ]
+}

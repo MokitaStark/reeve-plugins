@@ -1,0 +1,520 @@
+{
+  "manifestVersion": 1,
+  "id": "docker",
+  "name": "Docker 连接",
+  "version": "1.1.0",
+  "description": "接入本地或远程 Docker 守护进程（支持 Unix Socket、Docker Context、TCP/TLS 与 Named Pipe），提供连通性检查、容器启停与命令执行、日志流解复用、资源监控及 Compose 状态编排工具。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "docker:socket",
+    "network:docker",
+    "process:docker-compose",
+    "fs:project-config"
+  ],
+  "tools": [
+    {
+      "name": "status",
+      "description": "探测 Docker 连接状态，自动解析活跃端点与本机 Docker Context，返回守护进程版本、系统信息与容器/镜像统计。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "description": "可选：临时探测的 Docker 端点（如 unix:///var/run/docker.sock、tcp://127.0.0.1:2375、https://host:2376）。"
+          },
+          "context": {
+            "type": "string",
+            "description": "可选：临时探测的本机 Docker Context 名称（如 desktop-linux、default、colima）。"
+          },
+          "certPath": {
+            "type": "string",
+            "description": "可选：TLS 证书目录路径（包含 ca.pem、cert.pem、key.pem）。"
+          },
+          "tlsVerify": {
+            "type": "boolean",
+            "description": "可选：是否校验远程 TLS 服务端证书。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "connect",
+      "description": "验证并切换当前项目的 Docker 连接配置，支持通过 endpoint 或 Docker Context 接入，并可选择持久化到项目 .reeve/docker.json。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "description": "Docker 守护进程地址（如 unix:///var/run/docker.sock、tcp://127.0.0.1:2375、https://host:2376、npipe:////./pipe/docker_engine）。"
+          },
+          "context": {
+            "type": "string",
+            "description": "本机 Docker Context 名称（当未直接填写 endpoint 时使用）。"
+          },
+          "certPath": {
+            "type": "string",
+            "description": "可选：TLS 证书目录路径（包含 ca.pem、cert.pem、key.pem）。"
+          },
+          "tlsVerify": {
+            "type": "boolean",
+            "description": "可选：启用 TLS 时是否校验证书，默认 true。"
+          },
+          "persist": {
+            "type": "boolean",
+            "description": "是否将连接配置保存到项目目录下的 .reeve/docker.json（不含密钥明文），默认 false。"
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "设为 true 时清除当前会话自定义连接并恢复自动发现。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_containers",
+      "description": "列出 Docker 容器，默认仅返回运行中容器，可按状态、名称或 Compose 项目过滤。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "boolean",
+            "description": "是否包含已停止容器，默认 false。"
+          },
+          "status": {
+            "type": "string",
+            "description": "按容器状态过滤（created/restarting/running/removing/paused/exited/dead）。"
+          },
+          "name": {
+            "type": "string",
+            "description": "按容器名称子串过滤。"
+          },
+          "composeProject": {
+            "type": "string",
+            "description": "按 com.docker.compose.project 标签过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最大返回条数，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_container",
+      "description": "查看单个容器的详细运行状态、健康检查、端口绑定、挂载卷、网络及脱敏环境变量。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "container": {
+            "type": "string",
+            "minLength": 1,
+            "description": "容器 ID 或名称。"
+          }
+        },
+        "required": [
+          "container"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "container_logs",
+      "description": "读取容器标准输出/错误日志（自动解析 Docker 多路复用流帧头并限制最大输出体积）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "container": {
+            "type": "string",
+            "minLength": 1,
+            "description": "容器 ID 或名称。"
+          },
+          "tail": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000,
+            "description": "返回末尾行数，默认 200。"
+          },
+          "since": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "起始 Unix 秒级时间戳。"
+          },
+          "timestamps": {
+            "type": "boolean",
+            "description": "是否附带 RFC3339 时间戳，默认 true。"
+          },
+          "stdout": {
+            "type": "boolean",
+            "description": "是否包含 stdout，默认 true。"
+          },
+          "stderr": {
+            "type": "boolean",
+            "description": "是否包含 stderr，默认 true。"
+          },
+          "maxBytes": {
+            "type": "integer",
+            "minimum": 512,
+            "maximum": 262144,
+            "description": "最大返回字节数，默认 65536。"
+          }
+        },
+        "required": [
+          "container"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "container_stats",
+      "description": "获取运行中容器的瞬时资源统计（CPU 百分比、内存用量/上限、网络收发、块设备 IO 与 PID 数量）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "container": {
+            "type": "string",
+            "minLength": 1,
+            "description": "容器 ID 或名称。"
+          }
+        },
+        "required": [
+          "container"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "start_container",
+      "description": "启动指定的已停止容器。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "container": {
+            "type": "string",
+            "minLength": 1,
+            "description": "容器 ID 或名称。"
+          }
+        },
+        "required": [
+          "container"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "stop_container",
+      "description": "优雅停止运行中的容器。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "container": {
+            "type": "string",
+            "minLength": 1,
+            "description": "容器 ID 或名称。"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 25,
+            "description": "发送 SIGKILL 前的等待秒数，默认 10。"
+          }
+        },
+        "required": [
+          "container"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "restart_container",
+      "description": "重启指定容器。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "container": {
+            "type": "string",
+            "minLength": 1,
+            "description": "容器 ID 或名称。"
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 25,
+            "description": "优雅停止等待秒数，默认 10。"
+          }
+        },
+        "required": [
+          "container"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "exec_container",
+      "description": "在运行中的容器内执行明确命令与参数，返回退出码、stdout 与 stderr。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "container": {
+            "type": "string",
+            "minLength": 1,
+            "description": "容器 ID 或名称。"
+          },
+          "cmd": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "命令与参数数组，例如 [\"sh\", \"-lc\", \"env\"]。"
+          },
+          "workdir": {
+            "type": "string",
+            "description": "可选：容器内工作目录。"
+          },
+          "user": {
+            "type": "string",
+            "description": "可选：执行用户（如 root、1000:1000）。"
+          },
+          "env": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：附加环境变量数组（KEY=VALUE）。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 25000,
+            "description": "超时毫秒数，默认 15000（上限 25000）。"
+          }
+        },
+        "required": [
+          "container",
+          "cmd"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_images",
+      "description": "列出本地 Docker 镜像及标签、大小与创建时间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "boolean",
+            "description": "是否包含中间层镜像，默认 false。"
+          },
+          "reference": {
+            "type": "string",
+            "description": "按镜像名称或标签过滤（如 nginx、postgres:16）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最大返回条数，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_networks",
+      "description": "列出 Docker 网络、驱动类型、作用域与 IPAM 子网信息。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "可选：按网络名称子串过滤。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_volumes",
+      "description": "列出 Docker 数据卷及驱动、挂载点与作用域信息。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "可选：按数据卷名称子串过滤。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "compose_status",
+      "description": "检测项目目录内的 Compose 配置文件并查询关联服务容器的运行状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "可选：相对于项目根目录的 Compose 文件路径。"
+          },
+          "projectName": {
+            "type": "string",
+            "description": "可选：显式指定 Compose 项目名。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "compose_up",
+      "description": "在项目目录后台启动 Compose 服务（docker compose up -d）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "可选：相对于项目根目录的 Compose 文件路径。"
+          },
+          "projectName": {
+            "type": "string",
+            "description": "可选：显式指定 Compose 项目名。"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：仅启动指定服务列表。"
+          },
+          "build": {
+            "type": "boolean",
+            "description": "启动前是否重新构建镜像，默认 false。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 25000,
+            "description": "命令超时毫秒数，默认 20000（上限 25000）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "compose_down",
+      "description": "停止并清理项目 Compose 服务容器与网络（默认保留数据卷）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "可选：相对于项目根目录的 Compose 文件路径。"
+          },
+          "projectName": {
+            "type": "string",
+            "description": "可选：显式指定 Compose 项目名。"
+          },
+          "volumes": {
+            "type": "boolean",
+            "description": "是否同时移除 Compose 声明的命名卷与匿名卷，默认 false。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 25000,
+            "description": "命令超时毫秒数，默认 20000（上限 25000）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "docker-connection",
+      "description": "使用 Reeve Docker 插件探测守护进程连接、排查容器故障与操作 Compose 服务的工作流约束。",
+      "content": "# Docker 连接与排障指引\n\n1. **先确认连接**：执行任何容器操作前，先调用 `plugin_docker__status` 核验当前 Docker 守护进程是否可达及活跃端点/Context；若需切换远程或特定运行时（如 Colima、OrbStack、Docker Desktop、远程 TLS 节点），调用 `plugin_docker__connect`。\n2. **只读优先**：在 `plan` 只读模式或初步排查时，优先使用 `list_containers`、`inspect_container`、`container_logs`、`container_stats`、`compose_status` 等只读工具；确认影响面后再使用 `start_container`、`stop_container`、`restart_container`、`exec_container`、`compose_up`、`compose_down`。\n3. **安全与脱敏**：`inspect_container` 会自动屏蔽常见密钥类环境变量，请勿尝试通过 `exec_container` 打印或泄露外部凭据。\n4. **受控超时**：`exec_container`、`compose_up` 与 `compose_down` 受插件单次调用 30 秒上限约束，长耗时构建请在交互终端运行。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Docker 容器",
+      "description": "实时查看 Docker 守护进程连通性、运行容器状态与快捷巡检指令",
+      "icon": "icon.svg",
+      "order": 10,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Docker 容器诊断",
+            "subtitle": "连接守护进程以查看容器、镜像与 Compose 服务运行状态",
+            "tone": "subtle",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "启用插件后可在面板内一键探测活跃 Docker 端点，或使用下方快捷指令由智能体执行容器排障。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "row",
+                "gap": 8,
+                "wrap": true,
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "检查 Docker 连接状态",
+                    "variant": "primary",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_docker__status 检查当前 Docker 守护进程连接状态与容器统计。"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "排查异常退出容器",
+                    "variant": "quiet",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请使用 Docker 插件列出所有容器，定位非 running 状态的容器并读取最近日志分析原因。"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

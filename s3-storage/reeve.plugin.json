@@ -1,0 +1,169 @@
+{
+  "manifestVersion": 1,
+  "id": "s3-storage",
+  "name": "S3 兼容对象存储",
+  "version": "1.1.0",
+  "description": "零依赖原生 AWS SigV4 签名实现，兼容 AWS S3、Cloudflare R2、MinIO 与阿里云 OSS，提供存储桶列表、对象检索、元数据检查、预签名 URL 生成与受控删除能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:s3"
+  ],
+  "tools": [
+    {
+      "name": "list_buckets",
+      "description": "列出当前 S3 兼容存储账号下的所有 Bucket。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_objects",
+      "description": "列出指定 Bucket 下的对象列表（支持 prefix 前缀过滤）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string",
+            "description": "Bucket 名称（默认读取 S3_BUCKET）。"
+          },
+          "prefix": {
+            "type": "string",
+            "description": "可选：对象路径前缀。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "最大返回条数，默认 50。"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "head_object",
+      "description": "只读检查指定对象的大小、Content-Type、ETag 与最后修改时间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "对象 Key。"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "presign_get_url",
+      "description": "本地生成只读预签名下载链接（SigV4 Query 签名，不回传 Secret Key）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expiresIn": {
+            "type": "integer",
+            "minimum": 60,
+            "maximum": 86400,
+            "description": "有效期秒数，默认 900。"
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "delete_object",
+      "description": "删除指定 Bucket 中的单个对象。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "region": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "s3-storage-workflow",
+      "description": "指导智能体安全检索 S3/R2/MinIO 对象存储资源并排查静态资产。",
+      "content": "# S3 兼容存储使用指南\n\n1. 先调用 `plugin_s3_storage__list_buckets` 或 `list_objects` 核对存储路径。\n2. 使用 `head_object` 校验 Content-Type 与文件大小，或用 `presign_get_url` 生成临时下载链接。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "对象存储",
+      "description": "查看 S3 / R2 / MinIO 凭据状态并浏览存储桶列表",
+      "icon": "icon.svg",
+      "order": 18,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "零依赖 AWS SigV4 签名与存储桶资源管理",
+        "children": [
+          {
+            "type": "button",
+            "label": "列出存储桶与关键对象",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 s3-storage 插件查询当前配置的存储桶列表与最近上传的对象元数据。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

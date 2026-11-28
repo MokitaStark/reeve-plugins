@@ -1,0 +1,215 @@
+{
+  "manifestVersion": 1,
+  "id": "supabase",
+  "name": "Supabase 连接",
+  "version": "1.1.0",
+  "description": "接入 Supabase Management API 与项目数据面（PostgREST / Storage / Auth / Edge Functions），自动识别 supabase/config.toml 与 .env，提供表结构自省、只读安全 SQL 查询、边缘函数调试与存储/鉴权概览。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:supabase",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "project_info",
+      "description": "识别本地 supabase/config.toml 与 .env 配置，并查询 Supabase 项目元数据与服务健康状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectRef": {
+            "type": "string",
+            "description": "可选：Supabase Project Ref（如 abcdefghijklmnopqrst）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_tables",
+      "description": "列出 Supabase 数据库表结构与列信息（优先通过 Management API 查询，若仅配置数据面密钥则回退至 PostgREST OpenAPI 自省）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "schema": {
+            "type": "string",
+            "description": "可选：目标 Schema，默认 public。"
+          },
+          "projectRef": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_readonly_sql",
+      "description": "执行只读 SQL 查询（仅允许单条 SELECT / WITH / EXPLAIN / SHOW，自动拦截写操作并对敏感列脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "只读 SQL 语句。"
+          },
+          "projectRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_edge_functions",
+      "description": "列出 Supabase 项目中的 Edge Functions 名称、状态、版本与 JWT 验证设置。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectRef": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_storage_buckets",
+      "description": "列出 Supabase Storage 存储桶配置（公开性、文件大小限制与允许 MIME 类型）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectRef": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_auth_users",
+      "description": "分页查看 Supabase Auth 用户概览（邮箱自动脱敏，仅返回 ID、状态与时间戳）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "页码，默认 1。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页条数，默认 20。"
+          },
+          "projectRef": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "invoke_edge_function",
+      "description": "调用指定的 Supabase Edge Function 并返回状态码与响应体。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "functionName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Edge Function 名称。"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "description": "HTTP 方法，默认 POST。"
+          },
+          "body": {
+            "description": "可选：JSON 请求体或字符串。"
+          },
+          "projectRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "functionName"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "execute_sql",
+      "description": "通过 Supabase Management API 受控执行 DDL/DML SQL（如迁移验证、数据修复）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要执行的 SQL 语句。"
+          },
+          "projectRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "supabase-workflow",
+      "description": "指导智能体安全探测 Supabase 表结构、执行只读 SQL 与调试 Edge Functions。",
+      "content": "# Supabase 协同与安全排查指南\n\n1. **识别项目**：先调用 `plugin_supabase__project_info` 自动识别本地 `supabase/config.toml` 或 `.env` 中的项目引用与凭据就绪情况。\n2. **只读自省优先**：使用 `list_tables` 与 `run_readonly_sql` 核查表结构与数据，再决定是否通过 `execute_sql` 变更。\n3. **最小权限原则**：`list_auth_users` 仅用于核对账号状态，邮箱已脱敏；调用 `invoke_edge_function` 前确认是否会触发真实业务写入。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Supabase",
+      "description": "识别本地 Supabase 配置并同步公开数据表与存储桶概览",
+      "icon": "icon.svg",
+      "order": 17,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "PostgREST 表自省、只读 SQL 与边缘函数调试",
+        "children": [
+          {
+            "type": "button",
+            "label": "检查 Supabase 项目与数据表",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 supabase 插件调用 project_info 与 list_tables，梳理当前项目的数据表结构与边缘函数。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

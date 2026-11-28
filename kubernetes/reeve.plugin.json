@@ -1,0 +1,244 @@
+{
+  "manifestVersion": 1,
+  "id": "kubernetes",
+  "name": "Kubernetes 集群诊断",
+  "version": "1.1.0",
+  "description": "封装本机 kubectl 工具链，提供集群上下文查看、Pod 状态与重启排查、容器日志读取（自动脱敏）、Describe 详情、Warning 事件检索以及受控 Deployment 滚动重启能力。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "process:kubectl",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "cluster_context",
+      "description": "检查本机 kubectl 可用性、当前上下文与可用 Namespace 列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "string",
+            "description": "可选：指定 kubeconfig context。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_pods",
+      "description": "列出指定命名空间下的 Pod 状态、就绪数、重启次数与所在节点。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "命名空间，默认 default；传 all 查看全集群。"
+          },
+          "selector": {
+            "type": "string",
+            "description": "可选：标签选择器，如 app=api。"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_pod_logs",
+      "description": "读取指定 Pod 容器的最近日志（自动脱敏常见 Bearer/Token/Key）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pod": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Pod 名称。"
+          },
+          "namespace": {
+            "type": "string",
+            "description": "命名空间，默认 default。"
+          },
+          "container": {
+            "type": "string",
+            "description": "可选：多容器 Pod 时指定容器名。"
+          },
+          "tailLines": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "末尾行数，默认 120。"
+          },
+          "previous": {
+            "type": "boolean",
+            "description": "是否读取上一次崩溃容器的日志。"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pod"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "describe_resource",
+      "description": "查看指定 K8s 资源（pod / deployment / service / ingress / node）的 describe 详情。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pod",
+              "deployment",
+              "service",
+              "ingress",
+              "node",
+              "job",
+              "cronjob"
+            ],
+            "description": "资源类型。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "资源名称。"
+          },
+          "namespace": {
+            "type": "string"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_events",
+      "description": "按时间排序列出命名空间下的 K8s 调度与异常事件。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "命名空间，默认 default；传 all 查看全集群。"
+          },
+          "onlyWarnings": {
+            "type": "boolean",
+            "description": "是否仅显示 Warning 事件，默认 false。"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "rollout_restart",
+      "description": "对指定 Deployment 触发受控滚动重启（kubectl rollout restart）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "deployment": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Deployment 名称。"
+          },
+          "namespace": {
+            "type": "string",
+            "description": "命名空间，默认 default。"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deployment"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "kubernetes-debug-workflow",
+      "description": "指导智能体有序排查 CrashLoopBackOff、ImagePullBackOff 等 K8s 故障。",
+      "content": "# Kubernetes 故障排查指南\n\n1. 先调用 `plugin_kubernetes__list_pods` 找出非 Running/Ready 或高重启次数的 Pod。\n2. 使用 `describe_resource` 与 `list_events`（可开启 `onlyWarnings: true`）查看调度/探针异常事件。\n3. 对崩溃容器使用 `get_pod_logs`（可设 `previous: true`）查看崩溃前日志。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "K8s 集群",
+      "description": "查看当前 kubectl 集群上下文、命名空间与 Pod 运行状态",
+      "icon": "icon.svg",
+      "order": 15,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Kubernetes 集群诊断",
+            "subtitle": "快速检查 kubectl 上下文、Pod 健康状态与 Warning 事件",
+            "tone": "subtle",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "面板支持检测本地编排清单并按需探测活跃 kubeconfig 上下文，也可一键插入集群排障提示词。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "row",
+                "gap": 8,
+                "wrap": true,
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "检查当前集群上下文",
+                    "variant": "primary",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_kubernetes__cluster_context 检查当前 Kubernetes 集群上下文与可用命名空间。"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "排查异常 Pod 与告警",
+                    "variant": "quiet",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请使用 Kubernetes 插件排查当前命名空间中非 Running/Ready 的 Pod 及最近 Warning 事件。"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

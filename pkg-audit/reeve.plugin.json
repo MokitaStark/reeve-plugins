@@ -1,0 +1,79 @@
+{
+  "manifestVersion": 1,
+  "id": "pkg-audit",
+  "name": "依赖与安全审计",
+  "version": "1.1.0",
+  "description": "跨语言项目依赖与安全审计插件：零依赖解析 package.json、go.mod、Cargo.toml 与 requirements.txt，并支持通过 OSV.dev 开放漏洞库批量检索已知 CVE 风险。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "network:osv"
+  ],
+  "tools": [
+    {
+      "name": "scan_dependencies",
+      "description": "扫描项目工作区中的 package.json、go.mod、Cargo.toml 与 requirements.txt，汇总生态类型与依赖列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：要扫描的子目录相对路径，默认为项目根目录。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "audit_vulnerabilities",
+      "description": "基于扫描到的固定版本依赖，查询 OSV.dev 公共漏洞数据库并汇总已知 CVE 风险。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：子目录相对路径。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "pkg-audit-workflow",
+      "description": "指导智能体在发版或引入新库前完成依赖盘点与 CVE 漏洞检查。",
+      "content": "# 依赖与安全审计指南\n\n1. 先调用 `plugin_pkg_audit__scan_dependencies` 盘点项目所有语言生态的依赖清单。\n2. 再调用 `audit_vulnerabilities` 对照 OSV.dev 开放漏洞库排查高危 CVE 并建议升级版本。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "依赖安全审计",
+      "description": "盘点 npm / Go / Cargo / PyPI 依赖清单并执行 OSV 漏洞审计",
+      "icon": "icon.svg",
+      "order": 23,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "零依赖解析 npm / Go / Cargo / PyPI 清单",
+        "children": [
+          {
+            "type": "button",
+            "label": "执行全项目 CVE 漏洞审计",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 pkg-audit 插件扫描当前项目依赖并对照 OSV.dev 检查是否存在已知 CVE 漏洞。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

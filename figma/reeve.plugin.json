@@ -1,0 +1,223 @@
+{
+  "manifestVersion": 1,
+  "id": "figma",
+  "name": "Figma 设计稿连接",
+  "version": "1.1.0",
+  "description": "接入 Figma REST API，支持解析设计稿链接与节点结构、提取颜色/字体/间距等 Design Tokens、导出组件切图链接与读取/发表设计评论。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:figma"
+  ],
+  "tools": [
+    {
+      "name": "get_me",
+      "description": "获取当前 Figma Token 所属账号信息，用于验证授权与身份。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_file_summary",
+      "description": "读取 Figma 文件概览与页面/画框层级结构（支持传入 fileKey 或 figma.com 链接）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileKeyOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma 文件 key 或完整 figma.com 设计稿链接。"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "返回节点树深度（1~5），默认 2。"
+          }
+        },
+        "required": [
+          "fileKeyOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_node_design",
+      "description": "解析指定设计节点的布局、颜色、字体、圆角与间距等 Design Tokens（支持从链接自动提取 node-id）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileKeyOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma 文件 key 或包含 node-id 的 figma.com 链接。"
+          },
+          "nodeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：节点 ID 列表（如 12:34 或 12-34）；省略时自动从链接读取。"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "提取设计摘要的子树深度（1~5），默认 3。"
+          }
+        },
+        "required": [
+          "fileKeyOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "export_node_images",
+      "description": "为指定 Figma 节点生成 PNG/SVG/JPG/PDF 切图导出链接。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileKeyOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma 文件 key 或完整 figma.com 链接。"
+          },
+          "nodeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：待导出节点 ID 列表；省略时从链接 node-id 解析。"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "png",
+              "svg",
+              "jpg",
+              "pdf"
+            ],
+            "description": "导出格式，默认 png。"
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 4,
+            "description": "位图缩放倍率（0.5~4），默认 2。"
+          }
+        },
+        "required": [
+          "fileKeyOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_comments",
+      "description": "列出指定 Figma 设计稿中的评论与标注讨论。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileKeyOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma 文件 key 或完整 figma.com 链接。"
+          }
+        },
+        "required": [
+          "fileKeyOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "post_comment",
+      "description": "在指定 Figma 设计稿中发表评论或回复标注线程。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileKeyOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma 文件 key 或完整 figma.com 链接。"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "description": "评论正文内容。"
+          },
+          "commentId": {
+            "type": "string",
+            "description": "可选：回复指定的父评论 ID。"
+          },
+          "nodeId": {
+            "type": "string",
+            "description": "可选：关联锚定到指定节点 ID。"
+          }
+        },
+        "required": [
+          "fileKeyOrUrl",
+          "message"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Figma 设计稿",
+      "description": "校验 Figma 个人访问令牌连通性并一键解析设计稿节点与 Design Tokens",
+      "icon": "icon.svg",
+      "order": 33,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Figma 设计稿连接",
+            "subtitle": "配置 FIGMA_TOKEN（或 FIGMA_ACCESS_TOKEN）即可提取设计稿结构、Design Tokens 与切图。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持从 figma.com 链接自动解析 fileKey 与 node-id，帮助 AI 按高保真尺寸/配色/字体还原页面组件。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "解析设计稿并生成前端代码",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Figma 插件的 get_node_design 或 get_file_summary 解析我提供的设计稿链接，提取 Design Tokens 并实现对应组件："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "figma-design-workflow",
+      "description": "指导智能体解析 Figma 设计稿结构、提取 Design Tokens 与切图资源来高保真实现 UI。",
+      "content": "# Figma 设计还原指南\n\n1. 当用户提供 `figma.com` 链接时，优先调用 `plugin_figma__get_node_design`（链接自带 `node-id` 时会自动提取该局部组件/页面；若无节点 ID 先调用 `get_file_summary` 浏览页面层级）。\n2. 依据提取出的颜色、字号字重、Auto-Layout 间距（`itemSpacing`、`padding`）与圆角来编写样式，而非凭猜测写死数值。\n3. 需要矢量图标或位图切图时调用 `export_node_images`（SVG/PNG）。\n4. 需在设计稿反馈验收意见时，先经用户确认再调用 `post_comment`。"
+    }
+  ]
+}

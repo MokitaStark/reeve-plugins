@@ -1,0 +1,232 @@
+{
+  "manifestVersion": 1,
+  "id": "wallpaper-engine",
+  "name": "Wallpaper Engine 动态皮肤",
+  "version": "1.0.0",
+  "description": "为 Reeve 桌面工作台提供 Wallpaper Engine 风格的动态壁纸与液态玻璃皮肤引擎：支持程序化生成高帧率循环动态壁纸（极光、赛博霓虹、深空星云、矩阵光雨、复古落日）、扫描本机 Steam Wallpaper Engine 创意工坊视频壁纸，并联动桌面透明模糊材质一键换肤。",
+  "kind": "worker",
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "fs:project-write",
+    "fs:desktop-preferences"
+  ],
+  "tools": [
+    {
+      "name": "scan_workshop",
+      "description": "扫描本机 Steam Wallpaper Engine 创意工坊目录（431960）以及项目 .reeve/wallpapers/ 目录，列出可用的动态视频、GIF 动图与壁纸资源。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "workshopDir": {
+            "type": "string",
+            "description": "可选：自定义 Steam Wallpaper Engine 创意工坊目录路径。"
+          },
+          "query": {
+            "type": "string",
+            "description": "可选：按标题或标签过滤。"
+          },
+          "onlyPlayable": {
+            "type": "boolean",
+            "description": "是否仅返回可直接播放的视频/动图/图片壁纸。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最多返回条目数，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_presets",
+      "description": "列出内置的 5 套 Wallpaper Engine 风格程序化动态皮肤预设及其推荐的液态玻璃参数。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "generate_animated_skin",
+      "description": "零依赖程序化渲染并生成循环动态 GIF 壁纸文件，保存到项目 .reeve/wallpapers/ 目录。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": "string",
+            "enum": ["aurora", "cyberpunk", "nebula", "matrix", "sunset"],
+            "description": "动态皮肤预设 ID。"
+          },
+          "filename": {
+            "type": "string",
+            "description": "可选：自定义输出文件名（不含路径，默认使用预设名.gif）。"
+          },
+          "bgHex": {
+            "type": "string",
+            "description": "可选：自定义背景色 #RRGGBB。"
+          },
+          "primaryHex": {
+            "type": "string",
+            "description": "可选：自定义主光效色 #RRGGBB。"
+          },
+          "secondaryHex": {
+            "type": "string",
+            "description": "可选：自定义次光效色 #RRGGBB。"
+          },
+          "width": {
+            "type": "integer",
+            "minimum": 120,
+            "maximum": 480,
+            "description": "生成宽度（像素），默认 240。"
+          },
+          "height": {
+            "type": "integer",
+            "minimum": 80,
+            "maximum": 270,
+            "description": "生成高度（像素），默认 135。"
+          }
+        },
+        "required": ["preset"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "apply_wallpaper_skin",
+      "description": "应用动态皮肤到 Reeve 桌面偏好配置（支持直接传入预设 ID 自动生成并应用，或传入本地视频/GIF 文件路径），并可调节不透明度、模糊度与液态玻璃材质。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "preset": {
+            "type": "string",
+            "enum": ["aurora", "cyberpunk", "nebula", "matrix", "sunset"],
+            "description": "按预设生成并应用动态皮肤（与 mediaPath 二选一）。"
+          },
+          "mediaPath": {
+            "type": "string",
+            "description": "本地动态壁纸文件绝对路径或工作区相对路径（支持 mp4/mov/webm/gif/apng/png/jpg/webp）。"
+          },
+          "backgroundOpacity": {
+            "type": "number",
+            "minimum": 0.08,
+            "maximum": 1,
+            "description": "背景不透明度（0.08 ~ 1.0）。"
+          },
+          "backgroundBlur": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 48,
+            "description": "背景模糊强度（0 ~ 48）。"
+          },
+          "windowEffect": {
+            "type": "string",
+            "enum": ["opaque", "glass", "transparent"],
+            "description": "窗口材质模式，推荐 glass。"
+          },
+          "windowGlassStrength": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 1,
+            "description": "液态玻璃通透强度（0.1 ~ 1.0）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "restore_default_skin",
+      "description": "清除当前动态背景壁纸并恢复应用前的桌面偏好设置。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "wallpaper-engine-skin",
+      "description": "指导智能体为用户定制、生成、扫描或切换 Reeve 的 Wallpaper Engine 动态皮肤。",
+      "content": "# Wallpaper Engine 动态皮肤使用指南\n\n1. 调用 `plugin_wallpaper_engine__list_presets` 查看 5 套内置动态皮肤预设。\n2. 若用户本机装有 Steam Wallpaper Engine，可调用 `plugin_wallpaper_engine__scan_workshop` 扫描创意工坊视频壁纸。\n3. 调用 `plugin_wallpaper_engine__apply_wallpaper_skin` 即可一键生成或应用动态壁纸并联动液态玻璃参数。\n4. 配套的 5 套双模式主题配色位于 `.reeve/plugins/wallpaper-engine-theme/reeve.plugin.json`，可在「设置 → 外观 → 主题插件」导入以获得最佳视觉融合效果。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "studio",
+      "slot": "main",
+      "title": "动态皮肤",
+      "description": "Wallpaper Engine 动态壁纸生成与液态玻璃皮肤工作台",
+      "icon": "icon.svg",
+      "order": 32,
+      "view": {
+        "type": "empty",
+        "title": "Wallpaper Engine 动态皮肤中心",
+        "subtitle": "正在初始化动态皮肤预设与本机配置...",
+        "icon": "icon.svg"
+      }
+    },
+    {
+      "id": "studio",
+      "slot": "sidebar.nav",
+      "title": "动态皮肤",
+      "description": "打开 Wallpaper Engine 动态皮肤工作台",
+      "icon": "icon.svg",
+      "order": 32,
+      "action": {
+        "type": "open_slot",
+        "target": "studio"
+      }
+    },
+    {
+      "id": "skin-settings",
+      "slot": "sidebar.nav",
+      "title": "皮肤设置",
+      "description": "侧边栏可调大小浮窗：随时调节壁纸不透明度、模糊度与快速换肤",
+      "icon": "icon.svg",
+      "order": 33,
+      "view": {
+        "type": "empty",
+        "title": "皮肤设置浮窗",
+        "subtitle": "正在加载动态皮肤设置...",
+        "icon": "icon.svg"
+      }
+    },
+    {
+      "id": "quick-skin",
+      "slot": "right_panel",
+      "title": "快捷换肤",
+      "description": "一键切换动态皮肤预设与玻璃模糊参数",
+      "icon": "icon.svg",
+      "order": 32,
+      "view": {
+        "type": "empty",
+        "title": "快捷换肤面板",
+        "subtitle": "点击预设即可生成并应用动态壁纸",
+        "icon": "icon.svg"
+      }
+    },
+    {
+      "id": "skin-status",
+      "slot": "conversation.header.utilities",
+      "title": "动态皮肤",
+      "description": "查看当前动态皮肤状态并快速切换",
+      "icon": "icon.svg",
+      "badgeText": "皮肤",
+      "order": 32,
+      "view": {
+        "type": "empty",
+        "title": "动态皮肤状态",
+        "subtitle": "打开右侧栏或主工作台切换皮肤",
+        "icon": "icon.svg"
+      }
+    }
+  ]
+}
