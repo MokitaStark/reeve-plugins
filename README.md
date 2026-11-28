@@ -63,6 +63,7 @@
 - JS/TS Worker 插件优先采用纯标准库 `.mjs`，确保在 `bun` 与 `node` 下均可无需 `node_modules` 直接运行，且严禁向 `stdout` 打印非协议文本。
 - 只读查询类工具应显式声明 `"readOnly": true`，以配合 Reeve `plan` 只读模式安全门控。
 - 校验市场索引与链接：`node verify.mjs`；运行全部插件测试：`bun test .`
+- **同步到公开插件仓库**：修改 `plugins/` 后，执行 `bash scripts/sync-plugins-repo.sh --push --via-api`（或 `bun run plugins:sync`）单向同步至独立公开仓库 `MokitaStark/reeve-plugins`（与 Reeve 主仓库源码隔离）。
 
 ## 独立仓库校验与市场接入
 
