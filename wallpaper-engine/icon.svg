@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-  <defs>
-    <linearGradient id="weGrad" x1="2" y1="3" x2="22" y2="21" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="50%" stop-color="#818CF8"/>
-      <stop offset="100%" stop-color="#EC4899"/>
-    </linearGradient>
-    <linearGradient id="weBg" x1="3" y1="4" x2="21" y2="18" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.22"/>
-      <stop offset="100%" stop-color="#EC4899" stop-opacity="0.18"/>
-    </linearGradient>
-  </defs>
-  <rect x="2.5" y="3.5" width="19" height="14" rx="3" fill="url(#weBg)" stroke="url(#weGrad)" stroke-width="1.6"/>
-  <path d="M4.5 14.5C7 11.2 9.2 10.6 11.4 12.6C13.6 14.6 15.8 9.2 19.5 11.4" stroke="url(#weGrad)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="8" cy="8" r="1.5" fill="#38BDF8"/>
-  <path d="M8.5 20.5H15.5M12 17.5V20.5" stroke="url(#weGrad)" stroke-width="1.6" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><defs><linearGradient id="steam_g" x1="0" y1="0" x2="256" y2="259" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#1E4E79"/><stop offset="55%" stop-color="#1A73A8"/><stop offset="100%" stop-color="#38BDF8"/></linearGradient></defs><g transform="translate(1.918 1.8) scale(0.07876)"><path fill="url(#steam_g)" d="M127.779 0C60.42 0 5.24 52.412 0 119.014l68.724 28.674a35.8 35.8 0 0 1 20.426-6.366q1.023 0 2.02.056l30.566-44.71v-.626c0-26.903 21.69-48.796 48.353-48.796c26.662 0 48.352 21.893 48.352 48.796s-21.69 48.804-48.352 48.804c-.37 0-.73-.009-1.098-.018l-43.593 31.377c.028.582.046 1.163.046 1.735c0 20.204-16.283 36.636-36.294 36.636c-17.566 0-32.263-12.658-35.584-29.412L4.41 164.654c15.223 54.313 64.673 94.132 123.369 94.132c70.818 0 128.221-57.938 128.221-129.393C256 57.93 198.597 0 127.779 0M80.352 196.332l-15.749-6.568c2.787 5.867 7.621 10.775 14.033 13.47c13.857 5.83 29.836-.803 35.612-14.799a27.56 27.56 0 0 0 .046-21.035c-2.768-6.79-7.999-12.086-14.706-14.909c-6.67-2.795-13.811-2.694-20.085-.304l16.275 6.79c10.222 4.3 15.056 16.145 10.794 26.46c-4.253 10.314-15.998 15.195-26.22 10.895m121.957-100.29c0-17.925-14.457-32.52-32.217-32.52c-17.769 0-32.226 14.595-32.226 32.52s14.457 32.512 32.226 32.512c17.76 0 32.217-14.586 32.217-32.512m-56.37-.055c0-13.488 10.84-24.42 24.2-24.42c13.368 0 24.208 10.932 24.208 24.42s-10.84 24.421-24.209 24.421c-13.359 0-24.2-10.933-24.2-24.42"/></g></svg>

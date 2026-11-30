@@ -1,13 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-  <defs>
-    <linearGradient id="netlifyTeal" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2DD4BF"/>
-      <stop offset="100%" stop-color="#05BDBA"/>
-    </linearGradient>
-  </defs>
-  <polygon points="12,2.6 21.4,12 12,21.4 2.6,12" fill="url(#netlifyTeal)" fill-opacity="0.16" stroke="#00C7B7" stroke-width="1.7" stroke-linejoin="round"/>
-  <line x1="7.2" y1="12" x2="16.8" y2="12" stroke="#00C7B7" stroke-width="1.7" stroke-linecap="round"/>
-  <line x1="12" y1="7.2" x2="12" y2="16.8" stroke="#00C7B7" stroke-width="1.7" stroke-linecap="round"/>
-  <line x1="8.8" y1="15.2" x2="15.2" y2="8.8" stroke="#14B8A6" stroke-width="1.6" stroke-linecap="round"/>
-  <circle cx="12" cy="12" r="2.1" fill="#00C7B7"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><g transform="translate(1.8 2.995) scale(0.07969)"><path fill="#05bdba" d="M69.181 188.087h-2.417l-12.065-12.065v-2.417l18.444-18.444h12.778l1.704 1.704v12.778zM54.699 51.628v-2.417l12.065-12.065h2.417L87.625 55.59v12.778l-1.704 1.704H73.143z"/><path fill="#014847" d="M160.906 149.198h-17.552l-1.466-1.466v-41.089c0-7.31-2.873-12.976-11.689-13.174c-4.537-.119-9.727 0-15.274.218l-.833.852v53.173l-1.466 1.466H95.074l-1.466-1.466v-70.19l1.466-1.467h39.503c15.354 0 27.795 12.441 27.795 27.795v43.882z"/><path fill="#05bdba" d="M71.677 122.889H1.466L0 121.423V103.83l1.466-1.466h70.211l1.466 1.466v17.593zm182.857 0h-70.211l-1.466-1.466V103.83l1.466-1.466h70.211L256 103.83v17.593zM117.876 54.124V1.466L119.342 0h17.593l1.466 1.466v52.658l-1.466 1.466h-17.593zm0 169.663v-52.658l1.466-1.466h17.593l1.466 1.466v52.658l-1.466 1.465h-17.593z"/></g></svg>

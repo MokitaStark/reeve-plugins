@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
-  <polygon points="3.5,4.2 9.2,7.5 9.2,13.6 3.5,10.3" fill="#7C3AED" fill-opacity="0.2" stroke="#7C3AED" stroke-width="1.5" stroke-linejoin="round"/>
-  <polygon points="10.4,8.2 16.1,11.5 16.1,17.6 10.4,14.3" fill="#7C3AED" fill-opacity="0.32" stroke="#7C3AED" stroke-width="1.5" stroke-linejoin="round"/>
-  <polygon points="10.4,15.6 16.1,18.9 16.1,21.5 10.4,18.2" fill="#8B5CF6" fill-opacity="0.16" stroke="#7C3AED" stroke-width="1.5" stroke-linejoin="round"/>
-  <polygon points="17.2,11.5 21,9.3 21,15.4 17.2,17.6" fill="#A78BFA" fill-opacity="0.24" stroke="#6D28D9" stroke-width="1.5" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><g transform="translate(3.027 1.8) scale(0.0701)"><path fill="#4040b2" d="M176.485 188.994L256 143.127V51.249l-79.515 45.963z"/><path fill="#5c4ee5" d="m88.243 51.249l79.515 45.963v91.782L88.243 143.08M0 91.83l79.515 45.916v-91.83L0 0m88.243 244.994l79.515 45.915v-91.83l-79.515-45.915"/></g></svg>

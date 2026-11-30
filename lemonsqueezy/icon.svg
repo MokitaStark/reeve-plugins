@@ -1,12 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-  <defs>
-    <linearGradient id="lemonBody" x1="5" y1="6" x2="19" y2="19" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFD449"/>
-      <stop offset="100%" stop-color="#F59E0B"/>
-    </linearGradient>
-  </defs>
-  <path d="M16.9 6.5C19.6 8.9 19.5 13.6 16.5 16.7C13.5 19.7 8.8 19.8 6.4 17.1C3.9 14.4 4.4 9.9 7.3 7.1C10.2 4.3 14.5 4.3 16.9 6.5Z" fill="url(#lemonBody)" fill-opacity="0.28" stroke="#F59E0B" stroke-width="1.8" stroke-linejoin="round"/>
-  <path d="M9.4 14.8C10.7 13.1 12.6 11.2 14.6 9.6" stroke="#D97706" stroke-width="1.7" stroke-linecap="round"/>
-  <path d="M15.4 5.4C16.2 3.6 18.2 3.1 19.8 3.8C19.4 5.5 18 6.8 16.1 6.7" fill="#7047EB" fill-opacity="0.35" stroke="#7047EB" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="9.2" cy="10.2" r="1.2" fill="#7047EB"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><g transform="translate(4.35 1.8) scale(0.72857)"><path fill="#ffc233" fill-rule="evenodd" d="m6.929 17.186l7.511 3.472a3.85 3.85 0 0 1 1.943 1.983c.898 2.099-.33 4.246-2.255 5.018c-1.926.772-3.979.275-4.912-1.908l-3.27-7.664c-.253-.595.384-1.178.983-.901m.45-2.248l7.754-2.931c2.577-.975 5.392.869 5.354 3.547l-.003.105c-.055 2.608-2.792 4.36-5.312 3.438l-7.786-2.85a.694.694 0 0 1-.007-1.31m-.434-1.016l7.622-3.238C17.1 9.607 17.743 6.377 15.76 4.51l-.078-.073c-1.945-1.805-5.16-1.17-6.267 1.208l-3.42 7.347c-.274.585.343 1.189.951.93m-1.962-1.28l2.772-7.598a3.68 3.68 0 0 0-.076-2.732C6.78.214 4.344-.464 2.42.31C.493 1.083-.595 2.84.34 5.023l3.29 7.656c.255.593 1.132.57 1.352-.036" clip-rule="evenodd"/></g></svg>

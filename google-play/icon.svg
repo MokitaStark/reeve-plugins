@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-  <path d="M5 4.2L14.2 12L5 19.8C4.6 19.4 4.4 18.9 4.4 18.2V5.8C4.4 5.1 4.6 4.6 5 4.2Z" fill="#00D2FF" fill-opacity="0.34" stroke="#0EA5E9" stroke-width="1.5" stroke-linejoin="round"/>
-  <path d="M5 4.2C5.5 3.8 6.2 3.8 6.9 4.2L16.4 9.7L14.2 12L5 4.2Z" fill="#00E676" fill-opacity="0.36" stroke="#10B981" stroke-width="1.5" stroke-linejoin="round"/>
-  <path d="M16.4 9.7L19.4 11.4C20.1 11.8 20.1 12.2 19.4 12.6L16.4 14.3L14.2 12L16.4 9.7Z" fill="#FFBC00" fill-opacity="0.44" stroke="#F59E0B" stroke-width="1.5" stroke-linejoin="round"/>
-  <path d="M5 19.8L14.2 12L16.4 14.3L6.9 19.8C6.2 20.2 5.5 20.2 5 19.8Z" fill="#FF3A44" fill-opacity="0.34" stroke="#EF4444" stroke-width="1.5" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><g transform="translate(2.773 1.8) scale(0.07208)"><path fill="#ea4335" d="M119.553 134.916L1.06 259.061a32.14 32.14 0 0 0 47.062 19.071l133.327-75.934z"/><path fill="#fbbc04" d="M239.37 113.814L181.715 80.79l-64.898 56.95l65.162 64.28l57.216-32.67a31.345 31.345 0 0 0 0-55.537z"/><path fill="#4285f4" d="M1.06 23.487A30.6 30.6 0 0 0 0 31.61v219.327a32.3 32.3 0 0 0 1.06 8.124l122.555-120.966z"/><path fill="#34a853" d="m120.436 141.274l61.278-60.483L48.564 4.503A32.85 32.85 0 0 0 32.051 0C17.644-.028 4.978 9.534 1.06 23.399z"/></g></svg>
