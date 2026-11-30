@@ -1,25 +1,36 @@
 # Reeve Cloudflare 边缘连接器
 
-自动识别项目根目录 `wrangler.toml` / `wrangler.jsonc` / `wrangler.json` 配置，接入 Cloudflare API v4，提供 Workers、Pages 部署、DNS 解析记录、KV 命名空间查询与 CDN 缓存清理能力。
+自动识别项目根目录 `wrangler.toml` / `wrangler.jsonc` / `wrangler.json` 配置（含 D1 / R2 / KV / Queues 绑定线索），接入 Cloudflare API v4，覆盖 Workers 部署版本、Pages、D1 只读查询、R2 对象存储、Queues 队列、受控 KV 读写、DNS 管理与 CDN 缓存清理。
 
 ## 鉴权方式
 
 - 读取环境变量 `CLOUDFLARE_API_TOKEN`（或 `CF_API_TOKEN`）。
 - 账户 ID 优先取参数 `accountId`，其次读取 `CLOUDFLARE_ACCOUNT_ID` / `CF_ACCOUNT_ID`、本地 `wrangler` 配置或自动选取第一个可用账户。
+- 支持通过 `CLOUDFLARE_API_BASE_URL` 覆盖 API 网关地址（严格拦截元数据与保留地址 SSRF）。
 
 ## 工具清单
 
-- `account_overview`（只读）：验证 Token 并列出账户与本地 `wrangler` 配置。
-- `list_workers`（只读）：列出 Workers 脚本。
-- `list_pages_projects`（只读）：列出 Pages 项目。
-- `list_pages_deployments`（只读）：查看 Pages 项目部署记录。
-- `list_dns_records`（只读）：查询 Zone DNS 记录。
-- `list_kv_namespaces`（只读）：列出 Workers KV 命名空间。
-- `purge_cache`：按 URL 或全量清理 Zone CDN 缓存。
+| 工具名 | 权限级别 | 说明 |
+|---|---|---|
+| `account_overview` | 只读 | 验证 Token、列出账户并解析本地 `wrangler` 配置与资源绑定计数 |
+| `list_workers` | 只读 | 列出账户下的 Workers 脚本 |
+| `list_worker_deployments` | 只读 | 列出指定 Worker 的历史部署与灰度版本比例 |
+| `list_pages_projects` | 只读 | 列出 Cloudflare Pages 项目与生产域名 |
+| `list_pages_deployments` | 只读 | 查看指定 Pages 项目的最近部署记录与阶段状态 |
+| `list_d1_databases` | 只读 | 列出账户下的 D1 数据库及表数/容量摘要 |
+| `query_d1_readonly` | 只读 | 对指定 D1 库执行严格只读 SQL（单条 `SELECT`/`WITH`/`EXPLAIN`/只读 `PRAGMA`，敏感列自动脱敏） |
+| `list_r2_buckets` | 只读 | 列出账户下的 R2 对象存储桶 |
+| `list_queues` | 只读 | 列出账户下的 Queues 队列与生产/消费者统计 |
+| `list_kv_namespaces` | 只读 | 列出 Workers KV 命名空间 |
+| `get_kv_value` | 只读 | 读取 KV 单个键值（敏感键名与凭据文本自动脱敏并截断保护） |
+| `put_kv_value` | 受控写入 | 写入 KV 键值并支持 `expirationTtl`，返回结果不回显明文值 |
+| `list_dns_records` | 只读 | 查询 Zone DNS 解析记录 |
+| `upsert_dns_record` | 受控写入 | 创建或按 `recordId` 更新 Zone DNS 记录 |
+| `purge_cache` | 受控写入 | 按 URL 列表或全量清理 Zone CDN 缓存 |
 
 ## 原生侧栏面板（Plugin Slots）
 
 启用插件后，桌面端顶栏右侧工具区会自动挂载 **「Cloudflare」**（`right_panel` 插槽）：
 
-- **零阻塞即时概览**：打开面板即可查看本地工程配置与环境就绪状态，不会在后台静默发起外部阻塞请求。
-- **按需一键诊断**：点击面板内的主操作按钮即可实时拉取最新状态摘要，并通过底部快捷指令一键将专业排查提示词填入对话输入框。
+- **零阻塞即时概览**：打开面板即可查看本地 Wrangler 配置、绑定线索与令牌就绪态，不在首屏发起外部网络请求。
+- **按需一键诊断**：点击「拉取边缘概览」同步账户、Workers、D1、R2 与 Queues 统计摘要，并可通过快捷指令快速发起 D1 只读排查或部署巡检。

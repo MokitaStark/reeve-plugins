@@ -1,6 +1,13 @@
-<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="12" cy="12" r="9" stroke="#5E6AD2" stroke-width="1.8"/>
-  <path d="M6.2 15.8L15.8 6.2" stroke="#818CF8" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M8.5 17.8L17.8 8.5" stroke="#5E6AD2" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M11.6 18.8L18.8 11.6" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="linearOrb" x1="4" y1="4" x2="20" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#5E6AD2"/>
+    </linearGradient>
+  </defs>
+  <circle cx="12" cy="12" r="9.2" fill="url(#linearOrb)" fill-opacity="0.14" stroke="#5E6AD2" stroke-width="1.7"/>
+  <path d="M7.6 4A9.2 9.2 0 0 1 20 16.4L7.6 4Z" fill="url(#linearOrb)" fill-opacity="0.34"/>
+  <path d="M5.6 13.8L10.2 18.4" stroke="#5E6AD2" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M4.2 10.2L13.8 19.8" stroke="#6366F1" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M5.6 6.8L17.2 18.4" stroke="#818CF8" stroke-width="1.8" stroke-linecap="round"/>
 </svg>

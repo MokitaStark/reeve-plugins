@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="netlifyTeal" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#05BDBA"/>
+    </linearGradient>
+  </defs>
+  <polygon points="12,2.6 21.4,12 12,21.4 2.6,12" fill="url(#netlifyTeal)" fill-opacity="0.16" stroke="#00C7B7" stroke-width="1.7" stroke-linejoin="round"/>
+  <line x1="7.2" y1="12" x2="16.8" y2="12" stroke="#00C7B7" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="12" y1="7.2" x2="12" y2="16.8" stroke="#00C7B7" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="8.8" y1="15.2" x2="15.2" y2="8.8" stroke="#14B8A6" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="12" cy="12" r="2.1" fill="#00C7B7"/>
+</svg>

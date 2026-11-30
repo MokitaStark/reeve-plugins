@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -9,6 +9,7 @@ import {
   parseProjectGodot,
   parseTscnScene,
   resolveInsideWorkspace,
+  saveProjectGodotConfig,
 } from './client.mjs';
 import { activate, deactivate, slots, tools } from './index.mjs';
 
@@ -273,5 +274,11 @@ exit 0
     tempDirs.push(outsideDir);
     symlinkSync(outsideDir, path.join(gdDir, 'EscapeLink'));
     expect(() => resolveInsideWorkspace(gdDir, 'EscapeLink/secret.gd')).toThrow('工作区');
+
+    mkdirSync(path.join(gdDir, '.reeve'), { recursive: true });
+    const danglingTarget = path.join(outsideDir, 'nonexistent-godot.json');
+    symlinkSync(danglingTarget, path.join(gdDir, '.reeve', 'godot.json'));
+    await expect(saveProjectGodotConfig(gdDir, { projectSubDir: 'game' })).rejects.toThrow('符号链接');
+    expect(existsSync(danglingTarget)).toBe(false);
   });
 });

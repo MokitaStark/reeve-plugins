@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="oceanTealRing" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="55%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#0891B2"/>
+    </linearGradient>
+  </defs>
+  <circle cx="12" cy="12" r="9.2" fill="url(#oceanTealRing)" fill-opacity="0.18" stroke="url(#oceanTealRing)" stroke-width="1.7"/>
+  <path d="M5.2 12.4C6.8 10.6 8.8 10.6 10.4 12.2C12 13.8 14 13.8 15.6 12.2C16.8 11 17.9 10.8 18.8 11.4" stroke="#0891B2" stroke-width="1.9" stroke-linecap="round"/>
+  <path d="M6.2 15.8C7.8 14.2 9.6 14.2 11.2 15.6C12.8 17 14.8 17 16.4 15.6C17.1 15 17.6 14.8 18 14.8" stroke="#22D3EE" stroke-width="1.7" stroke-linecap="round"/>
+  <circle cx="12" cy="7.6" r="1.6" fill="#22D3EE"/>
+  <circle cx="16.2" cy="8.4" r="1" fill="#0D9488"/>
+</svg>

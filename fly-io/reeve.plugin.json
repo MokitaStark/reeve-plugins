@@ -1,0 +1,206 @@
+{
+  "manifestVersion": 1,
+  "id": "fly-io",
+  "name": "Fly.io 边缘机器",
+  "version": "1.0.0",
+  "description": "接入 Fly.io Machines API 与本地 fly.toml 配置，提供应用查询、Machines 状态与多区域分布巡检、单机健康检查与事件诊断、脱敏 Secrets 键名核查以及受控启停重启能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:fly-io",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "inspect_local_config",
+      "description": "读取项目根目录本地 fly.toml 配置（app、primary_region、http_service.internal_port 等）与环境令牌就绪状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_apps",
+      "description": "列出指定 Fly.io 组织（orgSlug 或环境变量 FLY_ORG）下的应用列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "orgSlug": {
+            "type": "string",
+            "minLength": 1,
+            "description": "可选：Fly.io 组织 Slug（如 personal），省略时读取环境变量 FLY_ORG。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_machines",
+      "description": "列出指定 Fly App 的 Machines 运行状态、Regions、镜像与配置摘要（省略 appName 时从本地 fly.toml 推导）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "可选：Fly App 名称；省略时自动读取本地 fly.toml 的 app 字段。"
+          },
+          "region": {
+            "type": "string",
+            "description": "可选：按区域代码过滤（如 nrt、sin、iad）。"
+          },
+          "includeDeleted": {
+            "type": "boolean",
+            "description": "可选：是否包含已销毁的 Machines。"
+          },
+          "summary": {
+            "type": "boolean",
+            "description": "可选：是否请求精简摘要视图。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_machine",
+      "description": "查看指定 Fly Machine 的详细配置（环境变量已脱敏）、健康检查与最近生命周期事件。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "可选：Fly App 名称；省略时自动从本地 fly.toml 推导。"
+          },
+          "machineId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Machine ID。"
+          }
+        },
+        "required": [
+          "machineId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_secrets",
+      "description": "只读列出指定 Fly App 的 Secrets 键名、类型与摘要哈希（严格脱敏，绝不暴露明文值）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "可选：Fly App 名称；省略时自动从本地 fly.toml 推导。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "control_machine",
+      "description": "受控执行单台 Fly Machine 的启动、停止或重启操作（start / stop / restart）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "可选：Fly App 名称；省略时自动从本地 fly.toml 推导。"
+          },
+          "machineId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Machine ID。"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "restart",
+              "start",
+              "stop"
+            ],
+            "description": "执行的控制动作：restart、start 或 stop。"
+          },
+          "timeout": {
+            "type": "string",
+            "description": "可选：优雅停机/重启超时时间（如 10s）。"
+          },
+          "signal": {
+            "type": "string",
+            "description": "可选：发送给进程的终止信号（如 SIGTERM）。"
+          },
+          "forceStop": {
+            "type": "boolean",
+            "description": "可选：仅 restart 时生效，是否强制停机后重启。"
+          }
+        },
+        "required": [
+          "machineId",
+          "action"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "fly-io-machines-workflow",
+      "description": "指导智能体识别本地 fly.toml、巡检 Fly.io Machines 健康状态与事件、核对脱敏 Secrets 并受控启停机器。",
+      "content": "# Fly.io Machines 巡检与运维规范\n\n1. **本地识别**：先调用 `plugin_fly-io__inspect_local_config` 读取本地 `fly.toml` 中的 `app`、`primary_region`、`http_service.internal_port` 以及 `FLY_API_TOKEN` 就绪状态。\n2. **状态与事件诊断**：通过 `list_machines` 概览各区域 Machine 运行状态，若发现异常实例再调用 `get_machine` 检查健康检查（checks）与最近事件（events）。\n3. **安全与变更门禁**：核对密钥时使用 `list_secrets`（仅返回键名与摘要哈希，不暴露明文）；执行 `control_machine`（start / stop / restart）前务必向用户确认目标 App、Machine ID 与业务影响。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Fly.io 机器",
+      "description": "识别本地 fly.toml 配置并同步 Fly.io 应用与 Machines 运行状态",
+      "icon": "icon.svg",
+      "order": 53,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Fly.io Machines 监控",
+            "subtitle": "自动探测本地 fly.toml，查询全球区域 Machines 状态、健康检查与脱敏 Secrets。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请配置环境变量 FLY_API_TOKEN（以及可选 FLY_ORG）后使用 Machines 巡检与控制能力。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "巡检应用与 Machines 状态",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 fly-io 插件检查本地 fly.toml 配置并列出当前应用下的 Machines 状态与健康检查结果。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

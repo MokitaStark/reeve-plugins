@@ -1,0 +1,300 @@
+{
+  "manifestVersion": 1,
+  "id": "langfuse",
+  "name": "Langfuse LLM 可观测",
+  "version": "1.0.0",
+  "description": "接入 Langfuse REST API v2（支持 Cloud 与自部署实例），提供连通性检查、Traces 检索与详情脱敏、Observations 耗时与 Token 统计、Prompts 版本查询与 Scores 评测指标聚合能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:langfuse"
+  ],
+  "tools": [
+    {
+      "name": "check_connection",
+      "description": "检查 Langfuse 凭据配置与目标端点连通性（Basic Auth）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_traces",
+      "description": "按名称、用户、会话、标签与时间窗口分页查询 Langfuse Traces 列表。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "可选：按 Trace 名称筛选。"
+          },
+          "userId": {
+            "type": "string",
+            "description": "可选：按用户 ID 筛选。"
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "可选：按会话 ID 筛选。"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 20,
+            "description": "可选：标签列表筛选（匹配全部所列标签）。"
+          },
+          "fromTimestamp": {
+            "type": "string",
+            "description": "可选：起始 ISO8601 时间戳（例如 2026-01-01T00:00:00Z）。"
+          },
+          "toTimestamp": {
+            "type": "string",
+            "description": "可选：结束 ISO8601 时间戳。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页返回条数上限（1~100），默认 20。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "分页页码（从 1 开始），默认 1。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_trace",
+      "description": "获取单条 Langfuse Trace 详情与自动脱敏的输入输出摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Trace ID。"
+          },
+          "maxPayloadChars": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 10000,
+            "description": "可选：输入/输出摘要截断字符上限，默认 2000。"
+          }
+        },
+        "required": [
+          "traceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_observations",
+      "description": "查询 Langfuse 链路节点（GENERATION / SPAN / EVENT），并汇总总耗时、Prompt/Completion/Total Token 与费用统计。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "description": "可选：限定查询指定 Trace 下的节点。"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "GENERATION",
+              "SPAN",
+              "EVENT"
+            ],
+            "description": "可选：节点类型（GENERATION、SPAN 或 EVENT）。"
+          },
+          "name": {
+            "type": "string",
+            "description": "可选：按节点名称筛选。"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "DEBUG",
+              "DEFAULT",
+              "WARNING",
+              "ERROR"
+            ],
+            "description": "可选：按日志级别筛选。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页返回条数上限（1~100），默认 50。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "分页页码（从 1 开始），默认 1。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_prompts",
+      "description": "列出 Langfuse 中托管的 Prompt 列表及其版本、标签与最近更新时间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "可选：按 Prompt 名称筛选。"
+          },
+          "label": {
+            "type": "string",
+            "description": "可选：按发布标签筛选（如 production）。"
+          },
+          "tag": {
+            "type": "string",
+            "description": "可选：按分类 Tag 筛选。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页返回条数上限（1~100），默认 20。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "分页页码（从 1 开始），默认 1。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_prompt",
+      "description": "按名称（可选指定 version 或 label）读取 Langfuse Prompt 模板内容与模型配置。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Prompt 名称。"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "可选：指定版本号（正整数）。"
+          },
+          "label": {
+            "type": "string",
+            "description": "可选：指定部署标签（如 production、staging）。"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_scores",
+      "description": "查询 Langfuse Scores 评测打分明细，并自动按指标名称分组计算计数与均值统计。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "description": "可选：按 Trace ID 筛选。"
+          },
+          "name": {
+            "type": "string",
+            "description": "可选：按评测指标名称筛选。"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "API",
+              "ANNOTATION",
+              "EVAL"
+            ],
+            "description": "可选：按评分来源筛选（API、ANNOTATION 或 EVAL）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页返回条数上限（1~100），默认 50。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "分页页码（从 1 开始），默认 1。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Langfuse 可观测",
+      "description": "检查 Langfuse 凭据与端点状态，快速排查 LLM Traces、Token 耗时与评测 Scores",
+      "icon": "icon.svg",
+      "order": 77,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "children": [
+          {
+            "type": "card",
+            "title": "Langfuse LLM 可观测",
+            "subtitle": "配置 LANGFUSE_PUBLIC_KEY 与 LANGFUSE_SECRET_KEY（可选 LANGFUSE_BASE_URL）。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "全部工具均为只读诊断：检索 Traces、统计 Observations Token 与延迟、核对 Prompt 模板并汇总 Scores 评测指标。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "排查近期 LLM Traces 与 Token 耗时",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Langfuse 插件的 list_traces 与 list_observations 检查近期 LLM 调用耗时、Token 消耗与异常节点。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "langfuse-llm-observability",
+      "description": "指导智能体利用 Langfuse 的 Traces、Observations、Prompts 与 Scores 定位 LLM 应用延迟、成本与质量问题。",
+      "content": "# Langfuse LLM 可观测排障指南\n\n1. **验证连通与检索链路**：先调用 `plugin_langfuse__check_connection` 确认配置有效，再使用 `plugin_langfuse__list_traces` 按 `name`、`userId`、`sessionId`、`tags` 或时间窗定位异常或高延迟请求。\n2. **拆解节点耗时与 Token 成本**：针对目标 Trace 调用 `plugin_langfuse__get_trace` 查看脱敏输入输出摘要，并调用 `plugin_langfuse__list_observations`（可筛选 `type=\"GENERATION\"` 或 `level=\"ERROR\"`）分析总耗时、Prompt/Completion Token 分布与费用热点。\n3. **核对 Prompt 与评测指标**：使用 `plugin_langfuse__list_prompts` 与 `plugin_langfuse__get_prompt` 核查线上 Prompt 版本/标签配置，结合 `plugin_langfuse__list_scores` 输出的指标均值定位质量回归原因。"
+    }
+  ]
+}

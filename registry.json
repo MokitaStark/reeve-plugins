@@ -26,6 +26,8 @@
         "process:docker-compose",
         "fs:project-config"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "Docker Engine / Docker Desktop（或远程 DOCKER_HOST）"
       ],
@@ -53,6 +55,8 @@
         "fs:project-config",
         "process:db-cli"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "SQLite 内置开箱即用；PostgreSQL 原生协议内置；MySQL 需本机 mysql CLI"
       ],
@@ -79,6 +83,8 @@
         "fs:project-config",
         "fs:project-read"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "仅需内置 fetch"
       ],
@@ -105,6 +111,8 @@
         "process:git",
         "fs:project-read"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "项目 Git 仓库；私有仓库建议配置 GITHUB_TOKEN / GH_TOKEN / GITLAB_TOKEN 或登录 gh CLI"
       ],
@@ -131,6 +139,8 @@
         "network:probe",
         "process:port-inspect"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "开箱即用（自动适配 lsof / ss / netstat）"
       ],
@@ -158,6 +168,8 @@
         "fs:project-config",
         "process:unity-editor"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "Unity 工程目录（含 ProjectSettings/ProjectVersion.txt）；执行无头测试/构建需本机安装 Unity Editor"
       ],
@@ -187,6 +199,8 @@
         "process:unreal-editor",
         "process:ubt"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "UE 工程目录（含 *.uproject）；编译/测试/打包需本机安装 Unreal Engine"
       ],
@@ -214,6 +228,8 @@
         "fs:project-config",
         "process:godot"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "Godot 工程目录（含 project.godot）；无头校验/测试/导出需本机安装 Godot CLI"
       ],
@@ -222,15 +238,18 @@
     {
       "id": "vercel",
       "name": "Vercel 部署连接",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "reeveVersion": ">=0.1.020",
-      "description": "接入 Vercel REST API 与本地 .vercel/project.json 配置，提供项目查询、部署状态监控、构建日志排查、环境变量元数据检查（自动脱敏）以及受控重部署能力。",
+      "description": "接入 Vercel REST API 与本地 .vercel/project.json、vercel.json 配置，提供项目与 Cron Jobs 配置概览、部署状态监控、构建日志排查、域名与 DNS/SSL 诊断、Edge Config 列表、脱敏环境变量管理以及受控重部署与 Instant Rollback / Promote 能力。",
       "category": "云服务与部署",
       "tags": [
         "vercel",
         "deploy",
         "nextjs",
-        "preview",
+        "domains",
+        "edge-config",
+        "cron",
+        "rollback",
         "devops"
       ],
       "author": "Reeve Official",
@@ -240,21 +259,27 @@
         "network:vercel",
         "fs:project-read"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置环境变量 VERCEL_TOKEN"
       ],
+      "updatedAt": "2026-11-30",
       "featured": true
     },
     {
       "id": "supabase",
       "name": "Supabase 连接",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "reeveVersion": ">=0.1.020",
-      "description": "接入 Supabase Management API 与数据面服务（PostgREST / Storage / Auth / Edge Functions），自动识别 supabase/config.toml 与 .env，提供表结构自省、只读安全 SQL 查询、边缘函数调试与存储/鉴权概览。",
+      "description": "接入 Supabase Management API 与项目数据面（PostgREST / Storage / Auth / Edge Functions），自动识别 supabase/config.toml、migrations 与 .env，提供表结构自省、RLS 安全策略审计、迁移历史与本地对比、Postgres 慢查询/日志诊断、Database Branching 分支查询与只读安全 SQL 能力。",
       "category": "数据存储",
       "tags": [
         "supabase",
         "postgres",
+        "rls",
+        "migrations",
+        "branching",
         "edge-functions",
         "storage",
         "auth"
@@ -266,22 +291,28 @@
         "network:supabase",
         "fs:project-read"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 SUPABASE_ACCESS_TOKEN 和/或 SUPABASE_SERVICE_ROLE_KEY"
       ],
+      "updatedAt": "2026-11-30",
       "featured": true
     },
     {
       "id": "cloudflare",
       "name": "Cloudflare 边缘连接",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "reeveVersion": ">=0.1.020",
-      "description": "接入 Cloudflare API v4 与本地 wrangler.toml / wrangler.jsonc 配置，提供 Workers 脚本、Pages 部署、DNS 记录、KV 命名空间查询与 CDN 缓存清理能力。",
+      "description": "接入 Cloudflare API v4 与本地 wrangler.toml / wrangler.jsonc 配置，提供 Workers 脚本与部署版本、Pages 部署、D1 数据库列表与只读 SQL 查询、R2 存储桶、Queues 队列、受控 KV 读写、DNS 记录管理与 CDN 缓存清理能力。",
       "category": "云服务与部署",
       "tags": [
         "cloudflare",
         "workers",
         "pages",
+        "d1",
+        "r2",
+        "queues",
         "dns",
         "kv",
         "cdn"
@@ -293,10 +324,13 @@
         "network:cloudflare",
         "fs:project-read"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置环境变量 CLOUDFLARE_API_TOKEN"
       ],
-      "featured": false
+      "updatedAt": "2026-11-30",
+      "featured": true
     },
     {
       "id": "sentry",
@@ -318,6 +352,8 @@
         "network:sentry",
         "fs:project-read"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置环境变量 SENTRY_AUTH_TOKEN"
       ],
@@ -343,6 +379,8 @@
       "permissions": [
         "network:datadog"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 DATADOG_API_KEY 与 DATADOG_APP_KEY"
       ],
@@ -368,6 +406,8 @@
       "permissions": [
         "network:grafana"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 GRAFANA_URL + GRAFANA_TOKEN（或 PROMETHEUS_URL / LOKI_URL）"
       ],
@@ -393,6 +433,8 @@
       "permissions": [
         "network:pagerduty"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 PAGERDUTY_API_KEY（写操作另需 PAGERDUTY_FROM_EMAIL）"
       ],
@@ -418,6 +460,8 @@
       "permissions": [
         "network:posthog"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 POSTHOG_PERSONAL_API_KEY 与 POSTHOG_PROJECT_ID"
       ],
@@ -443,6 +487,8 @@
         "network:redis",
         "fs:project-read"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "开箱即用（默认连接 REDIS_URL 或 redis://127.0.0.1:6379）"
       ],
@@ -467,6 +513,8 @@
       "permissions": [
         "network:linear"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置环境变量 LINEAR_API_KEY"
       ],
@@ -491,6 +539,8 @@
       "permissions": [
         "network:notion"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置环境变量 NOTION_TOKEN"
       ],
@@ -518,6 +568,8 @@
         "process:browser",
         "fs:user-credentials"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "支持本机 Chrome 微信/QQ 扫码登录免配置直读，或通过 OAuth 2.0 / 环境变量配置开放平台凭据"
       ],
@@ -526,9 +578,9 @@
     {
       "id": "figma",
       "name": "Figma 设计稿连接",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "reeveVersion": ">=0.1.020",
-      "description": "接入 Figma REST API，支持解析设计稿链接与节点结构、提取颜色/字体/间距等 Design Tokens、导出组件切图链接与读取/发表设计评论。",
+      "description": "接入 Figma REST API，支持解析设计稿链接与节点结构、导出规范化 Design Tokens 至 .reeve/design-tokens.json、下载 Frame 高清基线图至 .reeve/design-baselines/、导出组件切图链接与读取/发表设计评论。",
       "category": "研发协同",
       "tags": [
         "figma",
@@ -541,10 +593,67 @@
       "kind": "worker",
       "path": "./figma",
       "permissions": [
-        "network:figma"
+        "network:figma",
+        "fs:project-read",
+        "fs:project-write"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置环境变量 FIGMA_TOKEN（Personal Access Token）"
+      ],
+      "featured": true
+    },
+    {
+      "id": "design-tokens",
+      "name": "Design Tokens 治理与同步",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "面向项目 .reeve/design-tokens.json 的令牌工程插件：扫描 CSS / Tailwind / TSX / Vue 中的硬编码色值与非标尺寸漂移，并将标准 Tokens 同步生成为 CSS Variables、Tailwind v4 @theme 或 SwiftUI Color Extensions。",
+      "category": "研发协同",
+      "tags": [
+        "design-tokens",
+        "css",
+        "tailwind",
+        "swiftui",
+        "lint"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./design-tokens",
+      "permissions": [
+        "fs:project-read",
+        "fs:project-write"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "开箱即用（零外部依赖，需项目根存在 .reeve/design-tokens.json）"
+      ],
+      "featured": true
+    },
+    {
+      "id": "design-engineer-kit",
+      "name": "Design Engineer Kit（设计工程规范套件）",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "面向 AI 设计工程师的零开销纯声明式规范与 Skills 套件：内置 Design DNA 初始化、UI 质感打磨、WCAG 无障碍修复与多视角 UX 启发式评审 4 套 Skills，并提供输入框快捷条与新对话引导卡片。",
+      "category": "研发协同",
+      "tags": [
+        "design-engineer",
+        "design-dna",
+        "a11y",
+        "ux",
+        "skills"
+      ],
+      "author": "Reeve Official",
+      "kind": "config",
+      "path": "./design-engineer-kit",
+      "permissions": [],
+      "skillsCount": 4,
+      "slotsCount": 2,
+      "runtimeRequirements": [
+        "开箱即用（纯配置插槽与内置 Skills，零后台进程）"
       ],
       "featured": true
     },
@@ -568,6 +677,8 @@
       "permissions": [
         "network:yuque"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置环境变量 YUQUE_TOKEN"
       ],
@@ -593,6 +704,8 @@
       "permissions": [
         "network:atlassian"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 ATLASSIAN_BASE_URL 与 ATLASSIAN_EMAIL / ATLASSIAN_API_TOKEN（或 ATLASSIAN_PAT）"
       ],
@@ -618,6 +731,8 @@
       "permissions": [
         "network:tapd"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 TAPD_API_USER、TAPD_API_PASSWORD 与 TAPD_WORKSPACE_ID"
       ],
@@ -644,6 +759,8 @@
         "network:google",
         "fs:user-credentials"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "支持 Google OAuth 2.0 本地回调自动刷新，或配置环境变量 GOOGLE_ACCESS_TOKEN"
       ],
@@ -668,6 +785,8 @@
       "permissions": [
         "network:airtable"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置环境变量 AIRTABLE_TOKEN"
       ],
@@ -692,6 +811,8 @@
       "permissions": [
         "network:slack"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置环境变量 SLACK_BOT_TOKEN"
       ],
@@ -717,6 +838,8 @@
       "permissions": [
         "network:discord"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 DISCORD_BOT_TOKEN 或 DISCORD_WEBHOOK_URL"
       ],
@@ -742,6 +865,8 @@
       "permissions": [
         "network:microsoft-teams"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 TEAMS_GRAPH_TOKEN 或 TEAMS_WEBHOOK_URL"
       ],
@@ -768,6 +893,8 @@
       "permissions": [
         "network:feishu"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 FEISHU_WEBHOOK_URL 或 FEISHU_APP_ID / FEISHU_APP_SECRET"
       ],
@@ -793,6 +920,8 @@
       "permissions": [
         "network:wecom"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 WECOM_WEBHOOK_URL/KEY 或 WECOM_CORP_ID / WECOM_CORP_SECRET"
       ],
@@ -817,6 +946,8 @@
       "permissions": [
         "network:dingtalk"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 DINGTALK_WEBHOOK_URL（可选 SECRET）或 DINGTALK_APP_KEY / DINGTALK_APP_SECRET"
       ],
@@ -842,6 +973,8 @@
       "permissions": [
         "network:s3"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置 S3_ACCESS_KEY_ID 与 S3_SECRET_ACCESS_KEY"
       ],
@@ -866,6 +999,8 @@
       "permissions": [
         "network:stripe"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需配置环境变量 STRIPE_API_KEY"
       ],
@@ -892,6 +1027,8 @@
         "process:kubectl",
         "fs:project-read"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "需本机安装 kubectl 并配置有效 kubeconfig"
       ],
@@ -919,6 +1056,8 @@
         "process:browser",
         "fs:project-write"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "开箱即用（若需无头渲染与截图需本机安装 Chrome/Chromium）"
       ],
@@ -945,10 +1084,73 @@
         "fs:project-read",
         "network:osv"
       ],
+      "skillsCount": 1,
+      "slotsCount": 1,
       "runtimeRequirements": [
         "开箱即用（无需 API Key）"
       ],
       "featured": false
+    },
+    {
+      "id": "env-guard",
+      "name": "环境变量与密钥守卫",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零外部依赖、纯本地离线的环境变量漂移治理与源码防泄密插件：脱敏比对跨语言代码与 .env* 配置差异、校验 .gitignore 防护、扫描硬编码密钥并安全同步 .env.example 模板，永不向模型暴露明文密钥。",
+      "category": "质量保障",
+      "tags": [
+        "env",
+        "secrets",
+        "security",
+        "dotenv",
+        "gitignore",
+        "audit"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./env-guard",
+      "permissions": [
+        "fs:project-read",
+        "fs:project-write"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 2,
+      "runtimeRequirements": [
+        "开箱即用（零外部依赖，纯本地离线分析）"
+      ],
+      "releaseNotes": "首发版本：支持跨语言 .env 漂移巡检、15+ 规则离线防泄密扫描、.gitignore 防护校验与白名单同步 .env.example 模板，全程零明文密钥输出。",
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "arch-lens",
+      "name": "代码架构与依赖透视",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零外部依赖、纯只读离线的代码架构与依赖图谱分析插件：支持 JS/TS、Go、Python、Rust 内部依赖解析、Tarjan 循环依赖检测、变更影响半径（Blast Radius）分析、耦合热点体检与 Mermaid 图谱导出，100% 适配 plan 只读规划模式。",
+      "category": "质量保障",
+      "tags": [
+        "architecture",
+        "dependency-graph",
+        "circular-deps",
+        "impact-analysis",
+        "mermaid",
+        "hotspots"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./arch-lens",
+      "permissions": [
+        "fs:project-read"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 3,
+      "runtimeRequirements": [
+        "开箱即用（零外部依赖，100% 只读离线分析）"
+      ],
+      "releaseNotes": "首发版本：支持跨语言模块依赖图与 Mermaid 导出、迭代 Tarjan 循环依赖检测、变更爆炸半径与受影响测试归类，及原生架构图谱工作台。",
+      "updatedAt": "2026-11-30",
+      "featured": true
     },
     {
       "id": "a2ui",
@@ -972,6 +1174,8 @@
         "fs:project-write",
         "network:a2ui"
       ],
+      "skillsCount": 1,
+      "slotsCount": 3,
       "runtimeRequirements": [
         "开箱即用（纯本地即可使用；对接远端服务可选配置 A2UI_ENDPOINT_URL / A2UI_API_KEY）"
       ],
@@ -1000,9 +1204,1070 @@
         "fs:project-write",
         "fs:desktop-preferences"
       ],
+      "skillsCount": 1,
+      "slotsCount": 4,
       "runtimeRequirements": [
         "开箱即用（零依赖内置 GIF89a 引擎；可选联动本机 Steam Wallpaper Engine 创意工坊）"
       ],
+      "featured": true
+    },
+    {
+      "id": "railway",
+      "name": "Railway 云托管",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Railway GraphQL API 与本地 railway.json / railway.toml 配置，提供项目与服务查询、部署列表监控、构建与运行日志排查（自动脱敏）、环境变量键名核查以及受控重部署能力。",
+      "category": "云服务与部署",
+      "tags": [
+        "railway",
+        "deploy",
+        "paas",
+        "graphql",
+        "logs",
+        "devops"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./railway",
+      "permissions": [
+        "network:railway",
+        "fs:project-read"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置环境变量 RAILWAY_TOKEN 或 RAILWAY_API_TOKEN"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "fly-io",
+      "name": "Fly.io 边缘机器",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Fly.io Machines API 与本地 fly.toml 配置，提供应用查询、Machines 状态与多区域分布巡检、单机健康检查与事件诊断、脱敏 Secrets 键名核查以及受控启停重启能力。",
+      "category": "云服务与部署",
+      "tags": [
+        "fly-io",
+        "machines",
+        "edge",
+        "containers",
+        "deploy",
+        "devops"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./fly-io",
+      "permissions": [
+        "network:fly-io",
+        "fs:project-read"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置环境变量 FLY_API_TOKEN（可选配置 FLY_ORG）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "netlify",
+      "name": "Netlify 部署连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Netlify REST API 与本地 netlify.toml / .netlify/state.json 配置，提供站点查询、部署状态监控、构建日志脱敏排查、环境变量元数据检查（严禁明文）以及受控触发构建与版本回滚能力。",
+      "category": "云服务与部署",
+      "tags": [
+        "netlify",
+        "deploy",
+        "jamstack",
+        "functions",
+        "devops"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./netlify",
+      "permissions": [
+        "network:netlify",
+        "fs:project-read"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置环境变量 NETLIFY_AUTH_TOKEN（或 NETLIFY_TOKEN）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "render",
+      "name": "Render 云服务连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Render REST API v1 与本地 render.yaml 蓝图配置，提供蓝图解析、云服务检索、部署历史监控、环境变量键名脱敏巡检以及受控触发重新部署能力。",
+      "category": "云服务与部署",
+      "tags": [
+        "render",
+        "paas",
+        "deploy",
+        "blueprint",
+        "devops"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./render",
+      "permissions": [
+        "network:render",
+        "fs:project-read"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置环境变量 RENDER_API_KEY（或 RENDER_TOKEN）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "clerk",
+      "name": "Clerk 身份认证连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Clerk Backend API v1，提供用户检索与详情、组织与成员列表、Session 会话状态排查，以及受控吊销 Session 与发起组织邀请能力。",
+      "category": "研发协同",
+      "tags": [
+        "clerk",
+        "auth",
+        "users",
+        "organizations",
+        "sessions",
+        "iam"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./clerk",
+      "permissions": [
+        "network:clerk"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置环境变量 CLERK_SECRET_KEY"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "auth0",
+      "name": "Auth0 身份治理连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Auth0 Management API v2（支持直接令牌与 M2M Client Credentials 自动换取内存缓存），提供只读用户检索、角色与权限审计、应用 Clients 脱敏列表及 Tenant 认证日志异常登录排查。",
+      "category": "研发协同",
+      "tags": [
+        "auth0",
+        "auth",
+        "rbac",
+        "iam",
+        "audit",
+        "oauth"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./auth0",
+      "permissions": [
+        "network:auth0"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 AUTH0_DOMAIN 及 AUTH0_MGMT_TOKEN（或 AUTH0_CLIENT_ID + AUTH0_CLIENT_SECRET）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "resend",
+      "name": "Resend 邮件与域名诊断",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Resend REST API，提供发信域名与 DKIM/SPF/DMARC 记录验证诊断、发信历史与退信/投递事件查询、API Keys 脱敏元信息，以及受控发送测试或通知邮件能力。",
+      "category": "消息通知",
+      "tags": [
+        "resend",
+        "email",
+        "dkim",
+        "spf",
+        "dmarc",
+        "notifications"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./resend",
+      "permissions": [
+        "network:resend"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置环境变量 RESEND_API_KEY（可选 RESEND_FROM_EMAIL）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "lemonsqueezy",
+      "name": "Lemon Squeezy 支付与订阅",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Lemon Squeezy JSON:API v1，提供店铺、商品与价格变体、订单、订阅状态、脱敏 License Key 与 Webhook 端点只读排查能力。",
+      "category": "业务与支付",
+      "tags": [
+        "lemonsqueezy",
+        "billing",
+        "payments",
+        "subscriptions",
+        "licenses",
+        "webhooks"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./lemonsqueezy",
+      "permissions": [
+        "network:lemonsqueezy"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置环境变量 LEMONSQUEEZY_API_KEY"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "paddle",
+      "name": "Paddle Billing 支付与订阅",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Paddle Billing API v2（支持 Sandbox 与 Live 环境自动切换），提供商品与价格、客户、订阅、交易账单及 Notification 投递日志只读排查能力。",
+      "category": "业务与支付",
+      "tags": [
+        "paddle",
+        "billing",
+        "payments",
+        "subscriptions",
+        "transactions",
+        "webhooks"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./paddle",
+      "permissions": [
+        "network:paddle"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置环境变量 PADDLE_API_KEY（可选 PADDLE_ENV=sandbox|live）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "mongodb",
+      "name": "MongoDB 连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "支持 MongoDB Atlas Admin/Data API 与本地 mongosh CLI（execFile 安全调用，无 CLI 自动降级），提供集群/库/集合自省、受控只读 find 与 aggregate 管道查询（严禁 $out/$merge/$where/$function）及索引与慢查询诊断。",
+      "category": "数据存储",
+      "tags": [
+        "mongodb",
+        "nosql",
+        "atlas",
+        "mongosh",
+        "document-db"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./mongodb",
+      "permissions": [
+        "network:mongodb",
+        "process:mongosh"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "配置 MONGODB_URI（本地需 mongosh CLI），或配置 Atlas Data API / Atlas Admin API 凭据"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "elasticsearch",
+      "name": "Elasticsearch / OpenSearch 连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "兼容 Elasticsearch 与 OpenSearch REST API 的只读检索与运维诊断插件：支持集群健康检查、索引与分片状态巡检、Mapping 字段自省、受控只读 _search DSL 查询（禁用脚本与自动脱敏）及文档计数。",
+      "category": "数据存储",
+      "tags": [
+        "elasticsearch",
+        "opensearch",
+        "search",
+        "logs",
+        "dsl"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./elasticsearch",
+      "permissions": [
+        "network:elasticsearch"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 ELASTICSEARCH_URL（或 OPENSEARCH_URL）及对应 ApiKey / Bearer / Basic 凭据"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "meilisearch",
+      "name": "Meilisearch 连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Meilisearch REST API 的零依赖只读检索引擎插件：提供服务健康/版本/全局统计、索引列表与 Settings 自省、受控只读全文检索以及异步 Tasks 队列与错误排查能力。",
+      "category": "数据存储",
+      "tags": [
+        "meilisearch",
+        "search",
+        "fulltext",
+        "tasks",
+        "index"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./meilisearch",
+      "permissions": [
+        "network:meilisearch"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 MEILISEARCH_URL（或 MEILI_HOST），生产环境建议配置 MEILISEARCH_API_KEY"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "clickhouse",
+      "name": "ClickHouse 连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零依赖原生 ClickHouse HTTP 接口只读分析与诊断插件：支持库表与分区/Parts 自省、白名单门禁+服务端 readonly=1 双重防护的只读 SELECT 查询，以及 system.query_log 慢查询与 system.merges 合并积压诊断。",
+      "category": "数据存储",
+      "tags": [
+        "clickhouse",
+        "olap",
+        "analytics",
+        "sql",
+        "mergetree"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./clickhouse",
+      "permissions": [
+        "network:clickhouse"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 CLICKHOUSE_URL（或 CLICKHOUSE_HOST），可选 CLICKHOUSE_USER / CLICKHOUSE_PASSWORD"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "neon",
+      "name": "Neon Postgres 连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Neon Serverless Postgres REST API v2：提供 Projects、Branches 分支拓扑、Endpoints 计算节点与 Databases 只读自省，以及受控创建与重置开发分支（硬拦截主分支/受保护分支误重置，凭据全脱敏）。",
+      "category": "数据存储",
+      "tags": [
+        "neon",
+        "postgres",
+        "serverless",
+        "branching",
+        "database"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./neon",
+      "permissions": [
+        "network:neon"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 NEON_API_KEY（可选 NEON_PROJECT_ID / NEON_ORG_ID）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "upstash",
+      "name": "Upstash Redis / QStash 连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Upstash Serverless Redis REST API 与 QStash REST API：提供 Redis 只读状态/内存指标、非阻塞 SCAN 键扫描、多类型脱敏值查询，以及 QStash 定时任务、消息投递事件与死信队列（DLQ）排查能力。",
+      "category": "数据存储",
+      "tags": [
+        "upstash",
+        "redis",
+        "qstash",
+        "serverless",
+        "dlq",
+        "queue"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./upstash",
+      "permissions": [
+        "network:upstash"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "按需配置 UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN 和/或 QSTASH_TOKEN"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "kafka",
+      "name": "Kafka 消息队列诊断",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "支持 Kafka REST Proxy HTTP API 与本地 kcat / kafka-topics / kafka-consumer-groups CLI 双模诊断：查询 Brokers 与 Topics 分区副本健康、分析 Consumer Groups 与消费滞后（Lag）并提供受控只读消息采样。",
+      "category": "基础设施",
+      "tags": [
+        "kafka",
+        "messaging",
+        "queue",
+        "consumer-lag",
+        "kcat",
+        "devops"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./kafka",
+      "permissions": [
+        "network:kafka",
+        "process:kafka-cli"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 KAFKA_REST_URL（Kafka REST Proxy）或 KAFKA_BROKERS 并安装 kcat / kafka-* CLI"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "rabbitmq",
+      "name": "RabbitMQ 队列诊断",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 RabbitMQ Management HTTP API，提供集群节点与内存/磁盘告警巡检、Queues 积压与死信排查、Exchanges/Bindings 路由拓扑、Connections 阻塞诊断、只读 Peek 消息采样及受控 Purge 清空能力。",
+      "category": "基础设施",
+      "tags": [
+        "rabbitmq",
+        "amqp",
+        "messaging",
+        "queue",
+        "dlq",
+        "devops"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./rabbitmq",
+      "permissions": [
+        "network:rabbitmq"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 RABBITMQ_URL 与 RABBITMQ_USERNAME / RABBITMQ_PASSWORD（或 RABBITMQ_TOKEN）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "nats",
+      "name": "NATS 与 JetStream 诊断",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 NATS HTTP Monitoring（/varz、/jsz、/connz、/subsz）与本地 nats CLI，提供服务器健康与慢消费者诊断、客户端连接与主题订阅巡检以及 JetStream Streams/Consumers 滞后分析。",
+      "category": "基础设施",
+      "tags": [
+        "nats",
+        "jetstream",
+        "messaging",
+        "monitoring",
+        "streams",
+        "devops"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./nats",
+      "permissions": [
+        "network:nats",
+        "process:nats-cli"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 NATS_MONITOR_URL（HTTP Monitoring）或安装 nats CLI 并配置 NATS_URL / NATS_CONTEXT"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "terraform",
+      "name": "Terraform / OpenTofu IaC 审计",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "封装本机 terraform / tofu CLI 并内置零依赖本地 .tf / .tfvars 静态扫描器（自动脱敏敏感变量），提供工作区与版本检查、State 资源清单、只读 validate 与 plan 漂移检测以及 Provider/模块依赖审计。",
+      "category": "基础设施",
+      "tags": [
+        "terraform",
+        "opentofu",
+        "iac",
+        "hcl",
+        "drift",
+        "devops"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./terraform",
+      "permissions": [
+        "fs:project-read",
+        "process:terraform"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "本地 .tf / .tfvars 与依赖静态审计开箱即用；State / validate / plan 漂移检测需安装 terraform 或 tofu CLI"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "helm",
+      "name": "Helm Chart 与发布审计",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "封装本机 helm CLI 并内置零依赖本地 Chart.yaml / values.yaml 静态检查：支持 Releases 列表与历史修订追踪、自动脱敏 Values 审阅、helm lint 校验及 Secret 自动脱敏的 Manifest 渲染预览。",
+      "category": "基础设施",
+      "tags": [
+        "helm",
+        "kubernetes",
+        "charts",
+        "k8s",
+        "release",
+        "devops"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./helm",
+      "permissions": [
+        "fs:project-read",
+        "process:helm"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "本地 Chart.yaml / values.yaml 静态检查开箱即用；Releases 查询与模板渲染需安装本机 helm 3 CLI"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "argocd",
+      "name": "ArgoCD GitOps 交付诊断",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 ArgoCD REST API（Bearer Token），提供 Applications 健康与同步状态巡检、资源树与 Live/Target Diff 漂移分析（Secret 自动脱敏）、同步历史与操作日志追溯以及受控触发 Refresh / Sync 能力。",
+      "category": "基础设施",
+      "tags": [
+        "argocd",
+        "gitops",
+        "kubernetes",
+        "cd",
+        "sync",
+        "devops"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./argocd",
+      "permissions": [
+        "network:argocd"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置环境变量 ARGOCD_SERVER（或 ARGOCD_URL）与 ARGOCD_AUTH_TOKEN（或 ARGOCD_TOKEN）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "aws",
+      "name": "AWS 云诊断连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零依赖原生 AWS SigV4 签名实现，提供 STS 身份自检、Lambda 函数列表与脱敏配置查看、CloudWatch Logs 日志组与关键词过滤检索、ECS 集群/服务概览及 EC2 实例状态诊断能力。",
+      "category": "云服务与部署",
+      "tags": [
+        "aws",
+        "sigv4",
+        "sts",
+        "lambda",
+        "cloudwatch",
+        "ecs",
+        "ec2"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./aws",
+      "permissions": [
+        "network:aws"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 AWS_ACCESS_KEY_ID 与 AWS_SECRET_ACCESS_KEY（可选 AWS_SESSION_TOKEN / AWS_REGION）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "gcp",
+      "name": "Google Cloud（GCP）诊断",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "支持 GCP REST API（Bearer / Access Token）与本机 gcloud CLI（execFile 安全调用）双路径，提供项目与身份自检、Cloud Run 服务与修订版排查、Cloud Logging 日志过滤检索、GKE 集群与 Compute Engine 实例概览能力。",
+      "category": "云服务与部署",
+      "tags": [
+        "gcp",
+        "google-cloud",
+        "cloud-run",
+        "cloud-logging",
+        "gke",
+        "compute",
+        "gcloud"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./gcp",
+      "permissions": [
+        "network:gcp",
+        "process:gcloud"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 GCP_ACCESS_TOKEN + GCP_PROJECT，或本机已登录 gcloud CLI"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "aliyun",
+      "name": "阿里云诊断连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零依赖原生阿里云 ACS3-HMAC-SHA256 / OpenAPI 签名实现，提供 STS 账号配置自检、ECS 实例状态查询、函数计算 FC 函数列表、日志服务 SLS 日志检索以及云解析 DNS 与 CDN 域名概览能力。",
+      "category": "云服务与部署",
+      "tags": [
+        "aliyun",
+        "alibaba-cloud",
+        "acs3",
+        "ecs",
+        "fc",
+        "sls",
+        "dns",
+        "cdn"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./aliyun",
+      "permissions": [
+        "network:aliyun"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 ALIBABA_CLOUD_ACCESS_KEY_ID 与 ALIBABA_CLOUD_ACCESS_KEY_SECRET（可选 ALIBABA_CLOUD_REGION_ID）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "tencent-cloud",
+      "name": "腾讯云诊断连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零依赖原生腾讯云 TC3-HMAC-SHA256 签名实现，提供 STS 账号配置自检、云函数 SCF 列表、日志服务 CLS 日志检索、CVM 云服务器实例状态查询与 DNSPod 域名解析诊断能力。",
+      "category": "云服务与部署",
+      "tags": [
+        "tencent-cloud",
+        "qcloud",
+        "tc3",
+        "scf",
+        "cls",
+        "cvm",
+        "dnspod"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./tencent-cloud",
+      "permissions": [
+        "network:tencent-cloud"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 TENCENTCLOUD_SECRET_ID 与 TENCENTCLOUD_SECRET_KEY（可选 TENCENTCLOUD_REGION）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "langfuse",
+      "name": "Langfuse LLM 可观测",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Langfuse REST API v2（支持 Cloud 与自部署实例），提供连通性检查、Traces 检索与详情脱敏、Observations 耗时与 Token 统计、Prompts 版本查询与 Scores 评测指标聚合能力。",
+      "category": "AI 工程",
+      "tags": [
+        "langfuse",
+        "llm",
+        "observability",
+        "traces",
+        "prompts",
+        "evals"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./langfuse",
+      "permissions": [
+        "network:langfuse"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 LANGFUSE_PUBLIC_KEY 与 LANGFUSE_SECRET_KEY（可选 LANGFUSE_BASE_URL）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "langsmith",
+      "name": "LangSmith 链路与评测",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 LangSmith REST API（支持 Cloud 与自部署实例），提供 API Key 连通校验、Tracing Projects 统计、Runs 链路查询与异常堆栈脱敏、Datasets 评测集与 Feedback 评分聚合分析能力。",
+      "category": "AI 工程",
+      "tags": [
+        "langsmith",
+        "langchain",
+        "llm",
+        "tracing",
+        "datasets",
+        "evals"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./langsmith",
+      "permissions": [
+        "network:langsmith"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 LANGSMITH_API_KEY（或 LANGCHAIN_API_KEY，可选 LANGSMITH_BASE_URL）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "huggingface",
+      "name": "Hugging Face 模型与空间",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "接入 Hugging Face Hub 与 Inference Endpoints REST API（无 Token 也可检索公开模型、数据集与 Spaces），提供模型检索、Model Card 摘要读取、数据集查询、Spaces 运行态查看与 Inference Endpoints 概览能力。",
+      "category": "AI 工程",
+      "tags": [
+        "huggingface",
+        "models",
+        "datasets",
+        "spaces",
+        "inference",
+        "ai"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./huggingface",
+      "permissions": [
+        "network:huggingface"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "开箱即用检索公开资源（访问私有仓库或 Inference Endpoints 需配置 HF_TOKEN）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "openapi",
+      "name": "OpenAPI 契约治理",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零外部依赖纯本地 OpenAPI 3.x / Swagger 2.0 规范治理插件（原生支持 JSON 与内建 YAML 解析）：提供规范结构与 $ref 校验、端点检索、两版本 Breaking Change 破坏性变更检测以及鉴权与文档覆盖率体检。",
+      "category": "接口调试",
+      "tags": [
+        "openapi",
+        "swagger",
+        "api-contract",
+        "yaml",
+        "breaking-changes",
+        "lint"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./openapi",
+      "permissions": [
+        "fs:project-read"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "开箱即用（零外部依赖，100% 纯本地离线解析 JSON/YAML）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "graphql",
+      "name": "GraphQL 契约与查询调试",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零外部依赖的 GraphQL SDL 静态解析、两版本 Schema Breaking Change 检测以及远端 Introspection 与严格只读 Query 调试插件（硬拦截 mutation 与 subscription 保障只读门禁）。",
+      "category": "接口调试",
+      "tags": [
+        "graphql",
+        "sdl",
+        "schema",
+        "introspection",
+        "breaking-changes",
+        "query"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./graphql",
+      "permissions": [
+        "fs:project-read",
+        "network:graphql"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "本地 SDL 解析与比对开箱即用；远端调试需配置 GRAPHQL_ENDPOINT（可选 GRAPHQL_AUTH_TOKEN）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "grpc",
+      "name": "gRPC 与 Protobuf 契约治理",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零外部依赖纯本地 .proto（proto2/proto3）解析、Service/RPC/Message/Enum 清单提取、向后兼容性 Breaking Change 检测，以及可选本机 grpcurl（execFile）只读反射探测插件。",
+      "category": "接口调试",
+      "tags": [
+        "grpc",
+        "protobuf",
+        "proto",
+        "rpc",
+        "breaking-changes",
+        "grpcurl"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./grpc",
+      "permissions": [
+        "fs:project-read",
+        "process:grpcurl"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "本地 .proto 解析与兼容性检测开箱即用；远端反射探测需本机安装 grpcurl"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "db-migrations",
+      "name": "数据库迁移安全审计",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "100% 只读零外部依赖的本地数据库迁移审计插件：自动识别 Prisma / Drizzle / Goose / Flyway / Alembic / TypeORM / Knex / SQL 迁移目录，检测高危锁表与破坏性 DDL、版本序号冲突及回滚脚本覆盖率。",
+      "category": "质量保障",
+      "tags": [
+        "migrations",
+        "sql",
+        "ddl",
+        "prisma",
+        "drizzle",
+        "goose",
+        "flyway",
+        "alembic",
+        "audit"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./db-migrations",
+      "permissions": [
+        "fs:project-read"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "开箱即用（零外部依赖，100% 纯本地离线只读审计）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "firebase",
+      "name": "Firebase 移动与后端连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "自动识别本地 firebase.json 与 .firebaserc（经 lstat/realpath 防符号链接越界），零依赖接入 Firebase REST API，提供项目与本地配置自检、Firestore 只读文档/集合查询、Hosting 站点与发布版本查询、Remote Config 模板拉取以及 Auth 用户概览能力。",
+      "category": "移动开发",
+      "tags": [
+        "firebase",
+        "firestore",
+        "hosting",
+        "remote-config",
+        "mobile"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./firebase",
+      "permissions": [
+        "network:firebase",
+        "fs:project-read",
+        "fs:user-credentials"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "本地配置自检开箱即用；云端查询需配置 FIREBASE_ACCESS_TOKEN 或 Service Account（FIREBASE_SERVICE_ACCOUNT_JSON / GOOGLE_APPLICATION_CREDENTIALS）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "app-store-connect",
+      "name": "App Store Connect 连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零依赖原生 node:crypto ES256 JWT（P-256 .p8 私钥签名）接入 App Store Connect API v1，提供 Apps 列表、Builds 与 TestFlight 处理状态、App Store 版本审核状态、Beta 测试组概览以及受控构建下线能力。",
+      "category": "移动开发",
+      "tags": [
+        "app-store-connect",
+        "ios",
+        "testflight",
+        "apple",
+        "mobile"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./app-store-connect",
+      "permissions": [
+        "network:app-store-connect",
+        "fs:user-credentials"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 APP_STORE_CONNECT_ISSUER_ID、APP_STORE_CONNECT_KEY_ID 与 P-256 .p8 私钥（APP_STORE_CONNECT_PRIVATE_KEY / _BASE64 / _PATH）"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "google-play",
+      "name": "Google Play 发布连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零依赖原生 node:crypto Service Account RS256 JWT 换取 OAuth2 Access Token（内存缓存）接入 Android Publisher API v3，提供发布轨道状态查询、版本号与版本码聚合检查、App Bundles 检查、编辑态只读巡检与受控灰度暂停能力。",
+      "category": "移动开发",
+      "tags": [
+        "google-play",
+        "android",
+        "aab",
+        "release",
+        "mobile"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./google-play",
+      "permissions": [
+        "network:google-play",
+        "fs:user-credentials"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "需配置 Google Play Service Account（GOOGLE_PLAY_SERVICE_ACCOUNT_JSON / _PATH / GOOGLE_APPLICATION_CREDENTIALS）与 Android 包名 GOOGLE_PLAY_PACKAGE_NAME"
+      ],
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "expo-eas",
+      "name": "Expo 与 EAS 构建连接",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "零依赖检查本地 eas.json 与 app.json 配置健康度（经 lstat/realpath 严防符号链接越界），结合 Expo GraphQL API 与本机 eas CLI（execFile），提供 Builds 构建列表与详情、EAS Update 渠道与分支状态、Submit 提审记录及受控云端构建能力。",
+      "category": "移动开发",
+      "tags": [
+        "expo",
+        "eas",
+        "react-native",
+        "ota-update",
+        "mobile"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./expo-eas",
+      "permissions": [
+        "network:expo",
+        "fs:project-read",
+        "process:eas"
+      ],
+      "skillsCount": 1,
+      "slotsCount": 1,
+      "runtimeRequirements": [
+        "本地 eas.json / app.json 健康检查开箱即用；云端查询需配置 EXPO_TOKEN 或本机安装并登录 eas CLI"
+      ],
+      "updatedAt": "2026-11-30",
       "featured": true
     },
     {

@@ -1,0 +1,237 @@
+{
+  "manifestVersion": 1,
+  "id": "rabbitmq",
+  "name": "RabbitMQ 队列诊断",
+  "version": "1.0.0",
+  "description": "接入 RabbitMQ Management HTTP API，提供集群节点与内存/磁盘告警巡检、Queues 积压与死信排查、Exchanges/Bindings 路由拓扑、Connections 阻塞诊断、只读 Peek 消息采样及受控 Purge 清空能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:rabbitmq"
+  ],
+  "tools": [
+    {
+      "name": "cluster_overview",
+      "description": "查询 RabbitMQ Management API 概览与节点运行状态（版本、集群名、收发速率、队列/连接总数及内存/磁盘告警）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_queues",
+      "description": "列出指定或全部 vhost 下的队列，按积压消息数降序排列，自动标注无消费者队列、未确认堆积与死信队列（DLQ / x-dead-letter-exchange）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vhost": {
+            "type": "string",
+            "description": "可选：指定 vhost（如 / 或 prod）；留空则使用 RABBITMQ_VHOST 或查看全部 vhost。"
+          },
+          "filter": {
+            "type": "string",
+            "description": "可选：按队列名子串过滤。"
+          },
+          "onlyBacklog": {
+            "type": "boolean",
+            "description": "是否仅返回存在积压消息（messages > 0）或死信标记的队列，默认 false。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最大返回队列数，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_exchanges_bindings",
+      "description": "查询指定 vhost 的 Exchanges 与 Bindings 路由绑定关系，便于排查消息路由丢失与死信转发拓扑。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vhost": {
+            "type": "string",
+            "description": "可选：目标 vhost，默认 RABBITMQ_VHOST 或 /。"
+          },
+          "exchange": {
+            "type": "string",
+            "description": "可选：按 Exchange 名称子串过滤。"
+          },
+          "queue": {
+            "type": "string",
+            "description": "可选：按绑定目标队列名子串过滤。"
+          },
+          "includeDefault": {
+            "type": "boolean",
+            "description": "是否包含默认/amq.* 内置交换机，默认 false。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_connections",
+      "description": "列出当前活跃的 RabbitMQ 客户端连接及状态（running / blocked / blocking）、通道数与流量统计。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "vhost": {
+            "type": "string",
+            "description": "可选：按 vhost 过滤。"
+          },
+          "onlyAbnormal": {
+            "type": "boolean",
+            "description": "是否仅显示非 running 状态（如 blocked / blocking）的连接，默认 false。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最大返回条数，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "peek_messages",
+      "description": "受控只读 Peek 指定队列的消息样本（强制使用 ack_requeue_true 不消费不丢消息，截断载荷并自动脱敏凭据）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "queue": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标队列名称。"
+          },
+          "vhost": {
+            "type": "string",
+            "description": "可选：目标 vhost，默认 RABBITMQ_VHOST 或 /。"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "采样条数，默认 5，上限 10。"
+          },
+          "truncateBytes": {
+            "type": "integer",
+            "minimum": 128,
+            "maximum": 8192,
+            "description": "单条消息截断字节上限，默认 1024。"
+          }
+        },
+        "required": [
+          "queue"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "purge_queue",
+      "description": "受控清空指定队列的全部就绪消息（写操作，必须显式传入与 queue 一致的 confirmQueueName 二次确认防误清）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "queue": {
+            "type": "string",
+            "minLength": 1,
+            "description": "待清空的队列名称。"
+          },
+          "confirmQueueName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "二次确认字段，必须与 queue 完全一致才会执行清空。"
+          },
+          "vhost": {
+            "type": "string",
+            "description": "可选：目标 vhost，默认 RABBITMQ_VHOST 或 /。"
+          }
+        },
+        "required": [
+          "queue",
+          "confirmQueueName"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "rabbitmq-queue-diagnostics",
+      "description": "指导智能体通过 RabbitMQ Management API 有序排查队列积压、死信队列、节点告警与受控清空操作。",
+      "content": "# RabbitMQ 队列积压与死信排障指南\n\n1. **先看集群与资源告警**：先调用 `plugin_rabbitmq__cluster_overview` 核验各节点 `running` 状态及 `memAlarm`/`diskFreeAlarm`，流控或内存告警会直接导致发布连接进入 `blocked` 状态。\n2. **定位积压与死信**：调用 `plugin_rabbitmq__list_queues`（可开启 `onlyBacklog: true`）按消息总数排序，重点关注 `consumers === 0`、高 `messagesUnacknowledged` 与带 `isDeadLetter` 标记的队列。\n3. **核查路由与阻塞连接**：配合 `plugin_rabbitmq__list_exchanges_bindings` 核对 routing key 与 `x-dead-letter-exchange`，并用 `plugin_rabbitmq__list_connections` 检查异常阻塞客户端。\n4. **只读 Peek 优先、Purge 严控**：排查毒丸消息先用 `plugin_rabbitmq__peek_messages`（强制重新入队不丢消息）；仅在人工明确确认可丢弃积压后，再调用 `plugin_rabbitmq__purge_queue` 并填入二次确认名。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "RabbitMQ 诊断",
+      "description": "查看 RabbitMQ Management 连接状态、节点健康与 Top 积压/死信队列",
+      "icon": "icon.svg",
+      "order": 68,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "RabbitMQ 队列诊断",
+            "subtitle": "连接 Management HTTP API 巡检节点告警、积压队列与死信路由",
+            "tone": "subtle",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "配置 RABBITMQ_URL 与账号凭据后，可按 vhost 实时探测节点健康与高积压队列。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "row",
+                "gap": 8,
+                "wrap": true,
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "检查集群与告警",
+                    "variant": "primary",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_rabbitmq__cluster_overview 与 plugin_rabbitmq__list_queues 检查集群节点告警及积压最多的队列。"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "排查死信与路由",
+                    "variant": "quiet",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请使用 RabbitMQ 插件检查死信队列积压情况以及对应的 Exchange/Binding 路由关系。"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

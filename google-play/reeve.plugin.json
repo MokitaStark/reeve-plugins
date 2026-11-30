@@ -1,0 +1,194 @@
+{
+  "manifestVersion": 1,
+  "id": "google-play",
+  "name": "Google Play 发布连接",
+  "version": "1.0.0",
+  "description": "零依赖原生 node:crypto Service Account RS256 JWT 换取 OAuth2 Access Token（内存缓存）接入 Android Publisher API v3，提供发布轨道状态查询、版本号与版本码聚合检查、App Bundles 检查、编辑态只读巡检与受控灰度暂停能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:google-play",
+    "fs:user-credentials"
+  ],
+  "tools": [
+    {
+      "name": "check_service_account",
+      "description": "离线检查 Google Play Service Account 凭据完整性（client_email、RSA 私钥可解析性与本地 RS256 签名自检、默认 packageName 与内存缓存状态，绝不泄露私钥或 Access Token）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_tracks",
+      "description": "在只读临时 Edit 事务内查询应用的发布轨道（internal/alpha/beta/production 及自定义轨道）状态、版本号、灰度比例与发布说明，完成后自动销毁临时 Edit（零提交）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "description": "可选：Android 应用包名（如 com.example.app）；省略时读取 GOOGLE_PLAY_PACKAGE_NAME。"
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：仅过滤指定轨道名称列表（如 [\"production\", \"beta\"]）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_track",
+      "description": "查询指定发布轨道（如 internal、alpha、beta、production）的详细发布记录与版本码清单（自动创建并清理只读临时 Edit）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "description": "可选：Android 应用包名。"
+          },
+          "track": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标发布轨道名（如 internal、alpha、beta、production）。"
+          }
+        },
+        "required": [
+          "track"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_version_codes",
+      "description": "聚合扫描应用全部发布轨道中的版本名与 versionCode，计算最高 versionCode、下一个建议递增版本号并标出正在灰度或已暂停的轨道。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "description": "可选：Android 应用包名。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_bundles",
+      "description": "通过只读临时 Edit 查询当前已上传的 Android App Bundles（.aab）清单及 SHA-256 / SHA-1 摘要信息。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "description": "可选：Android 应用包名。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_edit_overview",
+      "description": "执行一次完整的 Google Play 编辑态只读巡检：同步读取应用详情（details）、全轨道发布状态与已上传 Bundles 汇总，结束后强制清理临时 Edit（不提交任何变更）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "description": "可选：Android 应用包名。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "halt_track_release",
+      "description": "受控暂停（halted）指定轨道上正在灰度推送（inProgress）的版本发布并提交 Edit，用于线上紧急止损；执行异常时自动销毁 Edit 回滚。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "packageName": {
+            "type": "string",
+            "description": "可选：Android 应用包名。"
+          },
+          "track": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要暂停灰度的轨道名（如 production 或 beta）。"
+          },
+          "versionCode": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "可选：显式校验要暂停的灰度版本中包含该 versionCode，防止误操作。"
+          }
+        },
+        "required": [
+          "track"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "google-play-release-ops",
+      "description": "指导智能体安全排查 Google Play 各轨道发布状态、versionCode 冲突、App Bundles 完整性与紧急灰度止损流程。",
+      "content": "# Google Play 发布与轨道巡检规范\n\n1. **凭据离线自检**：先调用 `plugin_google_play__check_service_account` 确认 Service Account JSON、RS256 签名与默认包名配置就绪。\n2. **只读编辑态巡检**：使用 `plugin_google_play__inspect_edit_overview` 或 `list_tracks` / `inspect_version_codes` 检查 `internal`/`alpha`/`beta`/`production` 轨道状态与最高 `versionCode`（所有只读工具均自动销毁临时 Edit，不会影响线上发布）。\n3. **包体校验**：上传新包前调用 `list_bundles` 与 `inspect_version_codes` 核对 `.aab` 版本码递增情况与 SHA-256 指纹。\n4. **紧急灰度止损**：仅在确认线上异常并获得用户明确批准后，再调用 `halt_track_release`（建议显式传入 `versionCode` 校验目标版本）暂停 `inProgress` 灰度。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Google Play",
+      "description": "基于原生 Service Account RS256 OAuth2 监控 Android 应用发布轨道、版本码与 App Bundles 状态",
+      "icon": "icon.svg",
+      "order": 86,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Google Play 发布连接",
+            "subtitle": "零依赖原生 RS256 JWT 自动换取 OAuth2 令牌并内存缓存，安全巡检所有发布轨道与 .aab 包体。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请配置 GOOGLE_PLAY_SERVICE_ACCOUNT_PATH（或 JSON）与 GOOGLE_PLAY_PACKAGE_NAME 后拉取轨道概览。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "巡检 Google Play 发布轨道",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 google-play 插件执行编辑态只读巡检，汇总 internal/alpha/beta/production 轨道状态与最高 versionCode。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

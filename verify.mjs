@@ -1,16 +1,156 @@
 #!/usr/bin/env node
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname));
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 const errors = [];
 
-// 1. 禁止残留敏感文件或第三方依赖目录
+const PLUGIN_ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const TOOL_NAME_RE = /^[a-z][a-z0-9_]{0,59}$/;
+const SLOT_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/;
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
+const ALLOWED_KINDS = new Set(["worker", "config", "theme", "genui-style"]);
+const ICON_IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
+const MAX_SVG_BYTES = 256 * 1024;
+const MAX_IMAGE_ICON_BYTES = 512 * 1024;
+
+function normalizeSlotLocation(raw) {
+  switch (String(raw || "").trim().toLowerCase()) {
+    case "conversation.composer.dock":
+    case "composer.dock":
+    case "conversation.input.dock":
+      return "conversation.composer.dock";
+    case "conversation.header.utilities":
+    case "header.utilities":
+    case "conversation.session.header.utilities":
+      return "conversation.header.utilities";
+    case "main":
+      return "main";
+    case "sidebar.nav":
+    case "sidebar.panellist":
+      return "sidebar.nav";
+    case "right_panel":
+    case "sidebar.right.pane.tab":
+    case "sidebar.right":
+      return "right_panel";
+    case "conversation.starter":
+    case "conversation.hero":
+    case "starter":
+      return "conversation.starter";
+    case "conversation.message.footer":
+    case "conversation.chat.assistant-actions":
+    case "message.footer":
+      return "conversation.message.footer";
+    default:
+      return "";
+  }
+}
+
+function isValidSemverIdent(seg) {
+  return /^[0-9A-Za-z-]+$/.test(seg);
+}
+
+function isValidSemverConstraintVersion(raw) {
+  let trimmed = String(raw || "").trim();
+  if (/^[vV]/.test(trimmed)) trimmed = trimmed.slice(1);
+  if (!trimmed) return false;
+  const plusIdx = trimmed.indexOf("+");
+  let noBuild = trimmed;
+  if (plusIdx >= 0) {
+    const build = trimmed.slice(plusIdx + 1);
+    if (!build || !build.split(".").every(isValidSemverIdent)) return false;
+    noBuild = trimmed.slice(0, plusIdx);
+  }
+  const dashIdx = noBuild.indexOf("-");
+  const core = dashIdx >= 0 ? noBuild.slice(0, dashIdx) : noBuild;
+  if (dashIdx >= 0) {
+    const pre = noBuild.slice(dashIdx + 1);
+    if (!pre || !pre.split(".").every(isValidSemverIdent)) return false;
+  }
+  const segs = core.split(".");
+  if (segs.length < 1 || segs.length > 3) return false;
+  return segs.every((seg) => /^\d+$/.test(seg));
+}
+
+function isWildcardToken(seg) {
+  return seg === "*" || seg === "x" || seg === "X";
+}
+
+function isValidReeveVersionConstraint(constraint) {
+  const trimmed = String(constraint || "").trim();
+  if (!trimmed) return false;
+  if (isWildcardToken(trimmed)) return true;
+  const orParts = trimmed.split("||");
+  for (const rawGroup of orParts) {
+    const normalized = rawGroup.trim().replaceAll(",", " ");
+    if (!normalized) return false;
+    const fields = normalized.split(/\s+/).filter(Boolean);
+    const merged = [];
+    for (let i = 0; i < fields.length; i++) {
+      const tok = fields[i];
+      if (["==", ">=", "<=", ">", "<", "=", "^", "~"].includes(tok) && i + 1 < fields.length) {
+        merged.push(tok + fields[i + 1]);
+        i++;
+        continue;
+      }
+      merged.push(tok);
+    }
+    for (const tok of merged) {
+      if (isWildcardToken(tok)) continue;
+      let matchedOp = false;
+      for (const op of [">=", "<=", "==", ">", "<", "=", "^", "~"]) {
+        if (tok.startsWith(op)) {
+          if (!isValidSemverConstraintVersion(tok.slice(op.length).trim())) return false;
+          matchedOp = true;
+          break;
+        }
+      }
+      if (matchedOp) continue;
+      let clean = tok.trim();
+      if (/^[vV]/.test(clean)) clean = clean.slice(1);
+      if (!clean.includes("-") && !clean.includes("+")) {
+        const segs = clean.split(".");
+        const wcIdx = segs.findIndex(isWildcardToken);
+        if (wcIdx >= 0) {
+          if (segs.length > 3) return false;
+          if (!segs.slice(wcIdx).every(isWildcardToken)) return false;
+          if (!segs.slice(0, wcIdx).every((s) => /^\d+$/.test(s))) return false;
+          continue;
+        }
+      }
+      if (!isValidSemverConstraintVersion(tok)) return false;
+    }
+  }
+  return true;
+}
+
+function checkConfigActions(node, pluginId, slotId, depth = 0) {
+  if (!node || typeof node !== "object" || depth > 12) return;
+  if (node.action && typeof node.action === "object") {
+    const t = String(node.action.type || "").trim().toLowerCase();
+    if (t === "dispatch" || t === "call_tool") {
+      errors.push(`插件 ${pluginId} (kind: config) 插槽 ${slotId} 不允许声明 ${t} 动作`);
+    }
+  }
+  if (Array.isArray(node.children)) {
+    for (const child of node.children) {
+      checkConfigActions(child, pluginId, slotId, depth + 1);
+    }
+  }
+}
+
+// 1. 禁止残留敏感文件、符号链接或第三方依赖目录
 const forbiddenDirs = ["node_modules"];
 function walkCheckForbidden(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === ".git") continue;
     const full = path.join(dir, entry.name);
+    if (entry.isSymbolicLink()) {
+      errors.push(`发现禁止提交的符号链接: ${path.relative(root, full)}`);
+      continue;
+    }
     if (entry.isDirectory() && forbiddenDirs.includes(entry.name)) {
       errors.push(`发现禁止提交的目录: ${path.relative(root, full)}`);
       continue;
@@ -27,6 +167,7 @@ walkCheckForbidden(root);
 
 // 2. 校验 registry.json 与每个插件的 reeve.plugin.json
 const registryPath = path.join(root, "registry.json");
+const registeredDirs = new Set();
 if (!fs.existsSync(registryPath)) {
   errors.push("缺少 registry.json");
 } else {
@@ -50,6 +191,12 @@ if (!fs.existsSync(registryPath)) {
           errors.push(`registry.json 插件条目缺少必填字段: ${JSON.stringify(item)}`);
           continue;
         }
+        if (!PLUGIN_ID_RE.test(item.id)) {
+          errors.push(`registry.json 插件 id 格式无效: ${item.id}`);
+        }
+        if (!SEMVER_RE.test(item.version)) {
+          errors.push(`registry.json 插件 ${item.id} 版本号格式无效: ${item.version}`);
+        }
         if (seenIds.has(item.id)) {
           errors.push(`registry.json 存在重复插件 ID: ${item.id}`);
         }
@@ -64,6 +211,7 @@ if (!fs.existsSync(registryPath)) {
           errors.push(`插件 ${item.id} 目录不存在: ${item.path}`);
           continue;
         }
+        registeredDirs.add(pluginDir);
 
         const manifestPath = path.join(pluginDir, "reeve.plugin.json");
         if (!fs.existsSync(manifestPath)) {
@@ -72,22 +220,205 @@ if (!fs.existsSync(registryPath)) {
         }
         try {
           const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+          if (manifest.manifestVersion !== undefined && manifest.manifestVersion !== 1) {
+            errors.push(`插件 ${item.id} manifestVersion 应为 1，实际为 ${manifest.manifestVersion}`);
+          }
           if (manifest.id !== item.id) {
             errors.push(`插件 ${item.id} manifest.id 不一致: ${manifest.id}`);
           }
           if (manifest.version !== item.version) {
             errors.push(`插件 ${item.id} manifest.version (${manifest.version}) 与 registry.json (${item.version}) 不一致`);
           }
+          const manifestKind = String(manifest.kind || "").trim();
+          const registryKind = String(item.kind || "worker").trim();
+          if (!ALLOWED_KINDS.has(manifestKind)) {
+            errors.push(`插件 ${item.id} manifest.kind 无效: ${manifestKind}`);
+          } else if (manifestKind !== registryKind) {
+            errors.push(`插件 ${item.id} manifest.kind (${manifestKind}) 与 registry.json (${registryKind}) 不一致`);
+          }
+
           const manifestReeveVer = manifest.engines && typeof manifest.engines.reeve === "string" ? manifest.engines.reeve.trim() : "";
           const registryReeveVer = typeof item.reeveVersion === "string" ? item.reeveVersion.trim() : "";
           if (!manifestReeveVer) {
             errors.push(`插件 ${item.id} reeve.plugin.json 缺少 engines.reeve 支持版本声明`);
+          } else if (!isValidReeveVersionConstraint(manifestReeveVer)) {
+            errors.push(`插件 ${item.id} engines.reeve 语法无效: ${manifestReeveVer}`);
           }
-          if (registryReeveVer && manifestReeveVer && registryReeveVer !== manifestReeveVer) {
+          if (!registryReeveVer) {
+            errors.push(`插件 ${item.id} registry.json 缺少 reeveVersion 支持版本声明`);
+          } else if (manifestReeveVer && registryReeveVer !== manifestReeveVer) {
             errors.push(`插件 ${item.id} engines.reeve (${manifestReeveVer}) 与 registry.json reeveVersion (${registryReeveVer}) 不一致`);
+          }
+
+          if (manifestKind === "worker") {
+            const entry = String(manifest.entry || "").trim();
+            if (!entry) {
+              errors.push(`插件 ${item.id} (kind: worker) 缺少 entry 字段`);
+            } else {
+              const entryPath = path.resolve(pluginDir, entry);
+              if (!entryPath.startsWith(pluginDir + path.sep) || !fs.existsSync(entryPath) || !fs.statSync(entryPath).isFile()) {
+                errors.push(`插件 ${item.id} 入口文件不存在或越界: ${entry}`);
+              }
+            }
+            if (!Array.isArray(manifest.tools)) {
+              errors.push(`插件 ${item.id} tools 必须是数组`);
+            } else {
+              if (manifest.tools.length > 100) {
+                errors.push(`插件 ${item.id} 声明的工具数量超过 100 上限`);
+              }
+              const seenTools = new Set();
+              for (const t of manifest.tools) {
+                if (!t || !TOOL_NAME_RE.test(String(t.name || ""))) {
+                  errors.push(`插件 ${item.id} 工具名格式无效: ${t?.name}`);
+                } else if (seenTools.has(t.name)) {
+                  errors.push(`插件 ${item.id} 工具名重复: ${t.name}`);
+                } else {
+                  seenTools.add(t.name);
+                }
+                if (!String(t?.description || "").trim()) {
+                  errors.push(`插件 ${item.id} 工具缺少描述: ${t?.name}`);
+                }
+                if (t?.timeoutMs !== undefined && (!Number.isInteger(t.timeoutMs) || t.timeoutMs < 0 || t.timeoutMs > 600000)) {
+                  errors.push(`插件 ${item.id} 工具 ${t?.name} timeoutMs 越界: ${t?.timeoutMs}`);
+                }
+              }
+            }
+          } else if (manifestKind === "config") {
+            if (String(manifest.entry || "").trim() !== "") {
+              errors.push(`插件 ${item.id} (kind: config) 不允许声明 entry`);
+            }
+            if (Array.isArray(manifest.tools) && manifest.tools.length > 0) {
+              errors.push(`插件 ${item.id} (kind: config) 不允许声明代码 tools`);
+            }
+            const hasCap = (Array.isArray(manifest.skills) && manifest.skills.length > 0) ||
+              (Array.isArray(manifest.slots) && manifest.slots.length > 0) ||
+              (Array.isArray(manifest.mcpServers) && manifest.mcpServers.length > 0);
+            if (!hasCap) {
+              errors.push(`插件 ${item.id} (kind: config) 至少需声明 skills、slots 或 mcpServers 之一`);
+            }
+          } else if (manifestKind === "theme") {
+            if (!Array.isArray(manifest.themes) || manifest.themes.length < 1 || manifest.themes.length > 20) {
+              errors.push(`主题插件 ${item.id} themes 必须包含 1~20 套主题`);
+            } else {
+              for (const th of manifest.themes) {
+                if (!th?.id || !th?.name) {
+                  errors.push(`主题插件 ${item.id} 存在缺少 id 或 name 的主题项`);
+                }
+                for (const mode of ["light", "dark"]) {
+                  const pal = th?.[mode];
+                  if (!pal || typeof pal !== "object" || !pal.background || !pal.text) {
+                    errors.push(`主题插件 ${item.id} (${th?.id}) 的 ${mode} 色板缺少 background 或 text`);
+                    continue;
+                  }
+                  for (const [tk, val] of Object.entries(pal)) {
+                    if (typeof val !== "string" || !HEX_COLOR_RE.test(val)) {
+                      errors.push(`主题插件 ${item.id} (${th?.id}) ${mode}.${tk} 色值无效: ${val}`);
+                    }
+                  }
+                }
+              }
+            }
+          } else if (manifestKind === "genui-style") {
+            if (!Array.isArray(manifest.styles) || manifest.styles.length < 1 || manifest.styles.length > 20) {
+              errors.push(`生成式 UI 风格插件 ${item.id} styles 必须包含 1~20 套风格`);
+            }
+          }
+
+          if (typeof manifest.icon === "string" && manifest.icon.trim() !== "") {
+            const iconRel = manifest.icon.trim();
+            const ext = path.extname(iconRel).toLowerCase();
+            const iconPath = path.resolve(pluginDir, iconRel);
+            if (!iconPath.startsWith(pluginDir + path.sep) || !fs.existsSync(iconPath) || !fs.statSync(iconPath).isFile()) {
+              errors.push(`插件 ${item.id} 图标文件不存在或越界: ${iconRel}`);
+            } else {
+              const sz = fs.statSync(iconPath).size;
+              if (ext === ".svg" && sz > MAX_SVG_BYTES) {
+                errors.push(`插件 ${item.id} SVG 图标超过 256 KiB 上限: ${iconRel}`);
+              } else if (ICON_IMAGE_EXTS.has(ext) && sz > MAX_IMAGE_ICON_BYTES) {
+                errors.push(`插件 ${item.id} 位图图标超过 512 KiB 上限: ${iconRel}`);
+              } else if (ext !== ".svg" && !ICON_IMAGE_EXTS.has(ext)) {
+                errors.push(`插件 ${item.id} 图标扩展名不受支持: ${iconRel}`);
+              }
+            }
+          }
+
+          if (manifestKind === "worker" || manifestKind === "config") {
+            if (Array.isArray(manifest.slots)) {
+              if (manifest.slots.length > 20) {
+                errors.push(`插件 ${item.id} 声明的 slots 超过 20 个上限`);
+              }
+              const seenSlots = new Set();
+              for (const s of manifest.slots) {
+                const sid = String(s?.id || "").trim();
+                const loc = normalizeSlotLocation(s?.slot);
+                if (!SLOT_ID_RE.test(sid)) {
+                  errors.push(`插件 ${item.id} 插槽 id 无效: ${sid}`);
+                }
+                if (!loc) {
+                  errors.push(`插件 ${item.id} 插槽 ${sid} 位置不受支持: ${s?.slot}`);
+                }
+                const uniqKey = `${loc}:${sid}`;
+                if (seenSlots.has(uniqKey)) {
+                  errors.push(`插件 ${item.id} 同一位置存在重复插槽 id: ${uniqKey}`);
+                }
+                seenSlots.add(uniqKey);
+                if (!String(s?.title || "").trim()) {
+                  errors.push(`插件 ${item.id} 插槽 ${sid} 缺少 title`);
+                }
+                if (s?.refreshIntervalMs !== undefined && s.refreshIntervalMs !== 0 &&
+                  (!Number.isInteger(s.refreshIntervalMs) || s.refreshIntervalMs < 1000 || s.refreshIntervalMs > 600000)) {
+                  errors.push(`插件 ${item.id} 插槽 ${sid} refreshIntervalMs 越界: ${s.refreshIntervalMs}`);
+                }
+                if (manifestKind === "config") {
+                  if (!s?.view && !s?.action) {
+                    errors.push(`插件 ${item.id} (kind: config) 插槽 ${sid} 必须声明静态 view 或 action`);
+                  }
+                  if (s?.action) {
+                    const actType = String(s.action.type || "").trim().toLowerCase();
+                    if (actType === "dispatch" || actType === "call_tool") {
+                      errors.push(`插件 ${item.id} (kind: config) 插槽 ${sid} 不允许声明 ${actType} 动作`);
+                    }
+                  }
+                  if (s?.view) {
+                    checkConfigActions(s.view, item.id, sid);
+                  }
+                }
+              }
+            }
+
+            if (Array.isArray(manifest.skills)) {
+              if (manifest.skills.length > 50) {
+                errors.push(`插件 ${item.id} 内置 skills 超过 50 个上限`);
+              }
+              const seenSkills = new Set();
+              for (const sk of manifest.skills) {
+                const name = String(sk?.name || "").trim();
+                if (!name) {
+                  errors.push(`插件 ${item.id} 存在缺少 name 的内置技能`);
+                } else {
+                  const key = name.toLowerCase();
+                  if (seenSkills.has(key)) {
+                    errors.push(`插件 ${item.id} 存在重复内置技能名: ${name}`);
+                  }
+                  seenSkills.add(key);
+                }
+                if (!String(sk?.content || "").trim()) {
+                  errors.push(`插件 ${item.id} 内置技能 ${name} 缺少 content`);
+                }
+              }
+            }
           }
         } catch (err) {
           errors.push(`插件 ${item.id} reeve.plugin.json 解析失败: ${err.message}`);
+        }
+      }
+
+      // 校验是否存在未登记到 registry.json 的游离插件目录
+      for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+        const dirPath = path.join(root, entry.name);
+        if (fs.existsSync(path.join(dirPath, "reeve.plugin.json")) && !registeredDirs.has(dirPath)) {
+          errors.push(`发现未登记到 registry.json 的插件目录: ${entry.name}`);
         }
       }
       console.log(`已校验 ${registry.plugins.length} 个插件清单与市场索引字段。`);

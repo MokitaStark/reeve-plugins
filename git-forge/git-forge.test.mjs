@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { activate, deactivate, parseGitRemoteUrl, slots, tools } from './index.mjs';
+import { activate, assertSafeHttpBaseUrl, deactivate, parseGitRemoteUrl, slots, tools } from './index.mjs';
 
 const servers = [];
 const tempDirs = [];
@@ -196,5 +196,61 @@ describe('Reeve GitHub / GitLab 协同插件', () => {
     expect(failedProbe.state.lastProbe.ok).toBe(false);
     expect(failedProbe.badgeText).toBe('同步异常');
     expect(failedProbe.toast).toContain('失败');
+  });
+
+  it('拦截纵深 SSRF、HTTP 200 非 JSON 响应、写入无令牌、非法参数与符号链接 .git/config 且无 stdout 污染', async () => {
+    const code = readFileSync(path.join(import.meta.dir, 'index.mjs'), 'utf8');
+    expect(code).not.toMatch(/\bconsole\.log\s*\(/);
+    expect(code).not.toMatch(/process\.stdout\.write/);
+
+    // 1. SSRF 纵深防护
+    expect(() => assertSafeHttpBaseUrl('https://169.254.170.2/v2/credentials')).toThrow(/元数据|链路本地/);
+    expect(() => assertSafeHttpBaseUrl('https://100.100.100.200/latest/meta-data/')).toThrow(/元数据|链路本地/);
+    expect(() => assertSafeHttpBaseUrl('http://0.0.0.0:8080/api')).toThrow(/元数据|链路本地/);
+    expect(() => assertSafeHttpBaseUrl('https://[fe80::1]/api')).toThrow(/元数据|链路本地/);
+    expect(() => assertSafeHttpBaseUrl('https://[::ffff:169.254.169.254]/api')).toThrow(/元数据|链路本地/);
+    expect(() => assertSafeHttpBaseUrl('http://api.github.com')).toThrow(/仅支持 HTTPS/);
+    expect(() => assertSafeHttpBaseUrl('https://user:pass@api.github.com')).toThrow(/URL 凭据/);
+
+    // 2. HTTP 200 返回 HTML SSO 登录页时必须抛出脱敏错误而非静默吞错
+    const htmlSrv = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<html><body>SSO Login ghp_secret_leak_999</body></html>');
+    });
+    const htmlBase = await new Promise((resolve) => {
+      htmlSrv.listen(0, '127.0.0.1', () => {
+        servers.push(htmlSrv);
+        resolve(`http://127.0.0.1:${htmlSrv.address().port}`);
+      });
+    });
+    process.env.GITHUB_API_BASE_URL = htmlBase;
+    process.env.GITHUB_TOKEN = 'ghp_secret_leak_999';
+    await activate({ project: { id: 'p-sec', rootPath: process.cwd() } });
+
+    await expect(tools.repo_info({ repo: 'acme/reeve', platform: 'github' })).rejects.toThrow(/非合法 JSON/);
+    try {
+      await tools.repo_info({ repo: 'acme/reeve', platform: 'github' });
+    } catch (err) {
+      expect(String(err.message)).not.toContain('ghp_secret_leak_999');
+    }
+
+    // 3. 写入无令牌与非法参数校验
+    delete process.env.GITHUB_TOKEN;
+    await expect(
+      tools.create_pull_request({ repo: 'acme/reeve', platform: 'github', title: 't', head: 'a', base: 'b' }),
+    ).rejects.toThrow(/需要设置环境变量/);
+    await expect(tools.get_pull_request({ repo: 'acme/reeve', platform: 'github', number: 0 })).rejects.toThrow(/正整数/);
+    await expect(tools.repo_info({ repo: '../escape', platform: 'github' })).rejects.toThrow(/坐标格式非法/);
+
+    // 4. 符号链接 .git/config 应被安全忽略，不读取工作区外文件
+    const wsDir = mkdtempSync(path.join(os.tmpdir(), 'reeve-forge-sym-ws-'));
+    const outDir = mkdtempSync(path.join(os.tmpdir(), 'reeve-forge-sym-out-'));
+    tempDirs.push(wsDir, outDir);
+    const externalGitCfg = path.join(outDir, 'config');
+    writeFileSync(externalGitCfg, '[remote "origin"]\n\turl = git@github.com:secret/leak.git\n', 'utf8');
+    mkdirSync(path.join(wsDir, '.git'), { recursive: true });
+    symlinkSync(externalGitCfg, path.join(wsDir, '.git', 'config'));
+    const panelRes = await slots.panel.render({ project: { rootPath: wsDir }, state: {} });
+    expect(JSON.stringify(panelRes)).not.toContain('secret/leak');
   });
 });

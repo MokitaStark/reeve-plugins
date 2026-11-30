@@ -1,0 +1,263 @@
+{
+  "manifestVersion": 1,
+  "id": "helm",
+  "name": "Helm Chart 与发布审计",
+  "version": "1.0.0",
+  "description": "封装本机 helm CLI 并内置零依赖本地 Chart.yaml / values.yaml 静态检查：支持 Releases 列表与历史修订追踪、自动脱敏 Values 审阅、helm lint 校验及 Secret 自动脱敏的 Manifest 渲染预览。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "process:helm"
+  ],
+  "tools": [
+    {
+      "name": "inspect_local_chart",
+      "description": "纯本地零依赖静态检查 Chart.yaml、values.yaml 与 templates/ 结构：校验 Chart 元数据、SemVer、依赖锁定、镜像 :latest 风险与硬编码敏感默认值（全程自动脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "chartPath": {
+            "type": "string",
+            "description": "可选：Chart 目录相对路径（默认为工作区根目录，或自动识别 charts/ 与 helm/ 下的 Chart.yaml）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_releases",
+      "description": "通过 helm list 列出集群中的 Helm Releases、命名空间、修订号、状态与 Chart 版本，标注失败或挂起发布。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "命名空间，默认 default；若 allNamespaces 为 true 则忽略。"
+          },
+          "allNamespaces": {
+            "type": "boolean",
+            "description": "是否跨全集群命名空间查询（-A），默认 false。"
+          },
+          "includeAllStates": {
+            "type": "boolean",
+            "description": "是否包含 failed/pending/uninstalled 等全部状态（--all），默认 true。"
+          },
+          "filter": {
+            "type": "string",
+            "description": "可选：按 Release 名称子串过滤。"
+          },
+          "context": {
+            "type": "string",
+            "description": "可选：指定 kubeconfig context。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "release_history",
+      "description": "通过 helm history 查看指定 Release 的历史修订记录、更新时间、Chart 版本与部署说明。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "release": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Helm Release 名称。"
+          },
+          "namespace": {
+            "type": "string",
+            "description": "命名空间，默认 default。"
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回最大历史条数，默认 10。"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "release"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_release_values",
+      "description": "通过 helm get values 读取指定 Release 的配置值并强制递归脱敏所有敏感键（password/secret/token/key/tls/dsn 等），绝不暴露明文凭据。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "release": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Helm Release 名称。"
+          },
+          "namespace": {
+            "type": "string",
+            "description": "命名空间，默认 default。"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "可选：指定历史修订号。"
+          },
+          "all": {
+            "type": "boolean",
+            "description": "是否返回合并默认值后的完整计算 Values（--all），默认 false。"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "release"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "lint_chart",
+      "description": "对项目工作区内的 Helm Chart 运行只读 helm lint 校验，结构化输出 ERROR/WARNING/INFO 诊断条目。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "chartPath": {
+            "type": "string",
+            "description": "Chart 目录相对于项目根目录的路径，默认 .。"
+          },
+          "valuesFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：相对于项目根目录的 values YAML 文件列表（严格工作区内校验）。"
+          },
+          "strict": {
+            "type": "boolean",
+            "description": "是否开启 --strict 将警告视为失败，默认 false。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "render_template",
+      "description": "本地只读运行 helm template 渲染 Kubernetes Manifest 预览，汇总所有渲染出的资源清单并自动遮蔽 Secret 资源的 data/stringData 与常见凭据。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "releaseName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "渲染使用的临时 Release 名称，如 preview。"
+          },
+          "chartPath": {
+            "type": "string",
+            "description": "Chart 目录相对于项目根目录的路径，默认 .。"
+          },
+          "namespace": {
+            "type": "string",
+            "description": "可选：渲染目标命名空间。"
+          },
+          "valuesFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：相对于项目根目录的 values 文件列表。"
+          },
+          "showOnly": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：仅渲染指定模板相对路径（如 templates/deployment.yaml）。"
+          }
+        },
+        "required": [
+          "releaseName"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "helm-release-review",
+      "description": "指导智能体有序完成 Helm Chart 本地静态审计、lint 校验、模板渲染预览与线上 Release 排查。",
+      "content": "# Helm Chart 审阅与 Release 排障指南\n\n1. **本地静态与模板预检**：变更 Chart 前先调用 `plugin_helm__inspect_local_chart`（零依赖）检查 `Chart.yaml`、依赖锁、`:latest` 镜像与硬编码密钥，再运行 `plugin_helm__lint_chart` 与 `plugin_helm__render_template` 审查最终渲染出的 K8s 资源清单。\n2. **线上发布排查**：调用 `plugin_helm__list_releases` 识别 `failed` 或 `pending-*` 状态的发布，结合 `plugin_helm__release_history` 追踪变更时间线。\n3. **脱敏审阅 Values**：使用 `plugin_helm__get_release_values` 比对修订配置差异；所有敏感字段与渲染出的 `Secret` 均会自动脱敏，切勿尝试绕过脱敏提取明文凭据。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Helm 发布审计",
+      "description": "离线检查本地 Chart.yaml 健康度、审阅 Releases 修订与渲染 Manifest 预览",
+      "icon": "icon.svg",
+      "order": 71,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Helm Chart 与发布审计",
+            "subtitle": "零依赖 Chart.yaml 静态检查 + 自动脱敏 Values 与 Manifest 预览",
+            "tone": "subtle",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持离线检查本地 Chart.yaml / values.yaml 风险，并结合本机 helm CLI 排查线上 Releases、历史修订与模板渲染。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "row",
+                "gap": 8,
+                "wrap": true,
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "检查本地 Chart",
+                    "variant": "primary",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_helm__inspect_local_chart 与 plugin_helm__lint_chart 检查工作区 Helm Chart 的健康度与潜在风险。"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "查看集群 Releases",
+                    "variant": "quiet",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_helm__list_releases 列出当前集群中的 Helm Releases 并排查异常状态。"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

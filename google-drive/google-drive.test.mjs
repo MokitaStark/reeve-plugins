@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { activate, deactivate, googleDocToMarkdown, parseGoogleDriveRef, slots, tools } from './index.mjs';
@@ -299,5 +299,48 @@ describe('Reeve Google Drive / Docs / Sheets 连接器', () => {
     const sheet = await tools.append_sheet_rows({ spreadsheetIdOrUrl: 'sht_1', range: 'Sheet1!A:B', values: [['=1+1', 'ok']] });
     expect(sheet.updatedRows).toBe(1);
     expect(mock.getLastSheetValueInputOption()).toBe('RAW');
+  });
+
+  it('拦截 SSRF 元数据/保留地址、200 非 JSON 响应以及凭据符号链接写入', async () => {
+    process.env.GOOGLE_ACCESS_TOKEN = 'ya29.direct_test_tok';
+    for (const badUrl of [
+      'https://169.254.170.2/drive/v3',
+      'https://100.100.100.200/drive/v3',
+      'https://[fe80::1]/drive/v3',
+      'https://[::ffff:169.254.169.254]/drive/v3',
+    ]) {
+      process.env.GOOGLE_DRIVE_API_BASE_URL = badUrl;
+      await expect(tools.search_files({ query: 'hello' })).rejects.toThrow('元数据地址');
+    }
+
+    const htmlSrv = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>Google SSO</html>');
+    });
+    const htmlBase = await new Promise((resolve) => {
+      htmlSrv.listen(0, '127.0.0.1', () => {
+        servers.push(htmlSrv);
+        resolve(`http://127.0.0.1:${htmlSrv.address().port}`);
+      });
+    });
+    process.env.GOOGLE_DRIVE_API_BASE_URL = htmlBase;
+    await expect(tools.search_files({ query: 'hello' })).rejects.toThrow('非 JSON');
+
+    // 验证 OAuth 凭据路径为悬空符号链接时拒绝落盘
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'reeve-gdrive-out-'));
+    const linkDir = mkdtempSync(path.join(os.tmpdir(), 'reeve-gdrive-link-'));
+    tempDirs.push(outside, linkDir);
+    const danglingTarget = path.join(outside, 'nonexistent-cred.json');
+    const symCred = path.join(linkDir, 'google-drive.json');
+    symlinkSync(danglingTarget, symCred);
+    process.env.GOOGLE_DRIVE_CREDENTIALS_FILE = symCred;
+    process.env.GOOGLE_OAUTH_TOKEN_URL = 'https://169.254.170.2/token';
+    await expect(
+      tools.start_oauth_login({
+        clientId: 'cid',
+        clientSecret: 'csec',
+        redirectUri: 'https://example.com/cb',
+      }),
+    ).rejects.toThrow('符号链接');
+    expect(existsSync(danglingTarget)).toBe(false);
   });
 });

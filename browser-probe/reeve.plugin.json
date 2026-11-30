@@ -18,7 +18,7 @@
   "tools": [
     {
       "name": "probe_page",
-      "description": "探测指定 URL 的 HTTP 状态、页面标题、关键 Meta 与 DOM/Console 异常（优先使用本机无头 Chrome，否则使用 HTTP 探针）。",
+      "description": "探测指定 URL 的 HTTP 状态、加载耗时、页面标题、关键 Meta/H1、Console 报错、未捕获 JS 异常与 4xx/5xx 失败请求（优先使用本机无头 Chrome CDP，否则平滑降级为 HTTP 探针）。",
       "readOnly": true,
       "inputSchema": {
         "type": "object",
@@ -33,6 +33,16 @@
             "minimum": 1000,
             "maximum": 30000,
             "description": "超时毫秒数，默认 10000。"
+          },
+          "waitMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "可选：页面 load 后额外等待毫秒数（用于 SPA 异步渲染/报错采集），默认 120。"
+          },
+          "selector": {
+            "type": "string",
+            "description": "可选：检查页面中是否存在指定 CSS 选择器（返回 selectorMatched）。"
           }
         },
         "required": [
@@ -43,7 +53,7 @@
     },
     {
       "name": "capture_screenshot",
-      "description": "使用本机无头 Chrome/Chromium 将目标页面截图保存到项目 .reeve/screenshots/ 目录。",
+      "description": "使用本机无头 Chrome/Chromium 将目标页面截图保存到项目 .reeve/screenshots/ 目录（支持整页截图、缩放比与等待时长）。",
       "readOnly": false,
       "inputSchema": {
         "type": "object",
@@ -68,6 +78,28 @@
             "minimum": 240,
             "maximum": 2160,
             "description": "视口高度，默认 800。"
+          },
+          "deviceScaleFactor": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "可选：设备像素比（1~3），默认 1。"
+          },
+          "fullPage": {
+            "type": "boolean",
+            "description": "可选：是否截取完整页面（captureBeyondViewport），默认 false。"
+          },
+          "waitMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "可选：load 后额外等待渲染稳定毫秒数，默认 200。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 3000,
+            "maximum": 30000,
+            "description": "可选：截图总超时毫秒数，默认 15000。"
           }
         },
         "required": [
@@ -80,8 +112,8 @@
   "skills": [
     {
       "name": "browser-probe-workflow",
-      "description": "指导智能体在启动本地开发服务后验证页面渲染与基础可用性。",
-      "content": "# 浏览器探针使用指南\n\n1. 启动本地 Web 服务后，先调用 `plugin_browser_probe__probe_page` 检查 HTTP 状态、标题与 DOM 渲染内容。\n2. 需要视觉留档时调用 `capture_screenshot`，截图会安全存放在项目 `.reeve/screenshots/` 目录。"
+      "description": "指导智能体在启动本地开发服务后验证页面渲染、控制台/网络异常与视觉留档。",
+      "content": "# 浏览器探针使用指南\n\n1. 启动本地 Web 服务后，先调用只读 `plugin_browser_probe__probe_page`（可传 `waitMs` 等待异步渲染、`selector` 检查关键元素），核查 HTTP 状态、加载耗时、标题/H1/Meta、`consoleErrors`、`pageExceptions` 与 `failedRequests`。\n2. 需要视觉验收或留档时调用 `plugin_browser_probe__capture_screenshot`（支持 `fullPage: true`、`deviceScaleFactor` 与 `waitMs`），截图安全存放在项目 `.reeve/screenshots/` 目录。"
     }
   ],
   "slots": [

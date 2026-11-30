@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
+import { lstat, mkdir, readdir, readFile, realpath, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { runPostgresWireQuery } from './pg-wire.mjs';
 import { sqliteExecute, sqliteQuery } from './sqlite-driver.mjs';
@@ -223,6 +223,49 @@ export function assertSingleStatementSql(rawSql) {
   return sql;
 }
 
+/** 判断规范化后的目标路径是否严格位于基准目录内部（或与其相同）。 */
+function isSubPath(baseReal, targetReal) {
+  const rel = path.relative(baseReal, targetReal);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+/** 同步解析目标路径（即使文件尚未创建，也能检测目标及祖先路径上的悬空/越界符号链接）。 */
+function resolveRealPathStrictSync(targetPath) {
+  const tail = [];
+  let current = path.resolve(targetPath);
+
+  while (true) {
+    let st = null;
+    try {
+      st = lstatSync(current);
+    } catch (err) {
+      if (err?.code === 'ENOENT') {
+        const parent = path.dirname(current);
+        if (parent === current) {
+          return path.resolve(current, ...tail);
+        }
+        tail.unshift(path.basename(current));
+        current = parent;
+        continue;
+      }
+      throw err;
+    }
+
+    if (st.isSymbolicLink()) {
+      let linkedReal;
+      try {
+        linkedReal = realpathSync(current);
+      } catch {
+        throw new Error('出于安全限制，拒绝通过悬空符号链接访问或创建 SQLite 数据库文件');
+      }
+      return tail.length > 0 ? path.resolve(linkedReal, ...tail) : linkedReal;
+    }
+
+    const baseReal = realpathSync(current);
+    return tail.length > 0 ? path.resolve(baseReal, ...tail) : baseReal;
+  }
+}
+
 function resolveSafeSqliteFilePath(filePart, projectRoot, fromEnv = false) {
   if (fromEnv) {
     return path.isAbsolute(filePart)
@@ -235,7 +278,12 @@ function resolveSafeSqliteFilePath(filePart, projectRoot, fromEnv = false) {
     if (path.isAbsolute(filePart) || filePart.split(/[\\/]/).includes('..')) {
       throw new Error('出于安全限制，未绑定项目工作区时禁止访问外部 SQLite 文件路径');
     }
-    return path.resolve(filePart);
+    const cwdReal = realpathSync(process.cwd());
+    const realTarget = resolveRealPathStrictSync(path.resolve(filePart));
+    if (!isSubPath(cwdReal, realTarget) || realTarget === cwdReal) {
+      throw new Error('出于安全限制，未绑定项目工作区时禁止访问外部 SQLite 文件路径');
+    }
+    return realTarget;
   }
   const resolvedRoot = path.resolve(projectRoot);
   const resolvedTarget = path.isAbsolute(filePart) ? path.resolve(filePart) : path.resolve(resolvedRoot, filePart);
@@ -245,18 +293,21 @@ function resolveSafeSqliteFilePath(filePart, projectRoot, fromEnv = false) {
   } catch {
     // 忽略尚未创建的目录
   }
-  let realTarget = resolvedTarget;
+
+  let targetLstat = null;
   try {
-    if (existsSync(resolvedTarget)) {
-      realTarget = realpathSync(resolvedTarget);
-    } else if (existsSync(path.dirname(resolvedTarget))) {
-      realTarget = path.join(realpathSync(path.dirname(resolvedTarget)), path.basename(resolvedTarget));
+    targetLstat = lstatSync(resolvedTarget);
+  } catch (err) {
+    if (err?.code !== 'ENOENT') {
+      throw err;
     }
-  } catch {
-    // 忽略符号链接解析失败，退回词法路径校验
   }
-  const rel = path.relative(realRoot, realTarget);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+  if (targetLstat?.isDirectory()) {
+    throw new Error('SQLite 数据库路径不能指向目录');
+  }
+
+  const realTarget = resolveRealPathStrictSync(resolvedTarget);
+  if (!isSubPath(realRoot, realTarget) || realTarget === realRoot) {
     throw new Error('出于安全限制，SQLite 数据库文件必须位于当前项目工作区目录内');
   }
   return realTarget;
@@ -364,6 +415,7 @@ export async function discoverLocalSqliteFiles(projectRoot) {
     }
     for (const entry of entries) {
       if (found.length >= 10) break;
+      if (entry.isSymbolicLink()) continue;
       if (entry.name.startsWith('.')) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
@@ -381,11 +433,74 @@ export async function discoverLocalSqliteFiles(projectRoot) {
   return found;
 }
 
+/** 安全校验并解析项目级 .reeve/database.json 路径，拦截符号链接目录与悬空/越界符号链接文件。 */
+async function resolveSafeDbConfigPath(projectRoot, { createDir = false } = {}) {
+  const rootReal = await realpath(path.resolve(projectRoot));
+  const reeveDir = path.join(rootReal, '.reeve');
+
+  let dirStat = null;
+  try {
+    dirStat = await lstat(reeveDir);
+  } catch (err) {
+    if (err?.code !== 'ENOENT') throw err;
+  }
+
+  if (dirStat) {
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+      throw new Error('安全拦截：.reeve 必须是项目内的常规目录，禁止符号链接');
+    }
+  } else if (createDir) {
+    await mkdir(reeveDir, { recursive: true });
+    const createdStat = await lstat(reeveDir);
+    if (createdStat.isSymbolicLink() || !createdStat.isDirectory()) {
+      throw new Error('安全拦截：.reeve 必须是项目内的常规目录，禁止符号链接');
+    }
+  } else {
+    return {
+      exists: false,
+      dirPath: reeveDir,
+      filePath: path.join(reeveDir, 'database.json'),
+    };
+  }
+
+  const reeveReal = await realpath(reeveDir);
+  if (!isSubPath(rootReal, reeveReal)) {
+    throw new Error('安全拦截：.reeve 配置目录越出当前项目工作区');
+  }
+
+  const filePath = path.join(reeveReal, 'database.json');
+  let fileStat = null;
+  try {
+    fileStat = await lstat(filePath);
+  } catch (err) {
+    if (err?.code !== 'ENOENT') throw err;
+  }
+
+  if (fileStat) {
+    if (fileStat.isSymbolicLink()) {
+      throw new Error('安全拦截：禁止读写或删除符号链接配置文件 .reeve/database.json');
+    }
+    if (!fileStat.isFile()) {
+      throw new Error('安全拦截：.reeve/database.json 必须是常规文件');
+    }
+    const fileReal = await realpath(filePath);
+    if (!isSubPath(reeveReal, fileReal)) {
+      throw new Error('安全拦截：.reeve/database.json 越出当前项目配置目录');
+    }
+    return { exists: true, dirPath: reeveReal, filePath: fileReal };
+  }
+
+  return { exists: false, dirPath: reeveReal, filePath };
+}
+
 /** 读取项目级数据库配置文件（.reeve/database.json）。 */
 export async function loadProjectDbConfig(projectRoot) {
   if (!projectRoot) return { defaultProfile: 'default', profiles: {} };
-  const filePath = path.join(projectRoot, '.reeve', 'database.json');
   try {
+    const { exists, filePath } = await resolveSafeDbConfigPath(projectRoot, { createDir: false });
+    if (!exists) {
+      return { defaultProfile: 'default', profiles: {} };
+    }
     const data = JSON.parse(await readFile(filePath, 'utf8'));
     return {
       defaultProfile: typeof data?.defaultProfile === 'string' ? data.defaultProfile : 'default',
@@ -396,11 +511,12 @@ export async function loadProjectDbConfig(projectRoot) {
   }
 }
 
-/** 保存项目级非密钥数据库配置到 .reeve/database.json。 */
+/** 保存项目级非密钥数据库配置到 .reeve/database.json（含符号链接防护与原子落盘）。 */
 export async function saveProjectDbProfile(projectRoot, profileName, profileConfig) {
   if (!projectRoot) {
     throw new Error('缺少项目根目录，无法持久化数据库配置');
   }
+  const { dirPath, filePath } = await resolveSafeDbConfigPath(projectRoot, { createDir: true });
   const existing = await loadProjectDbConfig(projectRoot);
   existing.defaultProfile = profileName;
   existing.profiles[profileName] = {
@@ -410,11 +526,28 @@ export async function saveProjectDbProfile(projectRoot, profileName, profileConf
     ssl: profileConfig.ssl,
     updatedAt: new Date().toISOString(),
   };
-  const dir = path.join(projectRoot, '.reeve');
-  await mkdir(dir, { recursive: true });
-  const filePath = path.join(dir, 'database.json');
-  await writeFile(filePath, JSON.stringify(existing, null, 2) + '\n', 'utf8');
+
+  const payload = JSON.stringify(existing, null, 2) + '\n';
+  const tmpPath = path.join(dirPath, `.database.json.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+  try {
+    await writeFile(tmpPath, payload, { encoding: 'utf8', flag: 'wx' });
+    // 落盘替换前再次复核目标非符号链接
+    await resolveSafeDbConfigPath(projectRoot, { createDir: false });
+    await rename(tmpPath, filePath);
+  } catch (err) {
+    await unlink(tmpPath).catch(() => {});
+    throw err;
+  }
   return filePath;
+}
+
+/** 安全删除项目级数据库配置文件（.reeve/database.json），严禁跟随符号链接删除外部文件。 */
+export async function removeProjectDbConfig(projectRoot) {
+  if (!projectRoot) return false;
+  const { exists, filePath } = await resolveSafeDbConfigPath(projectRoot, { createDir: false });
+  if (!exists) return false;
+  await unlink(filePath);
+  return true;
 }
 
 /** 按优先级解析数据库连接目标。 */

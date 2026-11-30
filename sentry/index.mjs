@@ -1,3 +1,4 @@
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -14,6 +15,31 @@ function isLoopbackHost(hostname) {
   return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
 }
 
+function isBlockedMetadataOrLinkLocalHost(hostname) {
+  const h = String(hostname || '')
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0];
+  if (!h) return true;
+  if (
+    h === '169.254.169.254' ||
+    h === '100.100.100.200' ||
+    h === 'metadata.google.internal' ||
+    h === 'metadata.goog' ||
+    h === '0.0.0.0' ||
+    h === '::'
+  ) {
+    return true;
+  }
+  if (h.startsWith('169.254.') || h.startsWith('0.')) {
+    return true;
+  }
+  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) {
+    return true;
+  }
+  return false;
+}
+
 function assertSafeHttpBaseUrl(rawUrl, label = 'SENTRY_BASE_URL') {
   let u;
   try {
@@ -25,8 +51,8 @@ function assertSafeHttpBaseUrl(rawUrl, label = 'SENTRY_BASE_URL') {
     throw new Error(`${label} 禁止包含 URL 凭据`);
   }
   const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host === '169.254.169.254' || host === 'metadata.google.internal') {
-    throw new Error(`${label} 禁止指向云厂商元数据地址`);
+  if (isBlockedMetadataOrLinkLocalHost(host)) {
+    throw new Error(`${label} 禁止指向云厂商元数据地址或保留地址`);
   }
   if (u.protocol === 'https:') {
     return u.toString().replace(/\/+$/, '');
@@ -102,13 +128,47 @@ function redactText(text) {
     .replace(/((?:token|api[_-]?key|secret|password)\s*[=:]\s*)[^\s'",;]+/gi, '$1***');
 }
 
+function resolveSafeWorkspaceReadFile(rootPath, ...relSegments) {
+  const base = path.resolve(rootPath);
+  const realRoot = existsSync(base) ? realpathSync(base) : base;
+  const candidate = path.resolve(base, ...relSegments);
+  const rel = path.relative(base, candidate);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  let st;
+  try {
+    st = lstatSync(candidate);
+  } catch {
+    return null;
+  }
+  if (st.isSymbolicLink()) {
+    try {
+      const realTarget = realpathSync(candidate);
+      const relReal = path.relative(realRoot, realTarget);
+      if (relReal.startsWith('..') || path.isAbsolute(relReal)) return null;
+      return realTarget;
+    } catch {
+      return null;
+    }
+  }
+  if (!st.isFile()) return null;
+  try {
+    const realTarget = realpathSync(candidate);
+    const relReal = path.relative(realRoot, realTarget);
+    if (relReal.startsWith('..') || path.isAbsolute(relReal)) return null;
+    return realTarget;
+  } catch {
+    return null;
+  }
+}
+
 async function readLocalSentryHints(rootPath) {
   const hints = { org: '', project: '' };
   if (!rootPath) return hints;
-  const base = path.resolve(rootPath);
   for (const file of ['.sentryclirc', '.env.local', '.env']) {
     try {
-      const content = await readFile(path.join(base, file), 'utf8');
+      const safePath = resolveSafeWorkspaceReadFile(rootPath, file);
+      if (!safePath) continue;
+      const content = await readFile(safePath, 'utf8');
       const orgM = content.match(/^\s*(?:org|SENTRY_ORG)\s*=\s*["']?([^\s"'\r\n]+)["']?/m);
       const projM = content.match(/^\s*(?:project|SENTRY_PROJECT)\s*=\s*["']?([^\s"'\r\n]+)["']?/m);
       if (orgM?.[1] && !hints.org) hints.org = orgM[1].trim();
@@ -156,11 +216,14 @@ async function sentryRequest(_args, method, apiPath, options = {}) {
   }
   const text = await readBoundedText(res);
   let parsed = null;
-  if (text) {
+  if (text && text.trim()) {
     try {
       parsed = JSON.parse(text);
     } catch {
-      parsed = text;
+      if (res.ok) {
+        throw new Error(`Sentry API 返回了非 JSON 响应 (HTTP ${res.status})`);
+      }
+      parsed = null;
     }
   }
   if (!res.ok) {

@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { activate, deactivate, slots, tools } from './index.mjs';
+import { activate, assertSafeHttpBaseUrl, deactivate, resolveInsideWorkspace, slots, tools } from './index.mjs';
 
 const servers = [];
 const tempDirs = [];
@@ -78,5 +78,124 @@ describe('Reeve 依赖与安全审计插件', () => {
     expect(rendered.badgeText).toBe('3');
     const probed = await slots.panel.action('probe', {}, { project: { rootPath: dir }, state: rendered.state });
     expect(probed.state.lastProbe.vulnerableCount).toBe(1);
+  });
+
+  it('支持 Monorepo 递归发现、锁文件优先覆盖范围版本、pyproject.toml 与 OSV 分片批量查询', async () => {
+    let batchRequests = 0;
+    const server = http.createServer((req, res) => {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        batchRequests += 1;
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        res.setHeader('Content-Type', 'application/json');
+        const results = (body.queries || []).map((q) =>
+          q.package?.name === 'lodash' && q.version === '4.17.21'
+            ? { vulns: [{ id: 'GHSA-high-001', database_specific: { severity: 'HIGH' }, summary: 'demo' }] }
+            : {},
+        );
+        res.end(JSON.stringify({ results }));
+      });
+    });
+    process.env.OSV_API_URL = await new Promise((resolve) => {
+      server.listen(0, '127.0.0.1', () => {
+        servers.push(server);
+        resolve(`http://127.0.0.1:${server.address().port}/v1/querybatch`);
+      });
+    });
+
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'reeve-audit-mono-'));
+    tempDirs.push(dir);
+    // 根目录同时提供 package.json (^4.17.20) 与 package-lock.json (精确 4.17.21)，应优先采用锁文件版本
+    const bulkDeps = { lodash: '^4.17.20', localpkg: 'workspace:*' };
+    const lockPackages = {
+      '': { name: 'root' },
+      'node_modules/lodash': { version: '4.17.21' },
+    };
+    for (let i = 0; i < 115; i += 1) {
+      bulkDeps[`pkg-${i}`] = `1.0.${i}`;
+      lockPackages[`node_modules/pkg-${i}`] = { version: `1.0.${i}` };
+    }
+    writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ dependencies: bulkDeps }));
+    writeFileSync(path.join(dir, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: lockPackages }));
+
+    // Monorepo 子包：Go + Cargo.lock + pyproject.toml + bun.lock
+    mkdirSync(path.join(dir, 'apps', 'backend'), { recursive: true });
+    writeFileSync(path.join(dir, 'apps', 'backend', 'go.mod'), 'module app/be\nrequire github.com/pkg/errors v0.9.1\n');
+    writeFileSync(path.join(dir, 'apps', 'backend', 'go.sum'), 'github.com/pkg/errors v0.9.1 h1:abc=\n');
+    mkdirSync(path.join(dir, 'crates', 'core'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'crates', 'core', 'Cargo.lock'),
+      '[[package]]\nname = "serde"\nversion = "1.0.210"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n',
+    );
+    mkdirSync(path.join(dir, 'services', 'ml'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'services', 'ml', 'pyproject.toml'),
+      '[project]\ndependencies = [\n  "uvicorn>=0.30.0",\n]\n',
+    );
+    mkdirSync(path.join(dir, 'packages', 'web'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'packages', 'web', 'bun.lock'),
+      '{\n  "packages": {\n    "zod": ["zod@3.23.8", "", {}, "sha512-x"],\n  },\n}\n',
+    );
+
+    const ctx = { project: { rootPath: dir } };
+    await activate(ctx);
+
+    const scanned = await tools.scan_dependencies({}, ctx);
+    expect(scanned.manifests.length).toBeGreaterThanOrEqual(6);
+    expect(scanned.ecosystemBreakdown.npm).toBeGreaterThanOrEqual(116);
+    expect(scanned.ecosystemBreakdown.Go).toBe(1);
+    expect(scanned.ecosystemBreakdown['crates.io']).toBe(1);
+    expect(scanned.ecosystemBreakdown.PyPI).toBe(1);
+    // workspace:* 不应产生有效版本，lodash 应取锁文件精确版本 4.17.21
+    expect(scanned.dependencies.some((d) => d.name === 'lodash' && d.version === '4.17.21' && d.source === 'lockfile')).toBe(true);
+
+    const audited = await tools.audit_vulnerabilities({}, ctx);
+    expect(audited.batchCount).toBe(2);
+    expect(batchRequests).toBe(2);
+    expect(audited.auditedCount).toBeGreaterThan(100);
+    expect(audited.vulnerableCount).toBe(1);
+    expect(audited.severityBreakdown.high).toBe(1);
+  });
+
+  it('HTTP 200 非 JSON 响应必须显式抛错，拦截纵深 SSRF 与符号链接越界，且无 stdout 污染', async () => {
+    const code = readFileSync(path.join(import.meta.dir, 'index.mjs'), 'utf8');
+    expect(code).not.toMatch(/\bconsole\.log\s*\(/);
+    expect(code).not.toMatch(/process\.stdout\.write/);
+
+    // 200 OK 返回 HTML 登录页时绝不能静默返回 0 漏洞
+    const htmlServer = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<html><body>SSO Login Required</body></html>');
+    });
+    process.env.OSV_API_URL = await new Promise((resolve) => {
+      htmlServer.listen(0, '127.0.0.1', () => {
+        servers.push(htmlServer);
+        resolve(`http://127.0.0.1:${htmlServer.address().port}/v1/querybatch`);
+      });
+    });
+
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'reeve-audit-sec-'));
+    const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'reeve-audit-out-'));
+    tempDirs.push(dir, outsideDir);
+    writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ dependencies: { lodash: '4.17.20' } }));
+
+    const ctx = { project: { rootPath: dir } };
+    await activate(ctx);
+    await expect(tools.audit_vulnerabilities({}, ctx)).rejects.toThrow('非合法 JSON');
+
+    // SSRF 纵深拦截
+    expect(() => assertSafeHttpBaseUrl('https://169.254.170.2/v2/credentials')).toThrow(/元数据|链路本地/);
+    expect(() => assertSafeHttpBaseUrl('https://100.100.100.200/latest/meta-data/')).toThrow(/元数据|链路本地/);
+    expect(() => assertSafeHttpBaseUrl('http://0.0.0.0:8080/osv')).toThrow(/元数据|链路本地/);
+    expect(() => assertSafeHttpBaseUrl('https://[fe80::1]/osv')).toThrow(/元数据|链路本地/);
+    expect(() => assertSafeHttpBaseUrl('https://[::ffff:169.254.169.254]/osv')).toThrow(/元数据|链路本地/);
+
+    // 符号链接与路径越界防护
+    symlinkSync(outsideDir, path.join(dir, 'linked-sub'));
+    expect(() => resolveInsideWorkspace(dir, 'linked-sub')).toThrow('符号链接');
+    expect(() => resolveInsideWorkspace(dir, '../escape')).toThrow('工作区之外');
+    expect(() => resolveInsideWorkspace(dir, '/etc')).toThrow('绝对路径');
   });
 });

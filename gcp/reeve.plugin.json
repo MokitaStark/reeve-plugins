@@ -1,0 +1,266 @@
+{
+  "manifestVersion": 1,
+  "id": "gcp",
+  "name": "Google Cloud（GCP）诊断",
+  "version": "1.0.0",
+  "description": "支持 GCP REST API（Bearer / Access Token）与本机 gcloud CLI（execFile 安全调用）双路径，提供项目与身份自检、Cloud Run 服务与修订版排查、Cloud Logging 日志过滤检索、GKE 集群与 Compute Engine 实例概览能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:gcp",
+    "process:gcloud"
+  ],
+  "tools": [
+    {
+      "name": "project_identity_check",
+      "description": "自检当前 GCP 凭据、激活账号与默认项目配置（支持 REST API Token 校验与 gcloud CLI 双路径）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "可选：GCP Project ID（默认读取 GCP_PROJECT / GOOGLE_CLOUD_PROJECT 或 gcloud 默认配置）。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "gcloud"
+            ],
+            "description": "执行路径：auto（有 Token 走 REST，否则回退 gcloud）、rest 或 gcloud。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_cloud_run_services",
+      "description": "只读列出 GCP Cloud Run 服务列表、访问地址、最新就绪修订版与健康状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "可选：GCP Project ID。"
+          },
+          "region": {
+            "type": "string",
+            "description": "可选：GCP 区域（如 us-central1，省略时 REST 查询所有区域）。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "gcloud"
+            ],
+            "description": "执行路径：auto / rest / gcloud。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_cloud_run_revisions",
+      "description": "只读查询指定区域或 Cloud Run 服务下的修订版（Revisions）镜像、就绪状态与创建时间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "可选：GCP Project ID。"
+          },
+          "region": {
+            "type": "string",
+            "description": "GCP 区域（默认读取 GCP_REGION / GOOGLE_CLOUD_REGION，缺省 us-central1）。"
+          },
+          "service": {
+            "type": "string",
+            "description": "可选：Cloud Run 服务名称。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "最大返回条数，默认 20。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "gcloud"
+            ],
+            "description": "执行路径：auto / rest / gcloud。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_cloud_logging",
+      "description": "按过滤条件与严重级别检索 GCP Cloud Logging 日志条目（自动脱敏日志中的凭据信息）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "可选：GCP Project ID。"
+          },
+          "filter": {
+            "type": "string",
+            "description": "可选：Cloud Logging 过滤表达式（如 resource.type=\"cloud_run_revision\"）。"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "DEBUG",
+              "INFO",
+              "NOTICE",
+              "WARNING",
+              "ERROR",
+              "CRITICAL",
+              "ALERT",
+              "EMERGENCY"
+            ],
+            "description": "可选：最低日志严重级别过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "最大返回日志条数，默认 25。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "gcloud"
+            ],
+            "description": "执行路径：auto / rest / gcloud。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_gke_clusters",
+      "description": "只读查询 GCP GKE（Google Kubernetes Engine）集群列表、版本、节点数与运行状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "可选：GCP Project ID。"
+          },
+          "location": {
+            "type": "string",
+            "description": "可选：区域或可用区（如 us-central1 / us-central1-a，省略查询全部位置）。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "gcloud"
+            ],
+            "description": "执行路径：auto / rest / gcloud。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_compute_instances",
+      "description": "只读查询 GCP Compute Engine（GCE）虚拟机实例状态、机型、可用区与内外网 IP。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "可选：GCP Project ID。"
+          },
+          "zone": {
+            "type": "string",
+            "description": "可选：可用区（如 us-central1-a，省略时聚合查询全部可用区）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "最大返回实例数，默认 30。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "gcloud"
+            ],
+            "description": "执行路径：auto / rest / gcloud。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "gcp-cloud-diagnostics",
+      "description": "指导智能体通过 REST API 或本机 gcloud CLI 安全排查 GCP 项目、Cloud Run、Cloud Logging、GKE 与 Compute 实例。",
+      "content": "# Google Cloud（GCP）只读诊断指南\n\n1. **项目与身份自检**：先调用 `plugin_gcp__project_identity_check` 确认当前执行路径（REST API 或本机 `gcloud` CLI）、活跃账号与目标 `project`。\n2. **Cloud Run 与日志定位**：通过 `list_cloud_run_services` 和 `list_cloud_run_revisions` 检查服务就绪态与最新修订版，再调用 `query_cloud_logging`（可配合 `severity: \"ERROR\"`）提取近期错误日志。\n3. **集群与主机巡检**：调用 `list_gke_clusters` 与 `list_compute_instances` 核对 GKE 集群健康度与虚拟机运行状态。\n4. **安全约束**：所有诊断工具均为只读；严禁在聊天记录中暴露明文 `GCP_ACCESS_TOKEN` 或服务账号私钥。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "GCP 诊断",
+      "description": "支持 Bearer Token REST API 与本机 gcloud CLI 双路径诊断 Cloud Run、GKE 与日志",
+      "icon": "icon.svg",
+      "order": 74,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Google Cloud 诊断工作台",
+            "subtitle": "自动适配 GCP REST API（Access Token）或本机 gcloud CLI，排查 Cloud Run、Cloud Logging、GKE 与 Compute。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "可配置 GCP_ACCESS_TOKEN + GCP_PROJECT，或直接使用已登录的本机 gcloud CLI。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "巡检 GCP 项目与 Cloud Run",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请使用 gcp 插件先调用 project_identity_check 校验项目与身份，再汇总 Cloud Run 服务、GKE 集群与 Compute 实例状态。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

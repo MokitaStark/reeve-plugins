@@ -1,0 +1,207 @@
+{
+  "manifestVersion": 1,
+  "id": "neon",
+  "name": "Neon Postgres 连接",
+  "version": "1.0.0",
+  "description": "接入 Neon Serverless Postgres REST API v2：提供 Projects、Branches 分支拓扑、Endpoints 计算节点与 Databases 只读自省，以及受控创建与重置开发分支（硬拦截主分支/受保护分支误重置，凭据全脱敏）。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:neon"
+  ],
+  "tools": [
+    {
+      "name": "list_projects",
+      "description": "列出当前 Neon 账号或组织下的 Serverless Postgres 项目、区域、PG 版本与默认项目状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "orgId": {
+            "type": "string",
+            "description": "可选：按 Neon 组织 ID 过滤（默认读取 NEON_ORG_ID）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回项目条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_branches",
+      "description": "列出指定 Neon 项目的全部分支并生成父子分支拓扑树（标注主分支、受保护分支、状态与逻辑体积）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Neon Project ID（省略时读取 NEON_PROJECT_ID）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_endpoints",
+      "description": "列出指定 Neon 项目的计算节点（Endpoints）状态、自动扩缩容 CU 范围、自动挂起时长与连接主机名。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Neon Project ID（省略时读取 NEON_PROJECT_ID）。"
+          },
+          "branchId": {
+            "type": "string",
+            "description": "可选：仅筛选关联到该分支的计算节点。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_databases",
+      "description": "列出指定分支下的数据库与角色名称概览（严禁返回数据库密码明文）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Neon Project ID（省略时读取 NEON_PROJECT_ID）。"
+          },
+          "branchId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Branch ID。"
+          },
+          "includeRoles": {
+            "type": "boolean",
+            "description": "可选：是否一并返回角色名称列表（不含密码），默认 false。"
+          }
+        },
+        "required": [
+          "branchId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_dev_branch",
+      "description": "受控创建 Neon 开发或预览分支（可选附带低规格只读/读写计算节点，对返回中的连接凭据自动脱敏）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Neon Project ID（省略时读取 NEON_PROJECT_ID）。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "新开发分支名称（如 dev/feature-auth）。"
+          },
+          "parentId": {
+            "type": "string",
+            "description": "可选：父分支 ID（省略时从项目主分支派生）。"
+          },
+          "createEndpoint": {
+            "type": "boolean",
+            "description": "可选：是否自动创建 read_write 计算节点，默认 true。"
+          },
+          "minCu": {
+            "type": "number",
+            "minimum": 0.25,
+            "maximum": 4,
+            "description": "可选：自动扩缩容最小 CU，默认 0.25，上限 4。"
+          },
+          "maxCu": {
+            "type": "number",
+            "minimum": 0.25,
+            "maximum": 4,
+            "description": "可选：自动扩缩容最大 CU，默认 1，上限 4。"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "reset_dev_branch",
+      "description": "受控重置非受保护开发分支到父分支最新状态（前置强校验：严禁重置 primary / default / protected 分支；支持重置前备份旧分支）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Neon Project ID（省略时读取 NEON_PROJECT_ID）。"
+          },
+          "branchId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "待重置的开发分支 ID（禁止为主分支或受保护分支）。"
+          },
+          "sourceBranchId": {
+            "type": "string",
+            "description": "可选：重置来源分支 ID，默认回溯至该分支的 parent_id。"
+          },
+          "preserveUnderName": {
+            "type": "string",
+            "description": "可选：重置前将原分支数据保留为该名称的备份分支。"
+          }
+        },
+        "required": [
+          "branchId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "neon-branch-workflow",
+      "description": "指导智能体安全排查 Neon 项目/分支拓扑与计算节点，并规范执行开发分支创建与重置。",
+      "content": "# Neon Serverless Postgres 分支管理规范\n\n1. **只读摸排拓扑**：先调用 `plugin_neon__list_projects`、`list_branches` 与 `list_endpoints` 确认项目 ID、主分支、受保护分支与计算节点扩缩容状态。\n2. **隔离开发分支**：需要验证迁移或复现问题时，向用户确认分支名称后调用 `create_dev_branch` 从主分支派生隔离环境。\n3. **受控重置保护**：执行 `reset_dev_branch` 前必须向用户确认目标开发分支 ID 与是否通过 `preserveUnderName` 保留备份；插件硬拦截任何对主分支或 `protected` 分支的重置请求。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Neon Postgres",
+      "description": "查看 Neon 项目、分支拓扑、计算节点及开发分支快捷管理",
+      "icon": "icon.svg",
+      "order": 65,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "Neon Serverless Postgres 分支拓扑自省与开发分支治理",
+        "children": [
+          {
+            "type": "button",
+            "label": "梳理 Neon 分支拓扑与计算节点",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 plugin_neon__list_projects、list_branches 与 list_endpoints 梳理当前 Neon 项目的分支拓扑与计算节点状态。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

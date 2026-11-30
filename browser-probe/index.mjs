@@ -1,18 +1,62 @@
-import { execFile, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import dns from 'node:dns/promises';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { mkdir, realpath, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, realpath, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
 const MAX_PROBE_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_PROBE_REDIRECTS = 5;
+const MAX_CONSOLE_ITEMS = 30;
+const MAX_EXCEPTION_ITEMS = 20;
+const MAX_FAILED_REQUESTS = 20;
 
 let pluginContext = null;
 
 function projectRootFrom(ctx) {
   return ctx?.project?.rootPath || pluginContext?.project?.rootPath || '';
+}
+
+export function redactProbeText(raw) {
+  return String(raw || '')
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{4,}/gi, '$1 ***')
+    .replace(/\b(Authorization|Cookie|Set-Cookie|X-API-Key|X-Auth-Token)\s*[:=]\s*[^\s"',;)]+/gi, '$1: ***')
+    .replace(/([?&](?:api_?key|token|secret|password|auth|access_token)=)[^&\s"'#]+/gi, '$1***')
+    .replace(/\b((?:api_?key|token|secret|password|passwd)\s*[:=]\s*)[^\s"',;)]+/gi, '$1***');
+}
+
+export function extractHtmlMeta(html) {
+  const src = String(html || '');
+  const titleMatch = src.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim() : '';
+
+  const descMatch =
+    src.match(/<meta\s+[^>]*name\s*=\s*["']description["'][^>]*content\s*=\s*["']([^"']*)["'][^>]*>/i) ||
+    src.match(/<meta\s+[^>]*content\s*=\s*["']([^"']*)["'][^>]*name\s*=\s*["']description["'][^>]*>/i);
+  const metaDescription = descMatch ? descMatch[1].replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+
+  const h1Match = src.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  const h1 = h1Match ? h1Match[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+
+  return { title, metaDescription, h1 };
+}
+
+export function formatCdpRemoteArgs(args = []) {
+  if (!Array.isArray(args)) return '';
+  return args
+    .map((arg) => {
+      if (!arg || typeof arg !== 'object') return String(arg ?? '');
+      if (arg.value !== undefined) {
+        return typeof arg.value === 'string' ? arg.value : JSON.stringify(arg.value);
+      }
+      if (arg.description) return String(arg.description);
+      if (arg.unserializableValue) return String(arg.unserializableValue);
+      return `[${arg.type || 'object'}]`;
+    })
+    .filter(Boolean)
+    .join(' ')
+    .slice(0, 500);
 }
 
 function isBlockedMetadataOrLinkLocalIP(rawIp) {
@@ -40,10 +84,18 @@ function isBlockedMetadataOrLinkLocalIP(rawIp) {
   return false;
 }
 
-async function assertSafeProbeUrl(raw) {
-  const u = new URL(String(raw || '').trim());
+export async function assertSafeProbeUrl(raw) {
+  let u;
+  try {
+    u = new URL(String(raw || '').trim());
+  } catch {
+    throw new Error('目标 URL 格式无效，请提供完整的 http:// 或 https:// 地址');
+  }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') {
     throw new Error('仅支持 http:// 或 https:// URL');
+  }
+  if (u.username || u.password) {
+    throw new Error('出于安全限制，探测 URL 禁止内嵌凭据');
   }
   const host = u.hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
   if (
@@ -73,23 +125,93 @@ async function assertSafeProbeUrl(raw) {
   return u.toString();
 }
 
+function isSubPath(baseReal, targetReal) {
+  const rel = path.relative(baseReal, targetReal);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+export async function resolveSafeScreenshotPath(rootPath, filename) {
+  if (!rootPath) throw new Error('缺少项目工作区路径 context.project.rootPath');
+  const rootResolved = await realpath(path.resolve(rootPath));
+
+  // 逐级检查 .reeve 与 .reeve/screenshots 防止预置符号链接目录越界
+  let cur = rootResolved;
+  for (const seg of ['.reeve', 'screenshots']) {
+    cur = path.join(cur, seg);
+    try {
+      const st = await lstat(cur);
+      if (st.isSymbolicLink()) {
+        throw new Error('截图目录符号链接越界，拒绝保存');
+      }
+      if (!st.isDirectory()) {
+        throw new Error(`路径 ${seg} 不是有效目录，无法保存截图`);
+      }
+    } catch (err) {
+      if (err?.code === 'ENOENT') {
+        await mkdir(cur);
+      } else {
+        throw err;
+      }
+    }
+    const curReal = await realpath(cur);
+    if (!isSubPath(rootResolved, curReal)) {
+      throw new Error('截图目录符号链接越界，拒绝保存');
+    }
+  }
+
+  const realDir = await realpath(cur);
+  const rawBase = path.basename(String(filename || `shot-${Date.now()}.png`).trim())
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '-')
+    .replace(/^\.+/, '');
+  if (!rawBase || rawBase === '.' || rawBase === '..') {
+    throw new Error('截图文件名无效');
+  }
+  const safeName = rawBase.toLowerCase().endsWith('.png') ? rawBase : `${rawBase}.png`;
+  const outPath = path.resolve(realDir, safeName);
+  const relOut = path.relative(realDir, outPath);
+  if (!relOut || relOut === '..' || relOut.startsWith(`..${path.sep}`) || path.isAbsolute(relOut)) {
+    throw new Error('截图保存路径超出允许目录');
+  }
+
+  // 若目标文件已存在，拒绝覆盖符号链接或非常规文件
+  try {
+    const outStat = await lstat(outPath);
+    if (outStat.isSymbolicLink()) {
+      throw new Error('不允许覆盖截图目录内的符号链接文件');
+    }
+    if (!outStat.isFile()) {
+      throw new Error('目标截图路径不是普通文件');
+    }
+  } catch (err) {
+    if (err?.code !== 'ENOENT') {
+      throw err;
+    }
+  }
+
+  return { rootResolved, realDir, outPath, relativePath: path.relative(rootResolved, outPath) };
+}
+
 async function readBoundedText(response, maxBytes = MAX_PROBE_BODY_BYTES) {
   if (!response.body) return '';
   const reader = response.body.getReader();
   const chunks = [];
   let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    const chunk = Buffer.from(value);
-    if (total + chunk.length > maxBytes) {
-      const remain = maxBytes - total;
-      if (remain > 0) chunks.push(chunk.subarray(0, remain));
-      await reader.cancel().catch(() => {});
-      break;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      if (total + chunk.length > maxBytes) {
+        const remain = maxBytes - total;
+        if (remain > 0) chunks.push(chunk.subarray(0, remain));
+        await reader.cancel().catch(() => {});
+        break;
+      }
+      chunks.push(chunk);
+      total += chunk.length;
     }
-    chunks.push(chunk);
-    total += chunk.length;
+  } finally {
+    reader.releaseLock();
   }
   return Buffer.concat(chunks).toString('utf8');
 }
@@ -148,9 +270,10 @@ async function runChromeInspectViaCDP(chromeBin, targetUrl, timeoutMs = 12_000, 
     } catch {}
   };
   try {
+    const startupBudget = Math.min(Math.max(4000, timeoutMs), 8000);
     const wsUrl = await new Promise((resolve, reject) => {
       let stderrBuf = '';
-      const timer = setTimeout(() => reject(new Error('CDP 启动超时')), Math.min(3000, timeoutMs));
+      const timer = setTimeout(() => reject(new Error('CDP 启动超时')), startupBudget);
       const onData = (chunk) => {
         if (stderrBuf.length < 16_384) {
           stderrBuf += String(chunk || '').slice(0, 16_384 - stderrBuf.length);
@@ -179,12 +302,13 @@ async function runChromeInspectViaCDP(chromeBin, targetUrl, timeoutMs = 12_000, 
       ws.addEventListener('open', () => { clearTimeout(timer); resolve(); });
       ws.addEventListener('error', () => { clearTimeout(timer); reject(new Error('CDP 连接失败')); });
     });
+
     let nextId = 1;
     const pending = new Map();
     const waiters = [];
     const send = (method, params = {}, sessionId = undefined) => new Promise((resolve, reject) => {
       const id = nextId++;
-      const timer = setTimeout(() => { pending.delete(id); reject(new Error(`CDP 超时: ${method}`)); }, 6000);
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error(`CDP 超时: ${method}`)); }, Math.min(Math.max(6000, timeoutMs), 15000));
       pending.set(id, { resolve, reject, timer });
       ws.send(JSON.stringify(sessionId ? { id, method, params, sessionId } : { id, method, params }));
     });
@@ -192,7 +316,29 @@ async function runChromeInspectViaCDP(chromeBin, targetUrl, timeoutMs = 12_000, 
       const timer = setTimeout(() => resolve(null), ms);
       waiters.push({ method, sessionId, resolve, timer });
     });
+
     let blockedErr = null;
+    const consoleErrors = [];
+    const pageExceptions = [];
+    const failedRequests = [];
+    const requestMetaById = new Map();
+
+    const pushConsole = (entry) => {
+      if (consoleErrors.length < MAX_CONSOLE_ITEMS) {
+        consoleErrors.push(entry);
+      }
+    };
+    const pushException = (entry) => {
+      if (pageExceptions.length < MAX_EXCEPTION_ITEMS) {
+        pageExceptions.push(entry);
+      }
+    };
+    const pushFailedReq = (entry) => {
+      if (failedRequests.length < MAX_FAILED_REQUESTS) {
+        failedRequests.push(entry);
+      }
+    };
+
     ws.addEventListener('message', (ev) => {
       let msg;
       try { msg = JSON.parse(String(ev.data || '')); } catch { return; }
@@ -204,6 +350,7 @@ async function runChromeInspectViaCDP(chromeBin, targetUrl, timeoutMs = 12_000, 
         else entry.resolve(msg.result || {});
         return;
       }
+
       if (msg.method === 'Fetch.requestPaused') {
         const reqUrl = String(msg.params?.request?.url || '');
         const requestId = msg.params?.requestId;
@@ -222,6 +369,75 @@ async function runChromeInspectViaCDP(chromeBin, targetUrl, timeoutMs = 12_000, 
         }
         return;
       }
+
+      if (msg.method === 'Runtime.consoleAPICalled') {
+        const cType = String(msg.params?.type || '').toLowerCase();
+        if (cType === 'error' || cType === 'warning' || cType === 'assert') {
+          const text = redactProbeText(formatCdpRemoteArgs(msg.params?.args));
+          if (text) {
+            pushConsole({ level: cType, text });
+          }
+        }
+      } else if (msg.method === 'Log.entryAdded') {
+        const entry = msg.params?.entry;
+        const level = String(entry?.level || '').toLowerCase();
+        if (level === 'error' || level === 'warning') {
+          const text = redactProbeText(entry?.text || '');
+          if (text) {
+            pushConsole({
+              level,
+              source: String(entry?.source || ''),
+              text: text.slice(0, 500),
+            });
+          }
+        }
+      } else if (msg.method === 'Runtime.exceptionThrown') {
+        const det = msg.params?.exceptionDetails;
+        const text = redactProbeText(
+          det?.exception?.description || det?.text || 'Uncaught JavaScript Exception',
+        ).slice(0, 500);
+        pushException({
+          text,
+          url: det?.url ? redactProbeText(det.url) : '',
+          line: Number.isInteger(det?.lineNumber) ? det.lineNumber + 1 : undefined,
+          column: Number.isInteger(det?.columnNumber) ? det.columnNumber + 1 : undefined,
+        });
+      } else if (msg.method === 'Network.requestWillBeSent') {
+        const reqId = msg.params?.requestId;
+        if (reqId && requestMetaById.size < 500) {
+          requestMetaById.set(reqId, {
+            url: redactProbeText(msg.params?.request?.url || ''),
+            method: String(msg.params?.request?.method || 'GET'),
+            resourceType: String(msg.params?.type || ''),
+          });
+        }
+      } else if (msg.method === 'Network.responseReceived') {
+        const status = Number(msg.params?.response?.status || 0);
+        if (status >= 400) {
+          const reqId = msg.params?.requestId;
+          const meta = requestMetaById.get(reqId);
+          pushFailedReq({
+            url: redactProbeText(msg.params?.response?.url || meta?.url || ''),
+            method: meta?.method || 'GET',
+            resourceType: String(msg.params?.type || meta?.resourceType || ''),
+            status,
+            reason: String(msg.params?.response?.statusText || `HTTP ${status}`),
+          });
+        }
+      } else if (msg.method === 'Network.loadingFailed') {
+        const reqId = msg.params?.requestId;
+        const meta = requestMetaById.get(reqId);
+        if (!msg.params?.canceled) {
+          pushFailedReq({
+            url: meta?.url || '',
+            method: meta?.method || 'GET',
+            resourceType: String(msg.params?.type || meta?.resourceType || ''),
+            status: 0,
+            reason: String(msg.params?.errorText || 'net::ERR_FAILED'),
+          });
+        }
+      }
+
       for (let i = waiters.length - 1; i >= 0; i -= 1) {
         const w = waiters[i];
         if (w.method === msg.method && (!w.sessionId || w.sessionId === msg.sessionId)) {
@@ -235,12 +451,17 @@ async function runChromeInspectViaCDP(chromeBin, targetUrl, timeoutMs = 12_000, 
     const created = await send('Target.createTarget', { url: 'about:blank' });
     const attached = await send('Target.attachToTarget', { targetId: created.targetId, flatten: true });
     const sessionId = attached.sessionId;
-    await send('Page.enable', {}, sessionId);
+    await Promise.all([
+      send('Page.enable', {}, sessionId),
+      send('Runtime.enable', {}, sessionId),
+      send('Log.enable', {}, sessionId).catch(() => {}),
+      send('Network.enable', {}, sessionId).catch(() => {}),
+    ]);
     if (options.screenshot?.width && options.screenshot?.height) {
       await send('Emulation.setDeviceMetricsOverride', {
         width: options.screenshot.width,
         height: options.screenshot.height,
-        deviceScaleFactor: 1,
+        deviceScaleFactor: options.screenshot.deviceScaleFactor || 1,
         mobile: false,
       }, sessionId);
     }
@@ -248,41 +469,73 @@ async function runChromeInspectViaCDP(chromeBin, targetUrl, timeoutMs = 12_000, 
     const loadWait = waitEvent('Page.loadEventFired', sessionId, Math.max(timeoutMs - 3000, 4000));
     await send('Page.navigate', { url: targetUrl }, sessionId);
     await loadWait;
+
+    const settleMs = Math.max(0, Math.min(Number(options.waitMs ?? (options.screenshot ? 200 : 120)), 10_000));
+    if (settleMs > 0) {
+      await new Promise((r) => setTimeout(r, settleMs));
+    }
     if (blockedErr) throw blockedErr;
+
     if (options.screenshot) {
-      const shotRes = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
+      const shotParams = {
+        format: 'png',
+        ...(options.screenshot.fullPage ? { captureBeyondViewport: true } : {}),
+      };
+      const shotRes = await send('Page.captureScreenshot', shotParams, sessionId);
       if (blockedErr) throw blockedErr;
       if (!shotRes?.data) {
         throw new Error('Chrome 截图未能返回有效图像数据');
       }
       return {
         pngBuffer: Buffer.from(shotRes.data, 'base64'),
+        consoleErrors,
+        pageExceptions,
+        failedRequests,
       };
     }
+
+    const selectorExpr = typeof options.selector === 'string' && options.selector.trim()
+      ? JSON.stringify(options.selector.trim())
+      : '""';
     const evalRes = await send('Runtime.evaluate', {
       returnByValue: true,
-      expression: '({ title: String(document.title || ""), domLength: document.documentElement ? String(document.documentElement.outerHTML || "").length : 0 })',
+      expression: `(() => {
+        const metaDesc = document.querySelector('meta[name="description"]')?.getAttribute('content') || '';
+        const h1 = document.querySelector('h1')?.textContent || '';
+        const sel = ${selectorExpr};
+        let selectorMatched = null;
+        if (sel) {
+          try { selectorMatched = Boolean(document.querySelector(sel)); } catch { selectorMatched = false; }
+        }
+        return {
+          title: String(document.title || ''),
+          domLength: document.documentElement ? String(document.documentElement.outerHTML || '').length : 0,
+          metaDescription: String(metaDesc).replace(/\\s+/g, ' ').trim().slice(0, 300),
+          h1: String(h1).replace(/\\s+/g, ' ').trim().slice(0, 200),
+          scriptCount: document.scripts ? document.scripts.length : 0,
+          imageCount: document.images ? document.images.length : 0,
+          selectorMatched,
+        };
+      })()`,
     }, sessionId);
     const val = evalRes?.result?.value || {};
     return {
       renderedTitle: String(val.title || '').trim(),
       domLength: Number(val.domLength) || 0,
+      metaDescription: String(val.metaDescription || ''),
+      h1: String(val.h1 || ''),
+      scriptCount: Number(val.scriptCount) || 0,
+      imageCount: Number(val.imageCount) || 0,
+      ...(typeof val.selectorMatched === 'boolean' ? { selectorMatched: val.selectorMatched } : {}),
+      consoleErrors,
+      pageExceptions,
+      failedRequests,
     };
   } finally {
     try { ws?.close(); } catch {}
     terminate();
     try { rmSync(userDataDir, { recursive: true, force: true }); } catch {}
   }
-}
-
-function extractTitle(html) {
-  const m = String(html || '').match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  return m ? m[1].replace(/\s+/g, ' ').trim() : '';
-}
-
-function extractErrors(text) {
-  const lines = String(text || '').split(/\r?\n/).filter(Boolean);
-  return lines.filter((l) => /ERROR|Uncaught|ReferenceError|TypeError|404|500/i.test(l)).slice(0, 20);
 }
 
 export async function activate(context) {
@@ -295,8 +548,11 @@ export async function deactivate() {
 
 export const tools = {
   async probe_page(args = {}) {
+    const startedAt = Date.now();
     const initialUrl = await assertSafeProbeUrl(args.url);
     const timeoutMs = Math.min(Math.max(Number(args.timeoutMs) || 10_000, 1000), 30_000);
+    const waitMs = args.waitMs !== undefined ? Math.min(Math.max(Number(args.waitMs) || 0, 0), 10_000) : undefined;
+    const selector = typeof args.selector === 'string' ? args.selector.trim() : '';
 
     let currentUrl = initialUrl;
     let res;
@@ -319,83 +575,105 @@ export const tools = {
     }
 
     const html = await readBoundedText(res, MAX_PROBE_BODY_BYTES);
-    const title = extractTitle(html);
+    const htmlMeta = extractHtmlMeta(html);
 
     const chrome = findChromeBinary();
     let domSummary = null;
-    const consoleWarnings = [];
+    let fallbackReason = '';
+    let consoleErrors = [];
+    let pageExceptions = [];
+    let failedRequests = [];
+
     if (chrome) {
       try {
-        const cdpInfo = await runChromeInspectViaCDP(chrome, currentUrl, timeoutMs);
+        const cdpInfo = await runChromeInspectViaCDP(chrome, currentUrl, timeoutMs, {
+          waitMs,
+          selector,
+        });
         domSummary = {
           mode: 'headless-chrome',
-          renderedTitle: cdpInfo.renderedTitle || title,
+          renderedTitle: cdpInfo.renderedTitle || htmlMeta.title,
           domLength: cdpInfo.domLength,
+          metaDescription: cdpInfo.metaDescription || htmlMeta.metaDescription,
+          h1: cdpInfo.h1 || htmlMeta.h1,
+          scriptCount: cdpInfo.scriptCount,
+          imageCount: cdpInfo.imageCount,
+          ...(typeof cdpInfo.selectorMatched === 'boolean' ? { selectorMatched: cdpInfo.selectorMatched } : {}),
         };
+        consoleErrors = cdpInfo.consoleErrors || [];
+        pageExceptions = cdpInfo.pageExceptions || [];
+        failedRequests = cdpInfo.failedRequests || [];
       } catch (err) {
-        if (String(err?.message || '').includes('云元数据') || String(err?.message || '').includes('链路本地')) {
+        const msg = String(err?.message || err);
+        if (msg.includes('云元数据') || msg.includes('链路本地')) {
           throw err;
         }
+        fallbackReason = redactProbeText(msg).slice(0, 200);
         domSummary = { mode: 'http-fallback' };
       }
     }
+
+    const consoleWarnings = [
+      ...pageExceptions.map((e) => `[Exception] ${e.text}`),
+      ...consoleErrors.map((e) => `[${e.level}] ${e.text}`),
+    ].slice(0, 25);
 
     return {
       url: initialUrl,
       finalUrl: currentUrl,
       status: res.status,
       ok: res.ok,
+      loadTimeMs: Date.now() - startedAt,
       contentType: res.headers.get('content-type') || null,
-      title: domSummary?.renderedTitle || title,
+      title: domSummary?.renderedTitle || htmlMeta.title,
+      metaDescription: domSummary?.metaDescription ?? htmlMeta.metaDescription,
+      h1: domSummary?.h1 ?? htmlMeta.h1,
       htmlLength: html.length,
+      ...(domSummary?.domLength ? { domLength: domSummary.domLength } : {}),
+      ...(domSummary?.scriptCount !== undefined ? { scriptCount: domSummary.scriptCount, imageCount: domSummary.imageCount } : {}),
+      ...(typeof domSummary?.selectorMatched === 'boolean' ? { selector, selectorMatched: domSummary.selectorMatched } : {}),
       probeMode: domSummary?.mode || 'http-fetch',
+      ...(fallbackReason ? { fallbackReason } : {}),
       consoleWarnings,
+      consoleErrors,
+      pageExceptions,
+      failedRequests,
     };
   },
 
   async capture_screenshot(args = {}, ctx = {}) {
     const targetUrl = await assertSafeProbeUrl(args.url);
     const rootPath = projectRootFrom(ctx);
-    if (!rootPath) throw new Error('缺少项目工作区路径 context.project.rootPath');
+    const safeOut = await resolveSafeScreenshotPath(rootPath, args.filename);
 
     const chrome = findChromeBinary();
     if (!chrome) {
       throw new Error('未在本机检测到 Chrome/Chromium 可执行文件，可通过环境变量 CHROME_PATH 指定');
     }
 
-    const rootResolved = await realpath(path.resolve(rootPath));
-    const dir = path.resolve(rootResolved, '.reeve', 'screenshots');
-    await mkdir(dir, { recursive: true });
-    const realDir = await realpath(dir);
-    if (realDir !== rootResolved && !realDir.startsWith(rootResolved + path.sep)) {
-      throw new Error('截图目录符号链接越界，拒绝保存');
-    }
-    const rawName = path.basename(String(args.filename || `shot-${Date.now()}.png`)).replace(/[<>:"/\\|?*\x00-\x1f]/g, '-');
-    if (!rawName || rawName === '.' || rawName === '..') {
-      throw new Error('截图文件名无效');
-    }
-    const safeName = rawName.endsWith('.png') ? rawName : `${rawName}.png`;
-    const outPath = path.resolve(realDir, safeName);
-    const relOut = path.relative(realDir, outPath);
-    if (!relOut || relOut.startsWith('..') || path.isAbsolute(relOut)) {
-      throw new Error('截图保存路径超出允许目录');
-    }
-
-    const width = Math.min(Math.max(Number(args.width) || 1280, 320), 3840);
-    const height = Math.min(Math.max(Number(args.height) || 800, 240), 2160);
+    const width = Math.min(Math.max(Math.floor(Number(args.width) || 1280), 320), 3840);
+    const height = Math.min(Math.max(Math.floor(Number(args.height) || 800), 240), 2160);
+    const deviceScaleFactor = Math.min(Math.max(Number(args.deviceScaleFactor) || 1, 1), 3);
+    const fullPage = Boolean(args.fullPage);
+    const waitMs = Math.min(Math.max(Number(args.waitMs ?? 200) || 0, 0), 10_000);
     const timeoutMs = Math.min(Math.max(Number(args.timeoutMs) || 15_000, 3000), 30_000);
 
     // 经 CDP Fetch.enable 逐跳拦截跳转与子资源（iframe/script/img），防止 headless Chrome 截图绕过 SSRF 检查。
-    const { pngBuffer } = await runChromeInspectViaCDP(chrome, targetUrl, timeoutMs, {
-      screenshot: { width, height },
+    const shot = await runChromeInspectViaCDP(chrome, targetUrl, timeoutMs, {
+      waitMs,
+      screenshot: { width, height, deviceScaleFactor, fullPage },
     });
-    await writeFile(outPath, pngBuffer);
+    await writeFile(safeOut.outPath, shot.pngBuffer);
 
     return {
       ok: true,
       url: targetUrl,
-      path: path.relative(rootResolved, outPath),
-      viewport: { width, height },
+      path: safeOut.relativePath,
+      bytes: shot.pngBuffer.length,
+      viewport: { width, height, deviceScaleFactor, fullPage },
+      consoleErrorsCount: (shot.consoleErrors || []).length,
+      pageExceptionsCount: (shot.pageExceptions || []).length,
+      failedRequestsCount: (shot.failedRequests || []).length,
     };
   },
 };
@@ -405,23 +683,57 @@ function renderBrowserProbePanel(ctx = {}) {
   const chromePath = findChromeBinary();
   const hasChrome = Boolean(chromePath);
   const probe = state.lastProbe || null;
+  const lastShot = state.lastScreenshot || null;
   const targetUrl = String(state.targetUrl || 'http://127.0.0.1:3000');
 
   const probeChildren = [];
   if (probe) {
     if (probe.ok) {
+      const issueCount =
+        (probe.consoleErrors?.length || 0) +
+        (probe.pageExceptions?.length || 0) +
+        (probe.failedRequests?.length || 0);
       probeChildren.push({
         type: 'list_item',
         title: `${probe.status} · ${probe.title || '（无标题）'}`,
-        subtitle: probe.finalUrl || probe.url,
-        meta: probe.probeMode,
-        tone: 'success',
+        subtitle: `${probe.finalUrl || probe.url}${probe.loadTimeMs ? ` · ${probe.loadTimeMs}ms` : ''}`,
+        meta: issueCount > 0 ? `${issueCount} 异常` : probe.probeMode,
+        tone: issueCount > 0 ? 'warning' : 'success',
       });
-      for (const warn of (probe.consoleWarnings || []).slice(0, 4)) {
+      if (probe.h1 || probe.metaDescription) {
+        probeChildren.push({
+          type: 'text',
+          text: [probe.h1 ? `H1: ${probe.h1}` : '', probe.metaDescription ? `Meta: ${probe.metaDescription}` : '']
+            .filter(Boolean)
+            .join(' | '),
+          size: 'xs',
+          tone: 'muted',
+          wrap: true,
+        });
+      }
+      for (const exc of (probe.pageExceptions || []).slice(0, 3)) {
         probeChildren.push({
           type: 'list_item',
-          title: String(warn).slice(0, 120),
-          meta: '异常',
+          title: String(exc.text || '').slice(0, 120),
+          subtitle: exc.url ? `${exc.url}${exc.line ? `:${exc.line}` : ''}` : '未捕获页面异常',
+          meta: 'JS 异常',
+          tone: 'danger',
+        });
+      }
+      for (const warn of (probe.consoleErrors || []).slice(0, 3)) {
+        probeChildren.push({
+          type: 'list_item',
+          title: String(warn.text || warn).slice(0, 120),
+          meta: warn.level === 'warning' ? '警告' : 'Console',
+          tone: warn.level === 'warning' ? 'warning' : 'danger',
+        });
+      }
+      for (const req of (probe.failedRequests || []).slice(0, 3)) {
+        probeChildren.push({
+          type: 'list_item',
+          title: `${req.status || 'ERR'} · ${req.method || 'GET'} ${String(req.url || '').slice(0, 80)}`,
+          subtitle: req.reason || '资源加载失败',
+          meta: req.resourceType || '网络',
           tone: 'warning',
         });
       }
@@ -437,12 +749,26 @@ function renderBrowserProbePanel(ctx = {}) {
     probeChildren.push({
       type: 'empty',
       title: '尚未执行页面探测',
-      subtitle: '输入目标 URL 后点击「立即探测」查看响应状态与渲染标题',
+      subtitle: '输入目标 URL 后点击「立即探测」查看响应状态、Console 报错与失败请求',
     });
   }
 
+  if (lastShot?.path) {
+    probeChildren.push({
+      type: 'list_item',
+      title: `最近截图：${lastShot.path}`,
+      subtitle: `${lastShot.width}×${lastShot.height} · ${Math.max(1, Math.round((lastShot.bytes || 0) / 1024))} KB`,
+      meta: lastShot.updatedAt || 'PNG',
+      tone: 'accent',
+    });
+  }
+
+  const totalErrs = probe?.ok
+    ? (probe.consoleErrors?.length || 0) + (probe.pageExceptions?.length || 0) + (probe.failedRequests?.length || 0)
+    : 0;
+
   return {
-    badgeText: probe?.ok ? String(probe.status) : hasChrome ? 'Chrome' : 'HTTP',
+    badgeText: probe?.ok ? (totalErrs > 0 ? `${totalErrs} 异常` : String(probe.status)) : hasChrome ? 'Chrome' : 'HTTP',
     state: { ...state, targetUrl },
     view: {
       type: 'column',
@@ -458,7 +784,7 @@ function renderBrowserProbePanel(ctx = {}) {
               gap: 8,
               align: 'center',
               children: [
-                { type: 'text', text: '无头 Chromium · HTTP 与控制台探针', size: 'xs', tone: 'muted' },
+                { type: 'text', text: '无头 Chromium · Console / 网络 / 截图探针', size: 'xs', tone: 'muted' },
               ],
             },
             {
@@ -477,14 +803,14 @@ function renderBrowserProbePanel(ctx = {}) {
               grow: 1,
               label: '渲染引擎',
               value: hasChrome ? 'Chromium' : 'Fetch',
-              meta: hasChrome ? '支持截图与 DOM' : '纯 HTTP 解析',
+              meta: hasChrome ? 'Console + 网络 + 截图' : '纯 HTTP 解析',
             },
             {
               type: 'stat',
-              label: '最近状态',
+              label: '最近探测',
               value: probe ? (probe.ok ? `${probe.status}` : '失败') : '待探测',
-              meta: probe?.updatedAt || '未运行',
-              tone: probe ? (probe.ok ? 'success' : 'danger') : 'muted',
+              meta: probe?.ok ? (totalErrs > 0 ? `${totalErrs} 条前端异常` : `${probe.loadTimeMs || 0}ms`) : (probe?.updatedAt || '未运行'),
+              tone: probe ? (probe.ok ? (totalErrs > 0 ? 'warning' : 'success') : 'danger') : 'muted',
             },
           ],
         },
@@ -497,10 +823,27 @@ function renderBrowserProbePanel(ctx = {}) {
           action: { type: 'dispatch', handler: 'probe' },
         },
         {
-          type: 'button',
-          label: '立即探测页面',
-          variant: 'primary',
-          action: { type: 'dispatch', handler: 'probe' },
+          type: 'row',
+          gap: 8,
+          wrap: true,
+          children: [
+            {
+              type: 'button',
+              label: '立即探测页面',
+              variant: 'primary',
+              action: { type: 'dispatch', handler: 'probe' },
+            },
+            ...(hasChrome
+              ? [
+                  {
+                    type: 'button',
+                    label: '保存页面截图',
+                    variant: 'default',
+                    action: { type: 'dispatch', handler: 'screenshot' },
+                  },
+                ]
+              : []),
+          ],
         },
         ...probeChildren,
         { type: 'divider' },
@@ -511,20 +854,20 @@ function renderBrowserProbePanel(ctx = {}) {
           children: [
             {
               type: 'button',
-              label: '探测页面与控制台报错',
+              label: '探测页面、控制台与失败请求',
               variant: 'quiet',
               action: {
                 type: 'insert_text',
-                text: `请调用 browser-probe 探测 ${targetUrl} 的 HTTP 状态、页面标题与控制台异常并给出排查结论。`,
+                text: `请调用 browser-probe 探测 ${targetUrl} 的 HTTP 状态、页面标题、Console 报错、未捕获异常与失败网络请求，并给出排查结论。`,
               },
             },
             {
               type: 'button',
-              label: '保存页面无头截图留档',
+              label: '保存全页无头截图留档',
               variant: 'quiet',
               action: {
                 type: 'insert_text',
-                text: `请使用 browser-probe 的 capture_screenshot 工具将 ${targetUrl} 截图保存到工作区并检查关键布局。`,
+                text: `请使用 browser-probe 的 capture_screenshot 工具（fullPage: true）将 ${targetUrl} 截图保存到工作区并检查关键布局。`,
               },
             },
           ],
@@ -546,28 +889,59 @@ export const slots = {
       const nextState = { ...prev, targetUrl };
       if (handler === 'probe') {
         try {
-          const res = await tools.probe_page({ url: targetUrl, timeoutMs: 8000 });
+          const res = await tools.probe_page({ url: targetUrl, timeoutMs: 10_000 });
           nextState.lastProbe = {
             ok: Boolean(res.ok),
             status: res.status,
             title: res.title || '',
+            h1: res.h1 || '',
+            metaDescription: res.metaDescription || '',
+            loadTimeMs: res.loadTimeMs || 0,
             url: res.url,
             finalUrl: res.finalUrl,
             probeMode: res.probeMode,
             consoleWarnings: res.consoleWarnings || [],
+            consoleErrors: res.consoleErrors || [],
+            pageExceptions: res.pageExceptions || [],
+            failedRequests: res.failedRequests || [],
             error: res.ok ? '' : `HTTP ${res.status}`,
             updatedAt: new Date().toISOString().slice(11, 19),
           };
           const rendered = renderBrowserProbePanel({ ...ctx, state: nextState });
-          return { ...rendered, toast: `探测完成：HTTP ${res.status}` };
+          const errTotal =
+            nextState.lastProbe.consoleErrors.length +
+            nextState.lastProbe.pageExceptions.length +
+            nextState.lastProbe.failedRequests.length;
+          return {
+            ...rendered,
+            toast: errTotal > 0 ? `探测完成：HTTP ${res.status}（发现 ${errTotal} 条异常）` : `探测完成：HTTP ${res.status}`,
+          };
         } catch (err) {
           nextState.lastProbe = {
             ok: false,
-            error: err?.message || String(err),
+            error: redactProbeText(err?.message || String(err)),
             updatedAt: new Date().toISOString().slice(11, 19),
           };
           const rendered = renderBrowserProbePanel({ ...ctx, state: nextState });
           return { ...rendered, toast: `探测失败：${nextState.lastProbe.error}` };
+        }
+      }
+      if (handler === 'screenshot') {
+        try {
+          const shot = await tools.capture_screenshot({ url: targetUrl, fullPage: Boolean(payload?.fullPage) }, ctx);
+          nextState.lastScreenshot = {
+            path: shot.path,
+            bytes: shot.bytes,
+            width: shot.viewport.width,
+            height: shot.viewport.height,
+            updatedAt: new Date().toISOString().slice(11, 19),
+          };
+          const rendered = renderBrowserProbePanel({ ...ctx, state: nextState });
+          return { ...rendered, toast: `截图已保存：${shot.path}` };
+        } catch (err) {
+          const msg = redactProbeText(err?.message || String(err));
+          const rendered = renderBrowserProbePanel({ ...ctx, state: nextState });
+          return { ...rendered, toast: `截图失败：${msg}` };
         }
       }
       return renderBrowserProbePanel({ ...ctx, state: nextState });

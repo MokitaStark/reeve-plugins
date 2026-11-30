@@ -1,0 +1,221 @@
+{
+  "manifestVersion": 1,
+  "id": "langsmith",
+  "name": "LangSmith 链路与评测",
+  "version": "1.0.0",
+  "description": "接入 LangSmith REST API（支持 Cloud 与自部署实例），提供 API Key 连通校验、Tracing Projects 统计、Runs 链路查询与异常堆栈脱敏、Datasets 评测集与 Feedback 评分聚合分析能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:langsmith"
+  ],
+  "tools": [
+    {
+      "name": "check_connection",
+      "description": "验证 LangSmith API Key 与目标端点的连通性。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_projects",
+      "description": "查询 LangSmith Tracing Projects（/api/v1/sessions）列表及其运行数、错误率、延迟与 Token 统计摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nameContains": {
+            "type": "string",
+            "description": "可选：按项目名称关键字模糊筛选。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回项目条数上限（1~100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_runs",
+      "description": "通过 /api/v1/runs/query 检索链路 Runs，支持按项目、类型、错误状态与 FQL 表达式筛选，返回脱敏状态、耗时、错误摘要与 Token 汇总。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "description": "可选：目标 Tracing Project（Session）UUID。"
+          },
+          "projectName": {
+            "type": "string",
+            "description": "可选：目标项目名称（未提供 sessionId 时自动解析对应项目 ID）。"
+          },
+          "runType": {
+            "type": "string",
+            "enum": [
+              "llm",
+              "chain",
+              "tool",
+              "retriever",
+              "embedding",
+              "prompt",
+              "parser"
+            ],
+            "description": "可选：按 Run 类型筛选。"
+          },
+          "error": {
+            "type": "boolean",
+            "description": "可选：true 仅查出错 Runs，false 仅查成功 Runs。"
+          },
+          "filter": {
+            "type": "string",
+            "description": "可选：LangSmith FQL 过滤表达式（如 gt(latency, \"5s\")）。"
+          },
+          "isRoot": {
+            "type": "boolean",
+            "description": "可选：是否仅返回根链路 Run。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回 Run 条数上限（1~100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_run",
+      "description": "获取单条 LangSmith Run 详情，自动脱敏返回输入输出摘要、Token 成本与异常堆栈。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Run UUID。"
+          },
+          "maxPayloadChars": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 10000,
+            "description": "可选：输入/输出与错误堆栈截断字符上限，默认 2000。"
+          }
+        },
+        "required": [
+          "runId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_datasets",
+      "description": "列出 LangSmith 评测 Datasets 及其样例数量与创建时间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nameContains": {
+            "type": "string",
+            "description": "可选：按数据集名称关键字筛选。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_feedback",
+      "description": "查询 LangSmith Feedback 评测记录，并按指标 key 分组输出平均分与计数统计。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "runIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 50,
+            "description": "可选：限定查询指定 Run UUID 列表关联的 Feedback。"
+          },
+          "key": {
+            "type": "string",
+            "description": "可选：按评测指标名（key）筛选。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "LangSmith 追踪",
+      "description": "检查 LangSmith 凭据状态与 Tracing Projects 概览，快速排查失败 Runs 与评测反馈",
+      "icon": "icon.svg",
+      "order": 78,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "children": [
+          {
+            "type": "card",
+            "title": "LangSmith 链路与评测",
+            "subtitle": "配置 LANGSMITH_API_KEY（或 LANGCHAIN_API_KEY）及可选 LANGSMITH_BASE_URL。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "全部工具均为只读诊断：检查 Tracing Projects、检索异常 Runs 堆栈、查询 Datasets 并聚合 Feedback 评分。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "排查近期失败 Runs 与慢链路",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 LangSmith 插件的 list_projects 与 query_runs（error=true）排查近期报错链路与 Token 耗时异常。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "langsmith-trace-eval-workflow",
+      "description": "指导智能体利用 LangSmith 的 Projects、Runs、Datasets 与 Feedback 定位 LangChain/Agent 链路异常与评测回归。",
+      "content": "# LangSmith 链路与评测排查指南\n\n1. **确认连通与定位项目**：先调用 `plugin_langsmith__check_connection` 验证 API Key，再通过 `plugin_langsmith__list_projects` 查看各 Tracing Project 的错误率、P99 延迟与 Token 统计。\n2. **检索异常 Run 与堆栈**：使用 `plugin_langsmith__query_runs`（结合 `projectName` / `sessionId`、`error: true`、`runType` 或 FQL `filter`）筛选失败或高延迟链路，再调用 `plugin_langsmith__get_run` 读取脱敏输入输出与异常堆栈定位代码根因。\n3. **复核评测集与反馈指标**：调用 `plugin_langsmith__list_datasets` 检查回归测试集覆盖情况，并通过 `plugin_langsmith__list_feedback` 对比各评测 `key` 的均分变化。"
+    }
+  ]
+}

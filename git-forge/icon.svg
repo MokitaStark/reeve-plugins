@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-  <circle cx="6" cy="5" r="2.4" fill="currentColor" fill-opacity="0.16" />
-  <circle cx="6" cy="19" r="2.4" fill="currentColor" fill-opacity="0.16" />
-  <circle cx="18" cy="7" r="2.4" fill="currentColor" fill-opacity="0.16" />
-  <line x1="6" y1="7.4" x2="6" y2="16.6" />
-  <path d="M18 9.4v1.6a4.5 4.5 0 0 1-4.5 4.5H9.2" />
-  <polyline points="11.6 13.1 9.2 15.5 11.6 17.9" />
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <circle cx="6.2" cy="5.2" r="2.4" fill="#F05032" fill-opacity="0.24" stroke="#F05032" stroke-width="1.7"/>
+  <circle cx="6.2" cy="18.8" r="2.4" fill="#F05032" fill-opacity="0.24" stroke="#F05032" stroke-width="1.7"/>
+  <circle cx="17.8" cy="7.2" r="2.4" fill="#6366F1" fill-opacity="0.26" stroke="#6366F1" stroke-width="1.7"/>
+  <line x1="6.2" y1="7.6" x2="6.2" y2="16.4" stroke="#F05032" stroke-width="1.9" stroke-linecap="round"/>
+  <path d="M17.8 9.6V11.2A4.4 4.4 0 0 1 13.4 15.6H9.4" stroke="#6366F1" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="11.8,13.2 9.2,15.6 11.8,18" stroke="#6366F1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="sakuraRoseRing" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F472B6"/>
+      <stop offset="55%" stop-color="#EC4899"/>
+      <stop offset="100%" stop-color="#C8286B"/>
+    </linearGradient>
+  </defs>
+  <circle cx="12" cy="12" r="9.2" fill="url(#sakuraRoseRing)" fill-opacity="0.16" stroke="url(#sakuraRoseRing)" stroke-width="1.7"/>
+  <path d="M12 6.2C13.8 7.5 13.8 10.2 12 11.6C10.2 10.2 10.2 7.5 12 6.2Z" fill="#F472B6" fill-opacity="0.72"/>
+  <path d="M17.8 12C16.5 13.8 13.8 13.8 12.4 12C13.8 10.2 16.5 10.2 17.8 12Z" fill="#FB7185" fill-opacity="0.72"/>
+  <path d="M12 17.8C10.2 16.5 10.2 13.8 12 12.4C13.8 13.8 13.8 16.5 12 17.8Z" fill="#EC4899" fill-opacity="0.68"/>
+  <path d="M6.2 12C7.5 10.2 10.2 10.2 11.6 12C10.2 13.8 7.5 13.8 6.2 12Z" fill="#F472B6" fill-opacity="0.68"/>
+  <circle cx="12" cy="12" r="1.5" fill="#C8286B"/>
+</svg>

@@ -1,0 +1,143 @@
+{
+  "manifestVersion": 1,
+  "id": "design-tokens",
+  "name": "Design Tokens 治理与同步",
+  "version": "1.0.0",
+  "description": "面向项目 .reeve/design-tokens.json 的令牌工程插件：扫描 CSS / Tailwind / TSX / Vue 中的硬编码色值与非标尺寸漂移，并将标准 Tokens 同步生成为 CSS Variables、Tailwind v4 @theme 或 SwiftUI Color Extensions。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "fs:project-write"
+  ],
+  "tools": [
+    {
+      "name": "scan_token_drift",
+      "description": "扫描项目前端源码中的硬编码颜色、字号、间距与圆角，对比 .reeve/design-tokens.json 输出漂移报告与最接近语义 Token 建议。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：要扫描的子目录或单个源码文件相对路径，默认为项目根目录。"
+          },
+          "tokensPath": {
+            "type": "string",
+            "description": "可选：Token 基准文件路径，默认 .reeve/design-tokens.json。"
+          },
+          "extensions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：扫描的文件扩展名列表（如 [\".css\", \".tsx\", \".vue\"]）。"
+          },
+          "maxFiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000,
+            "description": "最多扫描文件数，默认 300。"
+          },
+          "maxFindings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最多返回漂移条数，默认 100。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sync_tokens_to_code",
+      "description": "将 .reeve/design-tokens.json 单向同步生成为 CSS Variables (:root)、Tailwind CSS v4 (@theme) 或 SwiftUI Color Extensions 代码文件。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "css",
+              "tailwind",
+              "swiftui"
+            ],
+            "description": "目标代码格式：css（CSS Variables）、tailwind（Tailwind v4 @theme）或 swiftui（SwiftUI Color Extensions）。"
+          },
+          "tokensPath": {
+            "type": "string",
+            "description": "可选：Token JSON 路径，默认 .reeve/design-tokens.json。"
+          },
+          "outputPath": {
+            "type": "string",
+            "description": "可选：输出文件路径（默认为 .reeve/tokens/design-tokens.css | design-tokens.theme.css | DesignTokens.swift）。"
+          },
+          "prefix": {
+            "type": "string",
+            "description": "可选：变量名前缀（如 rv）。"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "可选：为 true 时仅返回生成代码不落盘，默认 false。"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Design Tokens",
+      "description": "查看 .reeve/design-tokens.json 令牌概况、扫描源码 Token 漂移并一键生成多端代码",
+      "icon": "icon.svg",
+      "order": 47,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Design Tokens 治理与同步",
+            "subtitle": "自动检测硬编码样式漂移并同步 CSS / Tailwind v4 / SwiftUI 令牌代码。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持与 Figma 插件导出的 .reeve/design-tokens.json 联动校验与代码生成。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "扫描项目 Token 漂移",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 design-tokens 插件的 scan_token_drift 扫描当前项目的硬编码样式漂移，并整理替换建议："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "design-tokens-workflow",
+      "description": "指导智能体在样式重构前扫描 Token 漂移，并在更新 .reeve/design-tokens.json 后同步生成多端代码。",
+      "content": "# Design Tokens 工程工作流\n\n1. 在修改或重构页面样式前，优先调用 `plugin_design_tokens__scan_token_drift` 检查项目中是否存在硬编码色值（如 `#3B82F6`、`rgb(...)`、`hsl(...)`、`bg-[#...]`）或非标字号/间距/圆角。\n2. 若发现 `exactMatch: true` 或接近的语义 Token，优先替换为 CSS 变量或 Tailwind 语义类名，避免重复发明颜色和尺寸。\n3. 当 `.reeve/design-tokens.json` 有新增或调整（例如刚通过 Figma `plugin_figma__export_design_tokens` 更新）时，调用 `plugin_design_tokens__sync_tokens_to_code` 重新生成对应技术栈产物（`css` / `tailwind` / `swiftui`）。\n4. 默认 `dryRun: false` 会将产物写入 `.reeve/tokens/`（或用户指定路径）；先预览可传 `dryRun: true`。"
+    }
+  ]
+}

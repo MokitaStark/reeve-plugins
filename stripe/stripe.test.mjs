@@ -96,4 +96,39 @@ describe('Reeve Stripe 支付调试连接器', () => {
     expect(probed.state.lastProbe.ok).toBe(true);
     expect(probed.state.lastProbe.count).toBe(1);
   });
+
+  it('拦截 SSRF 元数据/保留地址与 200 非 JSON 响应，并兼容 204 空响应', async () => {
+    process.env.STRIPE_API_KEY = 'sk_test_123';
+    for (const badUrl of [
+      'https://169.254.170.2/v1',
+      'https://100.100.100.200/v1',
+      'https://0.0.0.0/v1',
+      'https://[fe80::1]/v1',
+      'https://[::ffff:169.254.169.254]/v1',
+    ]) {
+      process.env.STRIPE_API_BASE_URL = badUrl;
+      await expect(tools.list_events({})).rejects.toThrow('元数据地址');
+    }
+
+    let mode = 'html';
+    const srv = http.createServer((_req, res) => {
+      if (mode === '204') {
+        res.writeHead(204).end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>Gateway</html>');
+    });
+    const url = await new Promise((resolve) => {
+      srv.listen(0, '127.0.0.1', () => {
+        servers.push(srv);
+        resolve(`http://127.0.0.1:${srv.address().port}`);
+      });
+    });
+    process.env.STRIPE_API_BASE_URL = url;
+    await expect(tools.list_events({})).rejects.toThrow('非 JSON');
+
+    mode = '204';
+    const emptyRes = await tools.list_events({});
+    expect(emptyRes.count).toBe(0);
+  });
 });

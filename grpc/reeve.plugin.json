@@ -1,0 +1,169 @@
+{
+  "manifestVersion": 1,
+  "id": "grpc",
+  "name": "gRPC 与 Protobuf 契约治理",
+  "version": "1.0.0",
+  "description": "零外部依赖纯本地 .proto（proto2/proto3）解析、Service/RPC/Message/Enum 清单提取、向后兼容性 Breaking Change 检测，以及可选本机 grpcurl（execFile）只读反射探测插件。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "process:grpcurl"
+  ],
+  "tools": [
+    {
+      "name": "parse_protos",
+      "description": "只读解析项目内单个 .proto 文件或目录中全部 proto2/proto3 定义，提取 package、Service/RPC、Message（含嵌套与 oneof/map/reserved）、Enum 及重复字段编号/保留冲突等结构问题。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "protoPath": {
+            "type": "string",
+            "description": "可选：.proto 文件或目录工作区相对路径，默认为项目根目录递归扫描。"
+          },
+          "maxFiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最多解析的 .proto 文件数，默认 200。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_services",
+      "description": "只读列出并搜索项目内全部 gRPC Service 与 RPC 方法签名（含 unary / client_streaming / server_streaming / bidi_streaming 模式及请求/响应类型）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "protoPath": {
+            "type": "string",
+            "description": "可选：.proto 文件或目录相对路径，默认为项目根目录。"
+          },
+          "query": {
+            "type": "string",
+            "description": "可选：按服务名、RPC 名或请求/响应类型关键词过滤。"
+          },
+          "packageName": {
+            "type": "string",
+            "description": "可选：按 protobuf package 名称过滤。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "check_breaking_changes",
+      "description": "只读对比两个版本的 .proto 文件或目录，精准检测 Protobuf 线协议与源码向后不兼容变更（删字段/字段编号改类型/改名/改 repeated、删枚举值、删服务或 RPC、改流式签名或入参出参类型）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "basePath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "旧版本（基线）.proto 文件或目录相对路径。"
+          },
+          "targetPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "新版本（待发布）.proto 文件或目录相对路径。"
+          }
+        },
+        "required": [
+          "basePath",
+          "targetPath"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "reflect_endpoint",
+      "description": "只读调用本机 grpcurl（execFile 参数数组，禁止 shell 拼接）对支持 Server Reflection 的 gRPC 服务执行 list 或 describe 反射探测；未安装 grpcurl 时给出明确提示。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 gRPC 地址（格式 host:port，例如 127.0.0.1:50051）。"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "describe"
+            ],
+            "description": "反射只读操作：list（列出服务/方法）或 describe（描述指定符号），默认 list。"
+          },
+          "symbol": {
+            "type": "string",
+            "description": "可选：要列出方法或描述的完整符号名（如 demo.v1.UserService）。"
+          },
+          "plaintext": {
+            "type": "boolean",
+            "description": "是否使用明文 HTTP/2（仅建议用于本地回环调试），默认 false。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 25000,
+            "description": "命令超时毫秒数，默认 8000。"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "gRPC / Protobuf",
+      "description": "解析 .proto 定义、检测 Protobuf Breaking Changes 及本机 grpcurl 反射探测",
+      "icon": "icon.svg",
+      "order": 82,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "children": [
+          {
+            "type": "card",
+            "title": "gRPC 与 Protobuf 契约治理",
+            "subtitle": "零依赖解析 proto2/proto3 并检测向后不兼容变更，支持本机 grpcurl 只读反射。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "button",
+                "label": "扫描项目 Protobuf 定义",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 plugin_grpc__parse_protos 与 plugin_grpc__list_services 盘点当前项目的 gRPC 服务、RPC 方法与结构问题："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "grpc-proto-governance",
+      "description": "指导智能体审查 .proto 契约、检测 Protobuf 线协议 Breaking Changes 及安全使用本机 grpcurl 只读反射。",
+      "content": "# gRPC 与 Protobuf 契约治理工作流\n\n1. **盘点定义与结构校验**：先调用 `plugin_grpc__parse_protos` 与 `plugin_grpc__list_services` 梳理项目所有 Service、RPC 流式签名、Message/Enum 结构，修复重复字段编号或与 `reserved` 冲突的问题。\n2. **发版前线协议兼容性守门**：修改 `.proto` 后，务必调用 `plugin_grpc__check_breaking_changes` 对比基线与新版本，严防复用已删字段编号、改变编号对应类型/基数、删除枚举值或修改 RPC 流式签名。\n3. **本机反射只读诊断**：排查运行中 gRPC 服务暴露接口时，可调用 `plugin_grpc__reflect_endpoint`（仅支持 `list`/`describe` 只读操作）。"
+    }
+  ]
+}

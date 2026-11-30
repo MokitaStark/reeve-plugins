@@ -1,0 +1,203 @@
+{
+  "manifestVersion": 1,
+  "id": "huggingface",
+  "name": "Hugging Face 模型与空间",
+  "version": "1.0.0",
+  "description": "接入 Hugging Face Hub 与 Inference Endpoints REST API（无 Token 也可检索公开模型、数据集与 Spaces），提供模型检索、Model Card 摘要读取、数据集查询、Spaces 运行态查看与 Inference Endpoints 概览能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:huggingface"
+  ],
+  "tools": [
+    {
+      "name": "search_models",
+      "description": "检索 Hugging Face Hub 模型列表（无 Token 也可查公开模型），返回下载量、点赞数、标签与 pipeline_tag。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "可选：模型名称或关键字搜索。"
+          },
+          "author": {
+            "type": "string",
+            "description": "可选：按组织或作者名筛选（如 meta-llama、Qwen）。"
+          },
+          "filter": {
+            "type": "string",
+            "description": "可选：按任务或框架标签筛选（如 text-generation、gguf、safetensors）。"
+          },
+          "sort": {
+            "type": "string",
+            "description": "可选：排序字段（如 downloads、likes、trendingScore、lastModified）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回模型条数上限（1~100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_model_info",
+      "description": "读取指定 Hugging Face 模型的完整元信息，并可按需拉取 README.md（Model Card）截断摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repoId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "模型仓库标识（如 Qwen/Qwen2.5-7B-Instruct 或 gpt2）。"
+          },
+          "includeReadme": {
+            "type": "boolean",
+            "description": "可选：为 true 时同步读取仓库根目录 README.md（Model Card）摘要，默认 false。"
+          },
+          "maxReadmeChars": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 16000,
+            "description": "可选：Model Card 摘要最大字符数，默认 3000。"
+          }
+        },
+        "required": [
+          "repoId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_datasets",
+      "description": "检索 Hugging Face Hub 公开或私有数据集（无 Token 也可查公开数据集）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "可选：数据集关键字搜索。"
+          },
+          "author": {
+            "type": "string",
+            "description": "可选：按数据集作者或组织筛选。"
+          },
+          "sort": {
+            "type": "string",
+            "description": "可选：排序字段（如 downloads、likes、lastModified）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_spaces",
+      "description": "查询 Hugging Face Spaces 列表，或传入 repoId 读取单个 Space 的运行态（runtime.stage、hardware、sdk）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repoId": {
+            "type": "string",
+            "description": "可选：指定单个 Space 仓库（如 owner/space-name）以查询详细运行态。"
+          },
+          "search": {
+            "type": "string",
+            "description": "可选：列表模式下的关键字搜索。"
+          },
+          "author": {
+            "type": "string",
+            "description": "可选：列表模式下按作者或组织筛选。"
+          },
+          "sort": {
+            "type": "string",
+            "description": "可选：列表模式排序字段（如 likes、lastModified）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "列表模式返回条数上限（1~100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_inference_endpoints",
+      "description": "查询指定命名空间下的 Hugging Face Inference Endpoints 运行状态与算力配置（需要 HF_TOKEN 与 namespace 或 HF_NAMESPACE）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "description": "可选：组织或个人命名空间；省略时读取环境变量 HF_NAMESPACE。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Hugging Face",
+      "description": "检索开源模型与 Model Card、数据集、Spaces 运行态与 Inference Endpoints 概览",
+      "icon": "icon.svg",
+      "order": 79,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "children": [
+          {
+            "type": "card",
+            "title": "Hugging Face 模型与空间",
+            "subtitle": "公开模型/数据集/Spaces 免凭据可用；私有仓库与 Endpoints 可配 HF_TOKEN。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "全部工具均为只读诊断：检索模型与 Model Card、查询数据集、查看 Spaces 运行状态及 Inference Endpoints 算力。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "检索热门开源模型并对比 Model Card",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Hugging Face 插件的 search_models 与 get_model_info（includeReadme=true）对比适合当前任务的开源模型与许可证。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "huggingface-hub-workflow",
+      "description": "指导智能体利用 Hugging Face Hub 检索选型开源模型、核对 Model Card 参数与许可证，并巡检 Spaces 与 Inference Endpoints 状态。",
+      "content": "# Hugging Face 模型选型与推理运维指南\n\n1. **模型与数据集检索**：优先调用 `plugin_huggingface__search_models`（按 `filter`、`author`、`sort=\"downloads\"`）与 `plugin_huggingface__search_datasets` 快速筛选候选资源（公开资源无需配置 `HF_TOKEN`）。\n2. **核查 Model Card 细节**：对候选模型调用 `plugin_huggingface__get_model_info` 并设置 `includeReadme: true`，核实架构、上下文长度、量化格式与许可证限制。\n3. **巡检线上托管推理**：使用 `plugin_huggingface__list_spaces` 检查演示应用 `runtime.stage` 与硬件规格；若已配置 `HF_TOKEN` 与命名空间，可调用 `plugin_huggingface__list_inference_endpoints` 检查推理节点状态与副本伸缩配置。"
+    }
+  ]
+}

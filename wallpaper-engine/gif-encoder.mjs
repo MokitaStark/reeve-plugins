@@ -160,14 +160,38 @@ function lzwEncodeSubBlocks(indices, minCodeSize) {
 }
 
 /**
- * 解析 #RRGGBB 为 [r, g, b]
+ * 校验十六进制颜色格式（支持 #RGB 与 #RRGGBB）
+ */
+export function isValidHexColor(hex) {
+  const clean = String(hex || '').trim();
+  return /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$/.test(clean);
+}
+
+/**
+ * 解析 #RRGGBB 或 #RGB 为 [r, g, b]
  */
 export function parseHexRgb(hex, fallback = [37, 99, 235]) {
   const clean = String(hex || '').trim();
-  const match = /^#([0-9a-fA-F]{6})/.exec(clean);
-  if (!match) return fallback;
-  const num = Number.parseInt(match[1], 16);
-  return [(num >> 16) & 0xff, (num >> 8) & 0xff, num & 0xff];
+  const match6 = /^#([0-9a-fA-F]{6})$/.exec(clean);
+  if (match6) {
+    const num = Number.parseInt(match6[1], 16);
+    return [(num >> 16) & 0xff, (num >> 8) & 0xff, num & 0xff];
+  }
+  const match3 = /^#([0-9a-fA-F]{3})$/.exec(clean);
+  if (match3) {
+    const [r, g, b] = match3[1].split('').map((ch) => Number.parseInt(ch + ch, 16));
+    return [r, g, b];
+  }
+  return fallback;
+}
+
+/**
+ * 根据背景主色相对亮度推断桌面动态画布建议基调（light / dark）
+ */
+export function inferWallpaperToneFromHex(hex) {
+  const [r, g, b] = parseHexRgb(hex, [7, 19, 27]);
+  const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return luma >= 150 ? 'light' : 'dark';
 }
 
 /**
@@ -223,13 +247,54 @@ function quantizeRgbToCube(r, g, b) {
 }
 
 /**
+ * 为 256 色调色板构建 16×16×16 4-bit 加速查找表（覆盖 216 立方体 + 40 级主题平滑渐变色），
+ * 解决以往仅查 6×6×6 立方体导致 40 级自定义渐变色闲置与暗部色带断层的问题。
+ */
+function buildPaletteLut(palette) {
+  const lut = new Uint8Array(16 * 16 * 16);
+  for (let r4 = 0; r4 < 16; r4++) {
+    const r = (r4 << 4) | r4;
+    for (let g4 = 0; g4 < 16; g4++) {
+      const g = (g4 << 4) | g4;
+      for (let b4 = 0; b4 < 16; b4++) {
+        const b = (b4 << 4) | b4;
+        let bestIdx = quantizeRgbToCube(r, g, b);
+        let dr = r - palette[bestIdx * 3];
+        let dg = g - palette[bestIdx * 3 + 1];
+        let db = b - palette[bestIdx * 3 + 2];
+        let bestDist = dr * dr + dg * dg + db * db;
+        // 重点比对 216..255 的 40 级主视觉平滑渐变槽，显著提升暗底极光/星云过渡质量
+        for (let i = 216; i < 256; i++) {
+          dr = r - palette[i * 3];
+          dg = g - palette[i * 3 + 1];
+          db = b - palette[i * 3 + 2];
+          const dist = dr * dr + dg * dg + db * db;
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = i;
+          }
+        }
+        lut[(r4 << 8) | (g4 << 4) | b4] = bestIdx;
+      }
+    }
+  }
+  return lut;
+}
+
+const BAYER_2X2 = [
+  [-6, 4],
+  [6, -4],
+];
+
+/**
  * 5 套内置动态皮肤渲染预设
  */
 export const SKIN_PRESETS = [
   {
     id: 'aurora',
     name: '极光流动 · Aurora',
-    themeId: 'theme:wallpaper-engine-theme/aurora-glass',
+    themeId: 'wallpaper',
+    recommendedTone: 'dark',
     description: '北极夜空下的翡翠与青蓝极光波纹，柔和呼吸，适合长时间沉浸编码。',
     bgHex: '#07131B',
     primaryHex: '#10B981',
@@ -242,7 +307,8 @@ export const SKIN_PRESETS = [
   {
     id: 'cyberpunk',
     name: '赛博霓虹 · Cyber Grid',
-    themeId: 'theme:wallpaper-engine-theme/cyber-neon',
+    themeId: 'wallpaper',
+    recommendedTone: 'dark',
     description: '透视脉冲霓虹网格与品红/电青扫描光束，充满未来感。',
     bgHex: '#0B0718',
     primaryHex: '#EC4899',
@@ -255,7 +321,8 @@ export const SKIN_PRESETS = [
   {
     id: 'nebula',
     name: '深空星云 · Deep Nebula',
-    themeId: 'theme:wallpaper-engine-theme/deep-nebula',
+    themeId: 'wallpaper',
+    recommendedTone: 'dark',
     description: '深邃紫靛星云涡旋与漂浮星尘，静谧且富有层次感。',
     bgHex: '#090A1A',
     primaryHex: '#6366F1',
@@ -268,7 +335,8 @@ export const SKIN_PRESETS = [
   {
     id: 'matrix',
     name: '矩阵光雨 · Matrix Rain',
-    themeId: 'theme:wallpaper-engine-theme/matrix-terminal',
+    themeId: 'wallpaper',
+    recommendedTone: 'dark',
     description: '经典数字光柱垂直流淌，极客终端氛围拉满。',
     bgHex: '#041009',
     primaryHex: '#10B981',
@@ -281,7 +349,8 @@ export const SKIN_PRESETS = [
   {
     id: 'sunset',
     name: '落日余晖 · Synthwave',
-    themeId: 'theme:wallpaper-engine-theme/synthwave-sunset',
+    themeId: 'wallpaper',
+    recommendedTone: 'dark',
     description: '暖橙与暮紫交织的复古地平线与波光水面。',
     bgHex: '#180B18',
     primaryHex: '#F97316',
@@ -298,16 +367,17 @@ export const SKIN_PRESETS = [
  */
 export function renderPresetGif(presetId, options = {}) {
   const preset = SKIN_PRESETS.find((p) => p.id === presetId) || SKIN_PRESETS[0];
-  const width = Math.max(120, Math.min(480, Number(options.width) || 240));
-  const height = Math.max(80, Math.min(270, Number(options.height) || 135));
-  const frameCount = Math.max(12, Math.min(36, Number(options.frameCount) || 20));
-  const delayCs = Math.max(4, Math.min(20, Number(options.delayCs) || 8));
+  const width = Math.max(120, Math.min(480, Math.floor(Number(options.width) || 240)));
+  const height = Math.max(80, Math.min(270, Math.floor(Number(options.height) || 135)));
+  const frameCount = Math.max(12, Math.min(36, Math.floor(Number(options.frameCount) || 20)));
+  const delayCs = Math.max(4, Math.min(20, Math.floor(Number(options.delayCs) || 8)));
 
   const bgRgb = parseHexRgb(options.bgHex || preset.bgHex, [7, 19, 27]);
   const primaryRgb = parseHexRgb(options.primaryHex || preset.primaryHex, [16, 185, 129]);
   const secondaryRgb = parseHexRgb(options.secondaryHex || preset.secondaryHex, [56, 189, 248]);
 
   const palette = buildPalette(bgRgb, primaryRgb, secondaryRgb);
+  const paletteLut = buildPaletteLut(palette);
   const frames = [];
 
   for (let f = 0; f < frameCount; f++) {
@@ -382,11 +452,12 @@ export function renderPresetGif(presetId, options = {}) {
           }
         }
 
-        const r = Math.min(255, Math.round(bgRgb[0] + primaryRgb[0] * intensityPrimary + secondaryRgb[0] * intensitySecondary));
-        const g = Math.min(255, Math.round(bgRgb[1] + primaryRgb[1] * intensityPrimary + secondaryRgb[1] * intensitySecondary));
-        const b = Math.min(255, Math.round(bgRgb[2] + primaryRgb[2] * intensityPrimary + secondaryRgb[2] * intensitySecondary));
+        const dither = BAYER_2X2[y & 1][x & 1];
+        const r = Math.max(0, Math.min(255, Math.round(bgRgb[0] + primaryRgb[0] * intensityPrimary + secondaryRgb[0] * intensitySecondary) + dither));
+        const g = Math.max(0, Math.min(255, Math.round(bgRgb[1] + primaryRgb[1] * intensityPrimary + secondaryRgb[1] * intensitySecondary) + dither));
+        const b = Math.max(0, Math.min(255, Math.round(bgRgb[2] + primaryRgb[2] * intensityPrimary + secondaryRgb[2] * intensitySecondary) + dither));
 
-        indices[y * width + x] = quantizeRgbToCube(r, g, b);
+        indices[y * width + x] = paletteLut[((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4)];
       }
     }
 

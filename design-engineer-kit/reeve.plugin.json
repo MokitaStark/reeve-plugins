@@ -1,0 +1,159 @@
+{
+  "manifestVersion": 1,
+  "id": "design-engineer-kit",
+  "name": "Design Engineer Kit（设计工程规范套件）",
+  "version": "1.0.0",
+  "description": "面向 AI 设计工程师的零开销纯声明式规范与 Skills 套件：内置 Design DNA 初始化、UI 质感打磨、WCAG 无障碍修复与多视角 UX 启发式评审 4 套 Skills，并提供输入框快捷条与新对话引导卡片。",
+  "kind": "config",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "icon": "icon.svg",
+  "permissions": [],
+  "tools": [],
+  "slots": [
+    {
+      "id": "composer-dock",
+      "slot": "conversation.composer.dock",
+      "title": "设计工程快捷指令",
+      "description": "在对话输入框上方一键触发 Design DNA、质感打磨、A11y 修复与 UX 多视角评审",
+      "icon": "icon.svg",
+      "order": 15,
+      "view": {
+        "type": "row",
+        "gap": 6,
+        "wrap": true,
+        "align": "center",
+        "children": [
+          {
+            "type": "badge",
+            "text": "Design Kit",
+            "tone": "accent"
+          },
+          {
+            "type": "button",
+            "label": "初始化 DESIGN.md",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请先调用 read_skill 读取 `design-dna-bootstrap` 技能，然后结合当前项目代码与设计目标为我生成高质量的 `.reeve/DESIGN.md` 与初始 `.reeve/design-tokens.json`。"
+            }
+          },
+          {
+            "type": "button",
+            "label": "打磨 UI 质感",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请先调用 read_skill 读取 `ui-craft-polish` 技能，逐项审视当前界面的视觉层级、留白节奏、排版对比与微交互，并给出可直接落地的修复方案。"
+            }
+          },
+          {
+            "type": "button",
+            "label": "WCAG A11y 修复",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请先调用 read_skill 读取 `wcag-a11y-fix` 技能（如有浏览器会话可配合 browser_design_audit），排查色彩对比度、键盘焦点环、语义角色与 44x44px 触控目标并修复代码。"
+            }
+          },
+          {
+            "type": "button",
+            "label": "UX 多视角评审",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请先调用 read_skill 读取 `ux-persona-critique` 技能，从首次新用户、高频重度用户、移动端单手用户与辅助技术用户四个视角对我当前的页面或方案进行启发式 UX 评审。"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "starter-cards",
+      "slot": "conversation.starter",
+      "title": "Design Engineer Studio 向导",
+      "description": "开箱即用的设计规范初始化、视觉打磨、无障碍修复与 UX 评审模板",
+      "icon": "icon.svg",
+      "order": 15,
+      "view": {
+        "type": "column",
+        "gap": 8,
+        "children": [
+          {
+            "type": "text",
+            "text": "无需额外进程即可调用 4 套设计工程 Skills（也可通过 @design-engineer-kit 或 /技能 在对话中随时唤醒）。",
+            "size": "sm",
+            "tone": "muted",
+            "wrap": true
+          },
+          {
+            "type": "row",
+            "gap": 8,
+            "wrap": true,
+            "children": [
+              {
+                "type": "button",
+                "label": "建立项目 Design DNA",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 read_skill 读取 `design-dna-bootstrap`，帮我建立本项目的 `.reeve/DESIGN.md` 与设计原则基线："
+                }
+              },
+              {
+                "type": "button",
+                "label": "视觉层级与克制感打磨",
+                "variant": "quiet",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 read_skill 读取 `ui-craft-polish`，对当前页面做一轮质感与排版打磨："
+                }
+              },
+              {
+                "type": "button",
+                "label": "无障碍与键盘导航审计",
+                "variant": "quiet",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 read_skill 读取 `wcag-a11y-fix`，全面检查并修复无障碍与键盘导航问题："
+                }
+              },
+              {
+                "type": "button",
+                "label": "四视角 UX 启发式评审",
+                "variant": "quiet",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 read_skill 读取 `ux-persona-critique`，组织多角色视角对当前产品流程进行 UX 走查："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "design-dna-bootstrap",
+      "description": "引导分析项目技术栈与品牌气质，生成或重构高质量 `.reeve/DESIGN.md` 与初始 `.reeve/design-tokens.json`。",
+      "content": "# Design DNA Bootstrap（项目设计基因初始化指南）\n\n## 目标\n为当前项目建立一份可被所有 AI 智能体长期遵循、且不破坏 Prompt Cache 前缀稳定性的视觉规范基线（`.reeve/DESIGN.md` + `.reeve/design-tokens.json`）。\n\n## 执行步骤\n1. **勘察现有工程资产**：\n   - 读取 `package.json`、`tailwind.config.*`、全局 CSS（`:root` / `@theme`）、主题配置与核心布局文件；若已存在 `.reeve/DESIGN.md` 或 `.reeve/design-tokens.json`，先完整读取再做增量演进。\n   - 若当前有运行中的浏览器会话，可调用 `browser_design_audit` 统计实际渲染的样式熵（`styleEntropy`）与现有对比度隐患，或调用 `browser_extract_tokens` 从实时页面反向抽取初始 Design Tokens。\n2. **确立产品审美定位（严禁模板化套话）**：\n   - 明确产品场景与气质锚点（例如：高信息密度专业工具 / 克制编辑排版 / 轻量协作工作台）。\n   - 明确 **Do / Don't 清单**（例如：禁用无意义彩虹渐变、禁用过度多层重阴影、禁止随意新增未入库色值）。\n3. **编写 `.reeve/DESIGN.md`（控制在 3.5KB 以内，便于第 2 层静态上下文稳定注入）**：\n   - **视觉原则与材质策略**：底色层级（Canvas / Surface / Elevated）、边框透明度与 1px Hairline 分割原则。\n   - **语义色彩系统**：Primary / Neutral / Semantic（Success / Warning / Danger）及其浅/深模式角色，要求正文对比度 >= 4.5:1。\n   - **排版与字阶**：中英混排字体栈、Display / H1 / H2 / Body / Caption 字号与行高阶梯、等宽数字（`tabular-nums`）使用场景。\n   - **间距与圆角标尺**：4px / 8px 网格基数、容器内边距与组件圆角档位。\n   - **动效与克制原则**：微交互时长区间（120–240ms）、`prefers-reduced-motion` 降级要求。\n4. **同步结构化 `.reeve/design-tokens.json`**：\n   - 严格使用 `schemaVersion: \"1.0\"` 与 `colors` / `typography` / `spacing`（`type: \"dimension\"`）/ `radii` / `shadows` 五类字段。\n   - 完成后提示用户可用 `render_ui` 展示配色/字阶预览卡，或使用 `design-tokens` 插件同步到 CSS / Tailwind / SwiftUI。"
+    },
+    {
+      "name": "ui-craft-polish",
+      "description": "前端与桌面端 UI 质感打磨清单：覆盖视觉层级、留白节奏、克制感、字体阶梯、表面对比与微交互。",
+      "content": "# UI Craft Polish（视觉质感与细节打磨清单）\n\n## 适用时机\n在功能页面已经“能用”之后，系统性消除廉价感、视觉拥挤、对齐漂移与样式熵增，提升到生产级质感。\n\n## 五维打磨检查表\n1. **信息层级与视觉重心（Hierarchy）**：\n   - 同一视图内只保留 1 个最高视觉权重的主动作按钮（Primary）；其余辅助动作降级为 Ghost / Quiet。\n   - 标题、副标题与元信息在字号、字重与颜色透明度（如 100% / 68% / 45%）上拉开明确梯度，避免全部加粗或同色平铺。\n2. **留白与呼吸节奏（Spacing & Rhythm）**：\n   - 遵循「内紧外松」原则：卡片内部元素间距（8–12px）应显著小于卡片间或区块间距离（16–24px+）。\n   - 检查长文本与数值列对齐：数据指标与时间戳启用 `tabular-nums`，避免数字跳动或参差不齐。\n3. **表面对比与边框克制（Surface & Borders）**：\n   - 优先通过柔和的表面明度差（Surface Elevation）区分层级，而非到处画粗黑边框或高饱和重阴影。\n   - 相邻嵌套圆角遵循同心关系（外圆角 ≈ 内圆角 + 内边距），避免视觉别扭。\n4. **状态完整度与边界防护（States & Resilience）**：\n   - 核查 Hover / Active / Focus-Visible / Disabled / Loading / Empty / Error 七态是否齐全。\n   - 为长用户名、长路径或异常数据补齐 `truncate` / `line-clamp` 与 `min-w-0` 防止 Flex/Grid 撑爆容器。\n5. **Token 一致性复核**：\n   - 若项目已接入 `.reeve/design-tokens.json`，可调用 `design-tokens` 插件的 `plugin_design_tokens__scan_token_drift` 清理临时写死的色值与像素字面量。\n   - 若存在显著布局调整，配合 `browser_capture_matrix` 检查桌面与移动端断点是否均保持整洁。"
+    },
+    {
+      "name": "wcag-a11y-fix",
+      "description": "WCAG AA/AAA 无障碍与键盘导航修复指南：聚焦对比度、焦点环、语义角色、ARIA 标签与 44×44px 触控热区。",
+      "content": "# WCAG A11y Fix（无障碍与键盘导航修复指南）\n\n## 诊断与修复流程\n1. **优先采集客观审计证据**：\n   - 若当前运行有前端页面与浏览器会话，先调用 `browser_design_audit` 获取结构化 `issues` 列表，重点按 `category` 排查 `contrast`（对比度）、`overflow`（横向溢出）、`touch-target`（触控热区）与 `a11y`（语义/ARIA）四类告警。\n   - 同时静态检索源码中的交互组件（`<div onClick>`、纯图标按钮、自定义弹窗、表单控件）。\n2. **色彩对比度与非颜色传达（WCAG 2.1 AA）**：\n   - 正文文本与背景对比度必须 `>= 4.5:1`，大字号文本（`>= 18pt` 或 `14pt bold`）及 UI 图标/边框控件必须 `>= 3:1`。\n   - 状态反馈（成功/警告/报错）不得仅依赖红/绿色差，必须配合图标、文字标签或形状差异。\n3. **语义化 HTML 与 ARIA 规范**：\n   - 禁止用 `<div onClick>` 或 `<span onClick>` 充当按钮或跳转链接，统一改为原生 `<button type=\"button\">` 或 `<a href>`。\n   - 纯图标按钮必须提供有意义的 `aria-label`（或视觉隐藏文本），装饰性 SVG 添加 `aria-hidden=\"true\"`。\n   - 表单输入必须通过 `<label htmlFor>` 或 `aria-labelledby` 关联；错误提示使用 `aria-describedby` 与 `aria-invalid=\"true\"`。\n   - 模态框/抽屉需声明 `role=\"dialog\"`、`aria-modal=\"true\"`，支持 `Escape` 关闭并将焦点在打开/关闭时正确转移与归还。\n4. **键盘可达性与焦点环（Focus-Visible）**：\n   - 严禁简单写 `outline: none` 抹除焦点提示；统一使用清晰的 `:focus-visible` 高对比度外轮廓环。\n   - 验证仅用 `Tab` / `Shift+Tab` / `Enter` / `Space` / 方向键即可走通核心业务流程，不存在键盘焦点陷阱。\n5. **触控热区与防溢出**：\n   - 移动端及可点击图标按钮的交互热区不小于 `44×44px`（可通过透明 padding 或伪元素扩展热区而不破坏视觉尺寸）。\n   - 修复完成后再次调用 `browser_design_audit` 验证 `contrast`、`overflow`、`touch-target` 与 `a11y` 告警清零。"
+    },
+    {
+      "name": "ux-persona-critique",
+      "description": "配合 `@全体成员` 或单轮走查的多视角虚拟用户启发式 UX 评审模板。",
+      "content": "# UX Persona Critique（多视角启发式 UX 评审模板）\n\n## 使用方式\n适用于方案定稿前、页面重构后或配合 Reeve `@全体成员` 多角色协同评审。请先阅读目标页面源码、截图或设计说明，再严格按以下四个用户视角逐一走查并输出结构化结论。\n\n## 四维虚拟用户视角\n1. **首次接触的新用户（First-Time User）**：\n   - 能否在 5 秒内看懂“这是什么、我现在能点什么、点完会发生什么”？\n   - 空状态（Empty State）与报错文案是否给出清晰下一步引导，而非冷冰冰的 `Error 500` 或空白卡片？\n2. **高频重度用户（Power User）**：\n   - 常用高频操作是否需要多余弹窗确认或深层嵌套点击？\n   - 是否支持键盘快捷键、批量操作、记忆上次筛选/视图状态等效率设计？\n3. **移动端与单手操作用户（Mobile / Thumb-Zone User）**：\n   - 关键主操作是否落在拇指舒适区且不存在横向滚动条溢出？\n   - 表单输入与按钮间距是否足够，是否存在误触高危删除操作的风险？\n4. **辅助技术与弱网/边界用户（Accessibility & Edge-Case User）**：\n   - 仅凭键盘 Tab 与读屏器能否理解表单关系、状态变更与异步加载反馈？\n   - 极长文本、零数据、1000+ 条数据或慢网络加载下页面是否依然体面？\n\n## 评审输出格式（直接可执行）\n按严重度输出问题清单，每条必须包含：\n- **[P0/P1/P2] 视角与问题位置**（精确到组件/区域）\n- **用户卡点描述**（为什么让人困惑、低效或出错）\n- **可落地的修改建议**（具体文案、布局、交互或代码改动方向）\n- 如需快速对比方案，可使用 `render_ui` 输出结构化评审摘要卡片供用户确认修哪几项。"
+    }
+  ]
+}

@@ -11,15 +11,27 @@ async function loadSqliteConstructor() {
 
 /** 打开 SQLite 连接并执行查询或变更，确保完成后立即释放文件句柄。 */
 export async function withSqliteDatabase(filePath, readOnly, fn) {
-  if (filePath !== ':memory:' && !existsSync(filePath)) {
+  const isMemory = filePath === ':memory:';
+  if (!isMemory && !existsSync(filePath)) {
     throw new Error(`SQLite 数据库文件不存在：${filePath}`);
   }
   const driver = await loadSqliteConstructor();
   const db =
     driver.kind === 'bun'
-      ? new driver.Database(filePath, readOnly ? { readonly: true } : { readwrite: true, create: false })
-      : new driver.Database(filePath, { readOnly: Boolean(readOnly) });
+      ? isMemory
+        ? new driver.Database(':memory:')
+        : new driver.Database(filePath, readOnly ? { readonly: true } : { readwrite: true, create: false })
+      : isMemory
+        ? new driver.Database(':memory:')
+        : new driver.Database(filePath, { readOnly: Boolean(readOnly) });
   try {
+    if (isMemory && readOnly) {
+      if (driver.kind === 'bun') {
+        db.run('PRAGMA query_only = ON');
+      } else {
+        db.exec('PRAGMA query_only = ON');
+      }
+    }
     return await fn(db, driver.kind);
   } finally {
     try {

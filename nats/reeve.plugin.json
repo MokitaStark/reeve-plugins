@@ -1,0 +1,238 @@
+{
+  "manifestVersion": 1,
+  "id": "nats",
+  "name": "NATS 与 JetStream 诊断",
+  "version": "1.0.0",
+  "description": "接入 NATS HTTP Monitoring（/varz、/jsz、/connz、/subsz）与本地 nats CLI，提供服务器健康与慢消费者诊断、客户端连接与主题订阅巡检以及 JetStream Streams/Consumers 滞后分析。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:nats",
+    "process:nats-cli"
+  ],
+  "tools": [
+    {
+      "name": "server_health",
+      "description": "通过 NATS HTTP Monitoring（/varz 与可选 /healthz）获取服务器版本、运行时间、连接/订阅总数、慢消费者计数及内存与 CPU 指标。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_connections",
+      "description": "通过 /connz 列出活跃 NATS 客户端连接，支持按待发字节（pending）或订阅数排序并筛出慢消费者与高积压连接。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sort": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "subs",
+              "in_msgs",
+              "out_msgs",
+              "uptime"
+            ],
+            "description": "排序字段，默认 pending。"
+          },
+          "onlyHighPending": {
+            "type": "boolean",
+            "description": "是否仅显示存在待发积压（pending_bytes > 0）的连接，默认 false。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最大返回连接数，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_subscriptions",
+      "description": "通过 /subsz 查询服务器订阅表与路由缓存命中率，支持按主题关键字过滤并汇总队列组分布。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "description": "可选：按订阅主题（subject）子串过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最大返回订阅明细数，默认 100。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "jetstream_overview",
+      "description": "查询 JetStream 内存与存储使用量、Stream/Consumer 总数、API 错误统计与账户配额健康（支持 HTTP /jsz 或本地 nats CLI）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "http",
+              "cli"
+            ],
+            "description": "可选：强制模式，默认 auto（优先 HTTP Monitoring，其次 nats CLI）。"
+          },
+          "context": {
+            "type": "string",
+            "description": "可选：CLI 模式下指定 nats context 名称。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_streams",
+      "description": "列出 JetStream Streams 的消息数、存储字节量、主题模式、保留策略及消费者计数。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "description": "可选：按 Stream 名称子串过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最大返回条数，默认 50。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "http",
+              "cli"
+            ]
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_consumers",
+      "description": "诊断 JetStream Consumers 的未消费滞后量（num_pending）、待确认积压（num_ack_pending）与重投递异常（num_redelivered），自动按风险降序排列。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "stream": {
+            "type": "string",
+            "description": "可选：仅查看指定 Stream 下的消费者（CLI 模式下必填）。"
+          },
+          "onlyLagging": {
+            "type": "boolean",
+            "description": "是否仅返回存在积压或重投递的消费者，默认 false。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最大返回条数，默认 50。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "http",
+              "cli"
+            ]
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "nats-jetstream-diagnostics",
+      "description": "指导智能体使用 NATS HTTP Monitoring 与 CLI 排查慢消费者、连接积压与 JetStream 消费滞后。",
+      "content": "# NATS 与 JetStream 排障指南\n\n1. **服务器全局体检**：先调用 `plugin_nats__server_health` 检查 `slowConsumers` 计数、内存占用与 JetStream 状态。\n2. **排查慢消费者连接**：若 `slowConsumers > 0`，立即调用 `plugin_nats__list_connections`（`sort: \"pending\"`）定位 `pendingBytes` 过高的客户端，并用 `plugin_nats__list_subscriptions` 确认订阅主题与队列组是否均衡。\n3. **JetStream 滞后定位**：依次调用 `plugin_nats__jetstream_overview`、`plugin_nats__list_streams` 与 `plugin_nats__inspect_consumers`，重点关注 `numPending`、`numAckPending` 与 `numRedelivered` 持续增长的消费者。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "NATS 诊断",
+      "description": "查看 NATS HTTP Monitoring 健康指标、慢消费者告警与 JetStream 滞后概览",
+      "icon": "icon.svg",
+      "order": 69,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "NATS 与 JetStream 诊断",
+            "subtitle": "连接 /varz /jsz /connz /subsz 或本地 nats CLI 排查慢消费者与流滞后",
+            "tone": "subtle",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "配置 NATS_MONITOR_URL（或 NATS_URL / NATS_CONTEXT）后，可一键检查服务器健康、慢消费者与 JetStream 积压。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "row",
+                "gap": 8,
+                "wrap": true,
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "检查服务器健康",
+                    "variant": "primary",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_nats__server_health 与 plugin_nats__jetstream_overview 检查当前 NATS 与 JetStream 运行健康度。"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "排查慢消费者与滞后",
+                    "variant": "quiet",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请使用 NATS 插件排查高 pending 连接与 JetStream 滞后/重投递异常的消费者。"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+{
+  "manifestVersion": 1,
+  "id": "netlify",
+  "name": "Netlify 部署连接",
+  "version": "1.0.0",
+  "description": "接入 Netlify REST API 与本地 netlify.toml / .netlify/state.json 配置，提供站点查询、部署状态监控、构建日志脱敏排查、环境变量元数据检查（严禁明文）以及受控触发构建与版本回滚能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:netlify",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "list_sites",
+      "description": "列出当前 Netlify 账号或团队下的站点列表，包含线上域名、自定义域名与生产分支。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "可选：按站点名称关键字过滤。"
+          },
+          "filter": {
+            "type": "string",
+            "enum": [
+              "all",
+              "owner",
+              "guest"
+            ],
+            "description": "可选：按站点归属过滤（all / owner / guest）。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "可选：页码，默认 1。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_deploys",
+      "description": "列出指定 Netlify 站点的最近部署记录与状态（省略 siteId 时自动回退本地 .netlify/state.json 或 NETLIFY_SITE_ID）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "可选：Netlify Site ID；省略时自动读取 .netlify/state.json 或 NETLIFY_SITE_ID。"
+          },
+          "branch": {
+            "type": "string",
+            "description": "可选：按 Git 分支名称过滤。"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "pending_review",
+              "accepted",
+              "rejected",
+              "enqueued",
+              "building",
+              "uploading",
+              "uploaded",
+              "preparing",
+              "prepared",
+              "processing",
+              "ready",
+              "error",
+              "retrying"
+            ],
+            "description": "可选：按部署状态过滤。"
+          },
+          "production": {
+            "type": "boolean",
+            "description": "可选：是否仅返回生产环境部署。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "可选：页码，默认 1。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 15。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_deploy_log",
+      "description": "获取指定 Deploy 详情及错误/构建日志摘要（支持 /deploys/{id} 与 /deploys/{id}/log，自动脱敏凭据并限长）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "deployId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Netlify Deploy ID。"
+          },
+          "maxChars": {
+            "type": "integer",
+            "minimum": 200,
+            "maximum": 30000,
+            "description": "可选：返回构建日志摘要的最大字符数，默认 8000。"
+          }
+        },
+        "required": [
+          "deployId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_env_vars",
+      "description": "只读列出 Netlify 账号或站点的环境变量键名、Scope 与 Context（严禁暴露明文值，强制标记 redacted: true）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "可选：Netlify Account ID 或 Account Slug；省略时尝试从站点详情、NETLIFY_ACCOUNT_ID 或账号列表自动推导。"
+          },
+          "siteId": {
+            "type": "string",
+            "description": "可选：Netlify Site ID；省略时尝试回退 .netlify/state.json 或 NETLIFY_SITE_ID。"
+          },
+          "contextName": {
+            "type": "string",
+            "enum": [
+              "all",
+              "dev",
+              "branch-deploy",
+              "deploy-preview",
+              "production"
+            ],
+            "description": "可选：按生效上下文过滤。"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "builds",
+              "functions",
+              "runtime",
+              "post-processing"
+            ],
+            "description": "可选：按环境变量作用域过滤。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "trigger_build",
+      "description": "受控触发指定 Netlify 站点的新一次构建（POST /sites/{site_id}/builds，支持选择清理构建缓存）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "可选：Netlify Site ID；省略时尝试回退 .netlify/state.json 或 NETLIFY_SITE_ID。"
+          },
+          "clearCache": {
+            "type": "boolean",
+            "description": "可选：是否清除构建缓存后重新构建，默认 false。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "restore_deploy",
+      "description": "受控将历史 Deploy 恢复并发布为指定站点的当前线上版本（POST /sites/{site_id}/deploys/{deploy_id}/restore）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "可选：Netlify Site ID；省略时尝试回退 .netlify/state.json 或 NETLIFY_SITE_ID。"
+          },
+          "deployId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要恢复为线上版本的历史 Deploy ID。"
+          }
+        },
+        "required": [
+          "deployId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "netlify-deploy-workflow",
+      "description": "指导智能体安全排查 Netlify 构建失败、核对脱敏环境变量并执行受控构建或回滚。",
+      "content": "# Netlify 部署排查与发布规范\n\n1. **站点定位**：优先调用 `plugin_netlify__list_deploys`（自动回退本地 `.netlify/state.json` 或 `NETLIFY_SITE_ID`），若未绑定站点则先调用 `list_sites` 获取目标站点 ID 与生产分支。\n2. **失败排查**：定位状态为 `error` 的部署后，调用 `get_deploy_log` 读取脱敏后的错误摘要与构建日志，并对照项目根目录 `netlify.toml` 中的 `[build]`（`command`/`publish`/`functions`）定位根因。\n3. **凭据与写操作保护**：检查环境变量时调用 `list_env_vars`（仅返回键名、Scope 与 Context，绝不输出明文）；调用 `trigger_build` 或 `restore_deploy` 前务必向用户确认目标站点、缓存策略及待恢复的版本 ID。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Netlify 部署",
+      "description": "识别本地 netlify.toml 与 .netlify/state.json 并同步站点部署概览",
+      "icon": "icon.svg",
+      "order": 54,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Netlify 部署监控",
+            "subtitle": "自动探测 netlify.toml 与 .netlify/state.json，支持部署排查与受控构建回滚。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请在环境变量中配置 NETLIFY_AUTH_TOKEN（或 NETLIFY_TOKEN）后同步云端站点与部署状态。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "排查最近部署状态",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 netlify 插件查看当前站点最近的部署记录，若存在失败构建请提取脱敏日志定位根因。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

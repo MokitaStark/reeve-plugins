@@ -1,7 +1,7 @@
 /**
  * Steam Wallpaper Engine 创意工坊与本地壁纸扫描模块
  */
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -20,8 +20,42 @@ export const SUPPORTED_MEDIA_EXTENSIONS = new Set([
   '.webp',
 ]);
 
+function isSubPath(baseReal, targetReal) {
+  const rel = path.relative(baseReal, targetReal);
+  return rel === '' || (!rel.startsWith(`..${path.sep}`) && rel !== '..' && !path.isAbsolute(rel));
+}
+
+function getSteamRootCandidates() {
+  const home = os.homedir();
+  const platform = os.platform();
+  if (platform === 'darwin') {
+    return [path.join(home, 'Library/Application Support/Steam')];
+  }
+  if (platform === 'win32') {
+    return ['C:\\Program Files (x86)\\Steam', 'C:\\Program Files\\Steam'];
+  }
+  return [
+    path.join(home, '.local/share/Steam'),
+    path.join(home, '.steam/steam'),
+  ];
+}
+
 /**
- * 返回本机可能的 Steam Wallpaper Engine 创意工坊目录列表
+ * 解析 Steam libraryfolders.vdf 中登记的所有 Steam 库路径，自动发现副盘创意工坊目录。
+ */
+export function parseSteamLibraryFoldersVdf(rawContent) {
+  const paths = [];
+  const regex = /"path"\s+"([^"]+)"/gi;
+  let match;
+  while ((match = regex.exec(String(rawContent || ''))) !== null) {
+    const unescaped = match[1].replace(/\\\\/g, '\\').trim();
+    if (unescaped) paths.push(unescaped);
+  }
+  return [...new Set(paths)];
+}
+
+/**
+ * 返回本机可能的 Steam Wallpaper Engine 创意工坊目录列表（同步基线）
  */
 export function getCandidateWorkshopPaths(customDir = '') {
   const candidates = [];
@@ -51,6 +85,30 @@ export function getCandidateWorkshopPaths(customDir = '') {
   return [...new Set(candidates)];
 }
 
+/**
+ * 异步探测本机全部候选创意工坊目录（在默认路径基础上额外读取 Steam libraryfolders.vdf）。
+ */
+export async function discoverWorkshopPaths(customDir = '') {
+  const candidates = getCandidateWorkshopPaths(customDir);
+  for (const steamRoot of getSteamRootCandidates()) {
+    const vdfPaths = [
+      path.join(steamRoot, 'steamapps', 'libraryfolders.vdf'),
+      path.join(steamRoot, 'config', 'libraryfolders.vdf'),
+    ];
+    for (const vdfPath of vdfPaths) {
+      try {
+        const raw = await readFile(vdfPath, 'utf8');
+        for (const libRoot of parseSteamLibraryFoldersVdf(raw)) {
+          candidates.push(path.join(libRoot, 'steamapps', 'workshop', 'content', '431960'));
+        }
+      } catch {
+        // 未安装 Steam 或 VDF 不存在时静默跳过
+      }
+    }
+  }
+  return [...new Set(candidates)];
+}
+
 async function existsDir(dirPath) {
   try {
     const info = await stat(dirPath);
@@ -70,10 +128,36 @@ async function existsFile(filePath) {
 }
 
 /**
+ * 安全解析工坊子目录内的媒体文件，拦截 `../` 越界与指向目录外的符号链接，并要求文件非空。
+ */
+async function resolveSafeWorkshopAsset(itemDirReal, relPath) {
+  const cleanRel = String(relPath || '').trim();
+  if (!cleanRel || path.isAbsolute(cleanRel)) return '';
+  const candidate = path.resolve(itemDirReal, cleanRel);
+  if (!isSubPath(itemDirReal, candidate)) return '';
+  try {
+    const lst = await lstat(candidate);
+    if (lst.isSymbolicLink()) return '';
+    if (!lst.isFile() || lst.size <= 0) return '';
+    const real = await realpath(candidate);
+    if (!isSubPath(itemDirReal, real)) return '';
+    return real;
+  } catch {
+    return '';
+  }
+}
+
+/**
  * 解析单个 Wallpaper Engine 创意工坊子目录中的 project.json
  */
 export async function parseWorkshopItem(itemDir) {
-  const projectJsonPath = path.join(itemDir, 'project.json');
+  let itemDirReal;
+  try {
+    itemDirReal = await realpath(itemDir);
+  } catch {
+    return null;
+  }
+  const projectJsonPath = path.join(itemDirReal, 'project.json');
   if (!(await existsFile(projectJsonPath))) {
     return null;
   }
@@ -82,6 +166,7 @@ export async function parseWorkshopItem(itemDir) {
   try {
     const raw = await readFile(projectJsonPath, 'utf8');
     meta = JSON.parse(raw);
+    if (!meta || typeof meta !== 'object') return null;
   } catch {
     return null;
   }
@@ -93,8 +178,8 @@ export async function parseWorkshopItem(itemDir) {
   const previewRel = String(meta.preview || '').trim();
   const tags = Array.isArray(meta.tags) ? meta.tags.map((t) => String(t)) : [];
 
-  const filePath = fileRel ? path.resolve(itemDir, fileRel) : '';
-  const previewPath = previewRel ? path.resolve(itemDir, previewRel) : '';
+  const filePath = await resolveSafeWorkshopAsset(itemDirReal, fileRel);
+  const previewPath = await resolveSafeWorkshopAsset(itemDirReal, previewRel);
 
   const fileExt = filePath ? path.extname(filePath).toLowerCase() : '';
   const previewExt = previewPath ? path.extname(previewPath).toLowerCase() : '';
@@ -102,14 +187,14 @@ export async function parseWorkshopItem(itemDir) {
   let playablePath = '';
   let mediaKind = 'unsupported';
 
-  if (filePath && SUPPORTED_MEDIA_EXTENSIONS.has(fileExt) && (await existsFile(filePath))) {
+  if (filePath && SUPPORTED_MEDIA_EXTENSIONS.has(fileExt)) {
     playablePath = filePath;
     mediaKind = ['.gif', '.apng'].includes(fileExt)
       ? 'animated'
       : ['.png', '.jpg', '.jpeg', '.webp'].includes(fileExt)
         ? 'image'
         : 'video';
-  } else if (previewPath && SUPPORTED_MEDIA_EXTENSIONS.has(previewExt) && (await existsFile(previewPath))) {
+  } else if (previewPath && SUPPORTED_MEDIA_EXTENSIONS.has(previewExt)) {
     // 对于 scene / web 类型壁纸，可降级使用其动态 preview.gif / preview.jpg
     playablePath = previewPath;
     mediaKind = ['.gif', '.apng'].includes(previewExt) ? 'preview-animated' : 'preview-image';
@@ -162,7 +247,7 @@ export function buildWorkshopUrl(id) {
  */
 export async function locateWorkshopItem(id, customDir = '') {
   const wid = parseWorkshopId(id);
-  const candidates = getCandidateWorkshopPaths(customDir);
+  const candidates = await discoverWorkshopPaths(customDir);
   if (!wid) {
     return { found: false, id: '', itemDir: '', candidates };
   }
@@ -244,27 +329,51 @@ export async function openWorkshopInSteam(id) {
 
 /**
  * 等待工坊项目下载完成。
- * Steam 订阅后由客户端异步下载，这里轮询目录与 project.json 直到就绪或超时。
+ * Steam 订阅后由客户端异步下载，这里轮询目录、project.json 以及视频/媒体文件大小稳定后再返回，
+ * 避免 project.json 先落盘而视频主体仍在写入时误判就绪。
  */
 export async function waitForWorkshopDownload(id, options = {}) {
   const timeoutMs = Math.max(1000, Math.min(600000, Number(options.timeoutMs) || 120000));
   const intervalMs = Math.max(200, Math.min(5000, Number(options.intervalMs) || 1000));
   const customDir = options.customDir || '';
   const deadline = Date.now() + timeoutMs;
+  let lastSeenPath = '';
+  let lastSeenSize = -1;
 
   while (Date.now() < deadline) {
     const located = await locateWorkshopItem(id, customDir);
     if (located.found) {
       const item = await parseWorkshopItem(located.itemDir);
-      // 目录存在但 project.json 可能尚未写完，继续等到可解析
       if (item) {
-        return { ...located, item, timedOut: false };
+        const expectsDirectMedia = Boolean(item.file) && SUPPORTED_MEDIA_EXTENSIONS.has(path.extname(item.file).toLowerCase());
+        // 若 project.json 声明了视频/动图主文件但主文件尚未下载落盘，继续等待
+        if (expectsDirectMedia && !item.directlyPlayable) {
+          lastSeenPath = '';
+          lastSeenSize = -1;
+        } else if (item.playablePath) {
+          try {
+            const st = await stat(item.playablePath);
+            if (st.isFile() && st.size > 0) {
+              if (lastSeenPath === item.playablePath && lastSeenSize === st.size) {
+                return { ...located, item, timedOut: false };
+              }
+              lastSeenPath = item.playablePath;
+              lastSeenSize = st.size;
+            }
+          } catch {
+            lastSeenPath = '';
+            lastSeenSize = -1;
+          }
+        } else {
+          return { ...located, item, timedOut: false };
+        }
       }
     }
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
   const located = await locateWorkshopItem(id, customDir);
-  return { ...located, item: null, timedOut: true };
+  const finalItem = located.found ? await parseWorkshopItem(located.itemDir) : null;
+  return { ...located, item: finalItem, timedOut: true };
 }
 
 /**
@@ -275,7 +384,7 @@ export async function scanWorkshopDirectory(customDir = '', options = {}) {
   const query = String(options.query || '').trim().toLowerCase();
   const onlyPlayable = Boolean(options.onlyPlayable);
 
-  const candidates = getCandidateWorkshopPaths(customDir);
+  const candidates = await discoverWorkshopPaths(customDir);
   let activeRoot = '';
   for (const dir of candidates) {
     if (await existsDir(dir)) {
@@ -289,12 +398,13 @@ export async function scanWorkshopDirectory(customDir = '', options = {}) {
       found: false,
       searchedPaths: candidates,
       workshopRoot: '',
+      totalMatched: 0,
       items: [],
     };
   }
 
   const entries = await readdir(activeRoot, { withFileTypes: true });
-  const items = [];
+  const matched = [];
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const item = await parseWorkshopItem(path.join(activeRoot, entry.name));
@@ -304,15 +414,21 @@ export async function scanWorkshopDirectory(customDir = '', options = {}) {
       const hay = `${item.title} ${item.type} ${item.tags.join(' ')}`.toLowerCase();
       if (!hay.includes(query)) continue;
     }
-    items.push(item);
-    if (items.length >= limit) break;
+    matched.push(item);
   }
 
+  // 直接可播放（视频/动图/原图）优先展示，其次是 preview 降级项
+  matched.sort((a, b) => {
+    if (a.directlyPlayable !== b.directlyPlayable) return a.directlyPlayable ? -1 : 1;
+    return a.title.localeCompare(b.title);
+  });
+
+  const items = matched.slice(0, limit);
   return {
     found: true,
     searchedPaths: candidates,
     workshopRoot: activeRoot,
-    totalMatched: items.length,
+    totalMatched: matched.length,
     items,
   };
 }

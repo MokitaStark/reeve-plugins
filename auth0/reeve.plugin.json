@@ -1,0 +1,203 @@
+{
+  "manifestVersion": 1,
+  "id": "auth0",
+  "name": "Auth0 身份治理连接",
+  "version": "1.0.0",
+  "description": "接入 Auth0 Management API v2（支持直接令牌与 M2M Client Credentials 自动换取内存缓存），提供只读用户检索、角色与权限审计、应用 Clients 脱敏列表及 Tenant 认证日志异常登录排查。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:auth0"
+  ],
+  "tools": [
+    {
+      "name": "search_users",
+      "description": "按 Lucene 语法检索 Auth0 Tenant 用户列表（自动剥离第三方身份令牌与敏感凭据）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "可选：Auth0 Lucene 查询语句（如 email:*@example.com 或 blocked:true）。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每页返回用户数（1~50），默认 20。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "页码（从 0 开始），默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_roles",
+      "description": "列出 Auth0 Tenant 中的 RBAC 角色清单（支持按名称筛选）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nameFilter": {
+            "type": "string",
+            "description": "可选：按角色名称模糊过滤。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每页返回条数（1~50），默认 20。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "页码（从 0 开始），默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_role_permissions",
+      "description": "查询指定 Auth0 角色绑定的全部 API 权限（Permissions）明细。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Auth0 角色 ID（如 rol_xxx）。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每页返回权限数（1~50），默认 50。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "页码（从 0 开始），默认 0。"
+          }
+        },
+        "required": [
+          "roleId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_clients",
+      "description": "列出 Auth0 应用（Clients）元信息，严格剥离 client_secret 与签名私钥仅返回安全配置摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appType": {
+            "type": "string",
+            "description": "可选：按应用类型筛选（如 spa、regular_web、non_interactive、native）。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每页返回应用数（1~50），默认 20。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "页码（从 0 开始），默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_logs",
+      "description": "排查 Auth0 Tenant 认证与审计日志，支持快捷过滤失败/异常登录事件（onlyErrors: true）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "可选：Auth0 Logs Lucene 查询条件（如 client_id:xxx 或 user_name:alice）。"
+          },
+          "onlyErrors": {
+            "type": "boolean",
+            "description": "可选：为 true 时仅筛选常见登录失败、密码错误、令牌拒绝与限流异常事件，默认 false。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每页返回日志条数（1~50），默认 25。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "页码（从 0 开始），默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Auth0 认证",
+      "description": "检查 Auth0 鉴权模式（直连 Token / M2M 自动换取）并一键诊断 Tenant 异常登录日志",
+      "icon": "icon.svg",
+      "order": 57,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Auth0 身份治理连接",
+            "subtitle": "配置 AUTH0_DOMAIN 与 AUTH0_MGMT_TOKEN（或 AUTH0_CLIENT_ID + AUTH0_CLIENT_SECRET）即可审计租户。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "全部工具为只读安全审计，自动剥离 client_secret 与用户外部令牌，适配规划模式直接排查。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "排查 Auth0 异常登录日志",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Auth0 插件的 list_logs（onlyErrors: true）排查近期认证失败与异常登录原因："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "auth0-tenant-audit",
+      "description": "指导智能体通过 Auth0 插件只读审计用户、RBAC 角色权限、应用回调白名单与异常登录日志。",
+      "content": "# Auth0 身份治理与故障排查指南\n\n1. 遇到登录失败、回调拒绝或令牌换取报错时，优先调用 `plugin_auth0__list_logs`（传 `onlyErrors: true`）定位具体错误事件码与关联 `clientId`。\n2. 若日志指向回调地址或授权模式不匹配，调用 `plugin_auth0__list_clients` 核查目标应用的 `callbacks`、`allowedOrigins` 与 `grantTypes`。\n3. 排查用户账号状态或权限不足时，依次调用 `plugin_auth0__search_users`、`plugin_auth0__list_roles` 与 `plugin_auth0__get_role_permissions` 核对 RBAC 权限绑定。"
+    }
+  ]
+}

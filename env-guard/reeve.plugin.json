@@ -1,0 +1,202 @@
+{
+  "manifestVersion": 1,
+  "id": "env-guard",
+  "name": "环境变量与密钥守卫",
+  "version": "1.0.0",
+  "description": "零外部依赖、纯本地离线的环境变量漂移治理与源码防泄密插件：脱敏比对跨语言代码与 .env* 配置差异、校验 .gitignore 防护、扫描硬编码密钥并安全同步 .env.example 模板，永不向模型暴露明文密钥。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "fs:project-write"
+  ],
+  "tools": [
+    {
+      "name": "scan_env_drift",
+      "description": "只读扫描项目 .env* 文件与 JS/TS/Go/Python/Rust/YAML 源码中的环境变量引用，输出缺失键、未登记键、冗余键及 .gitignore 未保护风险（绝不输出任何 .env 明文值）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：要扫描的项目子目录相对路径，默认为项目根目录。"
+          },
+          "envFile": {
+            "type": "string",
+            "description": "可选：指定本地环境文件相对路径，默认自动识别 .env / .env.local。"
+          },
+          "exampleFile": {
+            "type": "string",
+            "description": "可选：指定环境模板文件相对路径，默认自动识别 .env.example / .env.sample / .env.template。"
+          },
+          "ignoreBuiltins": {
+            "type": "boolean",
+            "description": "可选：是否忽略 NODE_ENV、PATH、HOME 等常见系统内置变量，默认 true。"
+          },
+          "maxFiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3000,
+            "description": "最多扫描源码文件数，默认 800。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "scan_secrets",
+      "description": "纯本地离线扫描项目源码与配置中的潜在明文密钥泄漏（云密钥、AI API Key、Webhook、私钥 PEM、带密码数据库连接串、JWT 及高熵敏感赋值），命中结果强制截断脱敏。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：要扫描的子目录相对路径，默认为项目根目录。"
+          },
+          "includeEnvFiles": {
+            "type": "boolean",
+            "description": "可选：是否将非模板 .env* 文件纳入扫描，默认 false（始终会检查模板文件是否误填真实密钥）。"
+          },
+          "maxFiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3000,
+            "description": "最多扫描文件数，默认 800。"
+          },
+          "maxFindings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最多返回告警条数，默认 100。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_env_files",
+      "description": "只读自省项目内全部 .env* 文件结构：列出键清单、重复键、语法异常行、多环境键覆盖矩阵及模板文件疑似误填真实密钥的风险（全程零明文值输出）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：要检查的子目录相对路径，默认为项目根目录。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sync_env_example",
+      "description": "根据源码实际引用的环境变量增量更新环境模板文件（仅允许写入 *.example / *.sample / *.template / *.dist 模板，禁止覆盖 .env 等真实环境文件，绝不复制真实密钥值）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：源码扫描子目录相对路径，默认为项目根目录。"
+          },
+          "outputPath": {
+            "type": "string",
+            "description": "可选：目标模板文件相对路径，默认 .env.example（仅允许模板文件名）。"
+          },
+          "extraKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：额外需要补充登记的环境变量键名列表。"
+          },
+          "includePlaceholders": {
+            "type": "boolean",
+            "description": "可选：是否为新增敏感/URL 键生成安全占位提示（如 your_api_key_here），默认 true。"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "可选：为 true 时仅返回将追加的键与预览内容，不修改磁盘文件，默认 false。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "环境变量与密钥守卫",
+      "description": "脱敏巡检 .env 配置漂移、.gitignore 防护与源码硬编码密钥风险",
+      "icon": "icon.svg",
+      "order": 48,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "children": [
+          {
+            "type": "card",
+            "title": "环境变量与密钥守卫",
+            "subtitle": "纯本地离线脱敏巡检，绝不向模型暴露 .env 明文。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "button",
+                "label": "扫描环境漂移与密钥风险",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 plugin_env_guard__scan_env_drift 与 plugin_env_guard__scan_secrets 对当前项目做一次脱敏环境与密钥安全巡检："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "guard-capsule",
+      "slot": "conversation.header.utilities",
+      "title": "Env Guard",
+      "description": "顶栏快速查看环境变量与密钥巡检状态",
+      "icon": "icon.svg",
+      "order": 48,
+      "badgeText": "Env 就绪",
+      "view": {
+        "type": "column",
+        "gap": 8,
+        "children": [
+          {
+            "type": "text",
+            "text": "打开右侧 Env Guard 面板即可离线扫描配置漂移与硬编码密钥。",
+            "size": "sm",
+            "tone": "muted"
+          },
+          {
+            "type": "button",
+            "label": "打开 Env Guard 面板",
+            "variant": "primary",
+            "action": {
+              "type": "open_slot",
+              "target": "panel"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "env-secret-hygiene",
+      "description": "指导智能体安全排查环境变量缺失与提交前密钥泄漏，避免直接读取 .env 明文进入模型上下文。",
+      "content": "# 环境变量与密钥安全治理工作流\n\n1. **禁止直接读取 `.env` 明文**：排查环境变量缺失或配置差异时，禁止用 `read_file` 直接读取 `.env` / `.env.local` 等真实密钥文件，改为调用 `plugin_env_guard__scan_env_drift` 或 `plugin_env_guard__inspect_env_files` 获取全程脱敏的键名与状态诊断。\n2. **提交与发版前必检防泄密**：在提交代码、创建 PR 或排查安全问题前，调用 `plugin_env_guard__scan_secrets` 检查源码与配置中是否残留云密钥、API Key、Webhook、私钥或带密码数据库连接串，并确认 `.env*` 已受 `.gitignore` 保护。\n3. **安全同步配置模板**：当代码新增了环境变量引用但模板缺失时，先调用 `plugin_env_guard__sync_env_example`（传 `dryRun: true` 预览），确认无误后再写入 `.env.example` 等安全模板文件。"
+    }
+  ]
+}

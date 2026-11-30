@@ -1,0 +1,221 @@
+{
+  "manifestVersion": 1,
+  "id": "mongodb",
+  "name": "MongoDB 连接",
+  "version": "1.0.0",
+  "description": "支持 MongoDB Atlas Admin/Data API 与本地 mongosh CLI（execFile 安全调用，无 CLI 自动降级），提供集群/库/集合自省、受控只读 find 与 aggregate 管道查询（严禁 $out/$merge/$where/$function）及索引与慢查询诊断。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:mongodb",
+    "process:mongosh"
+  ],
+  "tools": [
+    {
+      "name": "cluster_status",
+      "description": "检测 MongoDB 连接配置（Atlas Admin API / Atlas Data API / 本地 mongosh）并返回集群拓扑、版本与健康摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "clusterName": {
+            "type": "string",
+            "description": "可选：在 Atlas Admin API 模式下筛选指定集群名称。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_databases",
+      "description": "列出 MongoDB 实例下的数据库名称、存储体积与空库状态（通过本地 mongosh 执行只读 listDatabases）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回数据库数量上限，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_collections",
+      "description": "列出指定数据库中的集合名称、类型与只读元数据。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标数据库名（省略时读取 MONGODB_DATABASE 或 MONGODB_URI 中的默认库）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回集合数量上限，默认 100。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "find_documents",
+      "description": "在指定集合执行只读 find 查询（支持 Atlas Data API 或 mongosh，自动拦截 $where/$function 并对敏感字段递归脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "description": "目标数据库名（省略时读取 MONGODB_DATABASE 或 URI 默认库）。"
+          },
+          "collection": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标集合名称。"
+          },
+          "filter": {
+            "type": "object",
+            "description": "可选：查询过滤条件 JSON 对象，默认 {}。"
+          },
+          "projection": {
+            "type": "object",
+            "description": "可选：字段投影 JSON 对象。"
+          },
+          "sort": {
+            "type": "object",
+            "description": "可选：排序规则 JSON 对象。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回文档数量上限，默认 20，最大 100。"
+          }
+        },
+        "required": [
+          "collection"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "aggregate_readonly",
+      "description": "执行受控只读聚合管道（深度递归拦截 $out / $merge / $where / $function / $accumulator 等写或脚本阶段，强制 $limit 并脱敏返回结果）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "description": "目标数据库名（省略时读取 MONGODB_DATABASE 或 URI 默认库）。"
+          },
+          "collection": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标集合名称。"
+          },
+          "pipeline": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 30,
+            "items": {
+              "type": "object"
+            },
+            "description": "只读聚合阶段数组，严禁包含 $out / $merge / $where / $function / $accumulator。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "强制结果上限（自动追加 $limit 保护），默认 50，最大 200。"
+          }
+        },
+        "required": [
+          "collection",
+          "pipeline"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_indexes_and_slow_queries",
+      "description": "诊断指定集合的索引定义、索引命中统计，以及 system.profile 或 Atlas Admin API 慢查询摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "description": "目标数据库名（省略时读取 MONGODB_DATABASE 或 URI 默认库）。"
+          },
+          "collection": {
+            "type": "string",
+            "description": "可选：需要排查索引定义与命中的集合名。"
+          },
+          "slowMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 600000,
+            "description": "可选：慢查询耗时阈值（毫秒），默认 100。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "慢查询返回条数上限，默认 20。"
+          },
+          "processId": {
+            "type": "string",
+            "description": "可选：Atlas Admin API 模式下的节点 processId（格式 host:port），用于拉取 Atlas 慢查询日志。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "mongodb-inspect-workflow",
+      "description": "指导智能体安全自省 MongoDB 集群/集合、执行受控只读查询与排查索引慢查询。",
+      "content": "# MongoDB 安全排查工作流\n\n1. **确认模式与连通性**：优先调用 `plugin_mongodb__cluster_status` 识别当前激活的连接模式（Atlas Admin API / Atlas Data API / 本地 `mongosh`）与集群健康度。\n2. **逐级自省**：按 `list_databases` -> `list_collections` -> `inspect_indexes_and_slow_queries` 顺序了解集合结构、索引命中与慢查询瓶颈。\n3. **受控只读查询**：使用 `find_documents` 或 `aggregate_readonly` 抽样验证数据时，必须提供精确的 `filter`、`projection` 与合理 `limit`；聚合管道严禁使用 `$out`、`$merge`、`$where` 或 `$function`，所有敏感字段已自动脱敏。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "MongoDB",
+      "description": "查看 MongoDB 连接模式与集群健康，快捷自省集合、索引与慢查询",
+      "icon": "icon.svg",
+      "order": 61,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "Atlas API 与本地 mongosh 只读自省、聚合与索引诊断",
+        "children": [
+          {
+            "type": "button",
+            "label": "检查 MongoDB 集群与慢查询",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 plugin_mongodb__cluster_status 与 plugin_mongodb__list_databases 排查当前 MongoDB 集群状态，并分析核心集合的索引与慢查询瓶颈。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

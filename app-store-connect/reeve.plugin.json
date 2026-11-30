@@ -1,0 +1,242 @@
+{
+  "manifestVersion": 1,
+  "id": "app-store-connect",
+  "name": "App Store Connect 连接",
+  "version": "1.0.0",
+  "description": "零依赖原生 node:crypto ES256 JWT（P-256 .p8 私钥签名）接入 App Store Connect API v1，提供 Apps 列表、Builds 与 TestFlight 处理状态、App Store 版本审核状态、Beta 测试组概览以及受控构建下线能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:app-store-connect",
+    "fs:user-credentials"
+  ],
+  "tools": [
+    {
+      "name": "check_auth_status",
+      "description": "离线检查 App Store Connect API 凭据配置完整性（Issuer ID、Key ID、P-256 .p8 私钥可解析性与本地 ES256 签名自检，绝不输出私钥或 JWT 原文）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_apps",
+      "description": "列出当前 App Store Connect 账号下的 iOS/macOS/tvOS/visionOS 应用列表，支持按 Bundle ID、SKU 或名称过滤。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "bundleId": {
+            "type": "string",
+            "description": "可选：按应用 Bundle ID 精确过滤。"
+          },
+          "sku": {
+            "type": "string",
+            "description": "可选：按应用 SKU 过滤。"
+          },
+          "name": {
+            "type": "string",
+            "description": "可选：按应用名称过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回条数上限（1~200），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_builds",
+      "description": "查询指定应用或账号下的 Builds 构建列表与 TestFlight 处理状态（PROCESSING/FAILED/INVALID/VALID）、营销版本号、内外测分发状态与过期状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string",
+            "description": "可选：App Store Connect App ID（未传时读取 APP_STORE_CONNECT_DEFAULT_APP_ID 或查询全局构建）。"
+          },
+          "version": {
+            "type": "string",
+            "description": "可选：按构建版本号（CFBundleVersion）过滤。"
+          },
+          "processingState": {
+            "type": "string",
+            "enum": [
+              "PROCESSING",
+              "FAILED",
+              "INVALID",
+              "VALID"
+            ],
+            "description": "可选：按构建处理状态过滤。"
+          },
+          "expired": {
+            "type": "boolean",
+            "description": "可选：是否过滤已过期构建。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 15。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_build_beta_detail",
+      "description": "查询单个 Build 的详细信息、TestFlight 内外测分发状态（internalBuildState / externalBuildState）、加密合规声明与关联测试组。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "buildId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "App Store Connect Build ID。"
+          }
+        },
+        "required": [
+          "buildId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_app_store_versions",
+      "description": "查询指定应用的 App Store 版本列表与审核状态（如 PREPARE_FOR_SUBMISSION、WAITING_FOR_REVIEW、IN_REVIEW、READY_FOR_SALE、REJECTED 等）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string",
+            "description": "可选：App Store Connect App ID（未传时读取 APP_STORE_CONNECT_DEFAULT_APP_ID）。"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "IOS",
+              "MAC_OS",
+              "TV_OS",
+              "VISION_OS"
+            ],
+            "description": "可选：按平台过滤。"
+          },
+          "appStoreState": {
+            "type": "string",
+            "description": "可选：按审核状态过滤（如 IN_REVIEW,WAITING_FOR_REVIEW）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 15。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_beta_groups",
+      "description": "查询 TestFlight Beta 测试组概览（区分内部测试组与外部测试组、公开邀请链接状态及人数上限）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string",
+            "description": "可选：按 App ID 过滤测试组。"
+          },
+          "isInternalGroup": {
+            "type": "boolean",
+            "description": "可选：true 仅查内部测试组，false 仅查外部测试组。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "expire_build",
+      "description": "受控将指定 TestFlight Build 标记为已过期（expired: true），用于紧急下线存在严重缺陷的测试构建。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "buildId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要标记为过期的 Build ID。"
+          }
+        },
+        "required": [
+          "buildId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "app-store-connect-release-ops",
+      "description": "指导智能体通过 App Store Connect API 排查 TestFlight 构建处理状态、App Store 审核进度与 Beta 测试组分发问题。",
+      "content": "# App Store Connect 发布与 TestFlight 排查指南\n\n1. **凭据离线自检**：优先调用 `plugin_app_store_connect__check_auth_status` 核实 Issuer ID、Key ID 与 P-256 `.p8` 私钥签名是否就绪。\n2. **定位应用与版本**：调用 `plugin_app_store_connect__list_apps` 获取目标应用的 `appId`，再通过 `list_app_store_versions` 核对当前线上版本及待审版本审核状态。\n3. **排查 TestFlight 构建**：调用 `list_builds` 查看最近上传包的 `processingState` 与 `externalBuildState`，对异常构建调用 `get_build_beta_detail` 与 `list_beta_groups` 检查加密合规或分发组配置。\n4. **受控写操作**：调用 `expire_build` 下线问题构建前务必先向用户确认目标 Build 版本号与影响范围。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "App Store Connect",
+      "description": "基于原生 ES256 JWT 监控 iOS/macOS 应用、TestFlight 构建处理状态与 App Store 审核进度",
+      "icon": "icon.svg",
+      "order": 85,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "App Store Connect 发布监控",
+            "subtitle": "零依赖原生 P-256 ES256 JWT 鉴权，实时追踪 TestFlight 构建与 App Store 审核状态。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请配置 APP_STORE_CONNECT_ISSUER_ID、APP_STORE_CONNECT_KEY_ID 与 .p8 私钥路径后同步发布概览。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "检查 App Store 发布状态",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 app-store-connect 插件核对应用列表、最近 TestFlight 构建处理状态以及 App Store 审核版本进度。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

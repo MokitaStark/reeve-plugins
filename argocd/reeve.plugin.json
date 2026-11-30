@@ -1,0 +1,306 @@
+{
+  "manifestVersion": 1,
+  "id": "argocd",
+  "name": "ArgoCD GitOps 交付诊断",
+  "version": "1.0.0",
+  "description": "接入 ArgoCD REST API（Bearer Token），提供 Applications 健康与同步状态巡检、资源树与 Live/Target Diff 漂移分析（Secret 自动脱敏）、同步历史与操作日志追溯以及受控触发 Refresh / Sync 能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:argocd"
+  ],
+  "tools": [
+    {
+      "name": "list_applications",
+      "description": "列出 ArgoCD Applications 的同步状态（Synced / OutOfSync）与健康状态（Healthy / Degraded / Progressing），支持按项目、状态或名称过滤。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "description": "可选：按 ArgoCD AppProject 名称过滤。"
+          },
+          "syncStatus": {
+            "type": "string",
+            "enum": [
+              "Synced",
+              "OutOfSync",
+              "Unknown"
+            ],
+            "description": "可选：按同步状态过滤。"
+          },
+          "healthStatus": {
+            "type": "string",
+            "enum": [
+              "Healthy",
+              "Degraded",
+              "Progressing",
+              "Suspended",
+              "Missing",
+              "Unknown"
+            ],
+            "description": "可选：按健康状态过滤。"
+          },
+          "onlyAbnormal": {
+            "type": "boolean",
+            "description": "是否仅返回非 Synced 或非 Healthy 的异常应用，默认 false。"
+          },
+          "filter": {
+            "type": "string",
+            "description": "可选：按应用名称子串过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最大返回应用数，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_application",
+      "description": "查看单个 ArgoCD Application 的 Git 源配置、目标集群与命名空间、同步/健康状态、异常 Conditions 与资源状态汇总。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ArgoCD Application 名称。"
+          },
+          "appNamespace": {
+            "type": "string",
+            "description": "可选：开启 Apps-in-any-namespace 时的 Application 所在命名空间。"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_resource_tree_diff",
+      "description": "查询指定应用的 Kubernetes 资源树（resource-tree）与托管资源 Live/Target Diff 漂移清单（Secret 差异自动脱敏，仅返回非对称变更摘要）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ArgoCD Application 名称。"
+          },
+          "appNamespace": {
+            "type": "string",
+            "description": "可选：Application 所在命名空间。"
+          },
+          "onlyDrifted": {
+            "type": "boolean",
+            "description": "是否仅列出存在 Diff 漂移的托管资源，默认 true。"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_sync_history",
+      "description": "查看指定应用的部署修订历史（status.history）及最近一次同步操作阶段与资源同步结果日志。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ArgoCD Application 名称。"
+          },
+          "appNamespace": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "最多返回历史修订条数，默认 10。"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "refresh_application",
+      "description": "受控触发指定应用的 Refresh 刷新（normal 或 hard 清缓存），强制 ArgoCD 重新拉取 Git 声明并与集群状态比对。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ArgoCD Application 名称。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "hard"
+            ],
+            "description": "刷新模式：normal（常规对比）或 hard（清除缓存重新生成清单），默认 normal。"
+          },
+          "appNamespace": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sync_application",
+      "description": "受控触发 ArgoCD Application Sync 同步操作：支持 dryRun 预演、指定 revision 或资源子集；非 dryRun 真实同步必须传入与 name 一致的 confirmAppName 二次确认。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Application 名称。"
+          },
+          "confirmAppName": {
+            "type": "string",
+            "description": "二次确认字段：当 dryRun 为 false 时必须与 name 完全一致。"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "是否为演练模式（不真实改动集群），默认 false，建议首次设为 true 预检。"
+          },
+          "prune": {
+            "type": "boolean",
+            "description": "是否清理 Git 中已移除的旧资源，默认 false。"
+          },
+          "revision": {
+            "type": "string",
+            "description": "可选：指定同步的 Git Commit/Tag/Branch。"
+          },
+          "appNamespace": {
+            "type": "string"
+          },
+          "resources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "group": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "namespace": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "description": "可选：仅同步指定 Kubernetes 资源子集。"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "argocd-gitops-workflow",
+      "description": "指导智能体使用 ArgoCD REST API 排查 OutOfSync 漂移、Degraded 降级根因并安全执行 Refresh / Dry-Run Sync。",
+      "content": "# ArgoCD GitOps 排障与受控同步指南\n\n1. **全局巡检异常应用**：先调用 `plugin_argocd__list_applications`（开启 `onlyAbnormal: true`）定位 `OutOfSync`、`Degraded` 或 `Missing` 的应用。\n2. **定位资源树与漂移**：对异常应用调用 `plugin_argocd__get_resource_tree_diff` 与 `plugin_argocd__get_sync_history`，找出引发降级的具体资源节点、Live/Target Diff 漂移字段以及最近一次同步失败的修订号。\n3. **受控刷新与预演同步**：怀疑缓存过期时先调用 `plugin_argocd__refresh_application`；需要执行同步前优先使用 `plugin_argocd__sync_application` 并设置 `dryRun: true` 评估影响面，确认安全后再传入 `confirmAppName` 执行真实同步（谨慎开启 `prune: true`）。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "ArgoCD GitOps",
+      "description": "实时巡检 ArgoCD 应用同步/健康状态、漂移告警与受控交付指引",
+      "icon": "icon.svg",
+      "order": 72,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "ArgoCD GitOps 交付诊断",
+            "subtitle": "连接 ArgoCD REST API 监测 OutOfSync 漂移、资源树健康与同步历史",
+            "tone": "subtle",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "配置 ARGOCD_SERVER 与 ARGOCD_AUTH_TOKEN 后，可一键探测所有 Applications 的健康与同步状态。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "row",
+                "gap": 8,
+                "wrap": true,
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "巡检异常应用",
+                    "variant": "primary",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_argocd__list_applications（onlyAbnormal: true）排查所有 OutOfSync 或 Degraded 状态的 ArgoCD 应用。"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "分析资源树与漂移",
+                    "variant": "quiet",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请使用 ArgoCD 插件检查异常应用的资源树、Live/Target Diff 漂移及最近同步历史日志。"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

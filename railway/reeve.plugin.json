@@ -1,0 +1,244 @@
+{
+  "manifestVersion": 1,
+  "id": "railway",
+  "name": "Railway 云托管",
+  "version": "1.0.0",
+  "description": "接入 Railway GraphQL API 与本地 railway.json / railway.toml 配置，提供项目与服务查询、部署列表监控、构建与运行日志排查（自动脱敏）、环境变量键名核查以及受控重部署能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:railway",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "list_projects",
+      "description": "列出当前 Railway 账号或工作区下的项目及其 Environments 与 Services 摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "可选：按项目名称或描述关键字过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回项目数量上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_services",
+      "description": "查询指定 Railway 项目的 Services 列表与最新部署概览。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Railway 项目 ID（省略时自动尝试读取本地配置或 RAILWAY_PROJECT_ID）。"
+          },
+          "environmentId": {
+            "type": "string",
+            "description": "可选：按指定环境 ID 筛选服务最新部署实例。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_deployments",
+      "description": "查询 Railway 项目、服务或环境下的最近部署记录与状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Railway 项目 ID（省略时尝试从本地配置或 RAILWAY_PROJECT_ID 推导）。"
+          },
+          "serviceId": {
+            "type": "string",
+            "description": "可选：按服务 ID 过滤。"
+          },
+          "environmentId": {
+            "type": "string",
+            "description": "可选：按环境 ID 过滤。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "BUILDING",
+              "CRASHED",
+              "DEPLOYING",
+              "FAILED",
+              "INITIALIZING",
+              "NEEDS_APPROVAL",
+              "QUEUED",
+              "REMOVED",
+              "REMOVING",
+              "SKIPPED",
+              "SLEEPING",
+              "SUCCESS",
+              "WAITING"
+            ],
+            "description": "可选：按部署状态过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 15。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_deployment_logs",
+      "description": "拉取指定 Railway 部署的构建日志（build）或运行日志（deploy），自动对敏感凭据脱敏。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "deploymentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标部署 ID。"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "build",
+              "deploy"
+            ],
+            "description": "日志类型：build（构建日志 buildLogs）或 deploy（运行日志 deploymentLogs），默认 deploy。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最多返回的日志条数，默认 120。"
+          },
+          "filter": {
+            "type": "string",
+            "description": "可选：Railway 日志查询过滤关键字。"
+          }
+        },
+        "required": [
+          "deploymentId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_variables",
+      "description": "只读列出 Railway 项目/环境/服务的环境变量键名列表（严格脱敏，绝不返回明文值）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Railway 项目 ID（省略时尝试从本地配置或 RAILWAY_PROJECT_ID 推导）。"
+          },
+          "environmentId": {
+            "type": "string",
+            "description": "可选：Railway 环境 ID（省略时尝试从本地配置或 RAILWAY_ENVIRONMENT_ID 推导）。"
+          },
+          "serviceId": {
+            "type": "string",
+            "description": "可选：Railway 服务 ID（不传则查询共享环境变量键名）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "trigger_redeploy",
+      "description": "受控触发指定部署的重部署（deploymentRedeploy）或指定服务的最新部署。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "deploymentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "可选：要重新部署的源部署 ID（与 serviceId 二选一）。"
+          },
+          "serviceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "可选：要重新触发最新部署的服务 ID（需配合 environmentId 使用）。"
+          },
+          "environmentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "可选：目标环境 ID（使用 serviceId 触发时必填或由 RAILWAY_ENVIRONMENT_ID 提供）。"
+          },
+          "usePreviousImageTag": {
+            "type": "boolean",
+            "description": "可选：重部署指定 deploymentId 时是否复用先前镜像标签。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "railway-deploy-workflow",
+      "description": "指导智能体安全排查 Railway 项目部署状态、构建/运行日志、环境变量键名与执行受控重部署。",
+      "content": "# Railway 部署排查与运维规范\n\n1. **项目与服务定位**：先调用 `plugin_railway__list_projects` 与 `list_services` 明确目标项目 ID、环境 ID 及各服务当前状态。\n2. **失败部署排障**：调用 `list_deployments` 定位状态为 `FAILED` 或 `CRASHED` 的部署，再通过 `get_deployment_logs`（按需切换 `type: \"build\"` 与 `type: \"deploy\"`）提取脱敏后的报错日志。\n3. **环境变量核验与重部署门禁**：使用 `list_variables` 仅核对键名列表（严禁暴露明文值）；执行 `trigger_redeploy` 前必须向用户确认目标部署或服务与受影响环境。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Railway 部署",
+      "description": "识别本地 Railway 配置并同步云端项目、服务与最近部署状态",
+      "icon": "icon.svg",
+      "order": 52,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Railway 云托管监控",
+            "subtitle": "自动探测本地 railway.json / railway.toml，接入 Railway GraphQL API 排查部署与日志。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请配置环境变量 RAILWAY_TOKEN（或 RAILWAY_API_TOKEN）后使用项目查询与部署排障能力。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "巡检项目与部署状态",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 railway 插件查看当前 Railway 项目、服务列表与最近部署记录，若存在失败部署请提取构建或运行日志定位根因。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

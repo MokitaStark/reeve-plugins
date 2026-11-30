@@ -92,4 +92,21 @@ describe('Reeve S3 兼容对象存储连接器', () => {
     process.env.S3_ENDPOINT = 'http://169.254.169.254';
     await expect(tools.list_buckets()).rejects.toThrow('元数据地址');
   });
+
+  it('纵深拦截各类云元数据、链路本地与 IPv6 映射 SSRF 地址及非法凭据/参数', async () => {
+    process.env.S3_ACCESS_KEY_ID = 'AKIA_TEST';
+    process.env.S3_SECRET_ACCESS_KEY = 'SECRET_TEST';
+    for (const badEndpoint of [
+      'https://169.254.170.2',
+      'https://100.100.100.200',
+      'https://0.0.0.0',
+      'https://[fe80::1]',
+      'https://[::ffff:169.254.169.254]',
+    ]) {
+      process.env.S3_ENDPOINT = badEndpoint;
+      await expect(tools.list_buckets()).rejects.toThrow('元数据地址');
+    }
+    process.env.S3_ENDPOINT = 'http://evil.example.com';
+    await expect(tools.list_buckets()).rejects.toThrow('HTTPS');
+  });
 });

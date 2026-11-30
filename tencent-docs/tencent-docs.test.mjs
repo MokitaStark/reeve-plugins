@@ -795,4 +795,48 @@ describe('Reeve 腾讯文档连接器（双模式授权）', () => {
     expect(out.markdown).toContain('| 模块 | 状态 |');
     expect(out.markdown).toContain('| 腾讯文档 | 已接入 |');
   });
+
+  it('拦截 SSRF 元数据/保留地址、200 非 JSON 响应以及凭据符号链接写入', async () => {
+    process.env.TENCENT_DOCS_CLIENT_ID = 'app_123';
+    process.env.TENCENT_DOCS_ACCESS_TOKEN = 'td_tok_secret';
+    process.env.TENCENT_DOCS_OPEN_ID = 'openid_123';
+    for (const badUrl of [
+      'https://169.254.170.2',
+      'https://100.100.100.200',
+      'https://[fe80::1]',
+      'https://[::ffff:169.254.169.254]',
+    ]) {
+      process.env.TENCENT_DOCS_API_BASE_URL = badUrl;
+      await expect(tools.list_folder({})).rejects.toThrow('元数据地址');
+    }
+
+    const htmlSrv = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>QQ Login</html>');
+    });
+    const htmlBase = await new Promise((resolve) => {
+      htmlSrv.listen(0, '127.0.0.1', () => {
+        servers.push(htmlSrv);
+        resolve(`http://127.0.0.1:${htmlSrv.address().port}`);
+      });
+    });
+    process.env.TENCENT_DOCS_API_BASE_URL = htmlBase;
+    await expect(tools.list_folder({})).rejects.toThrow('非 JSON');
+
+    // 验证 OAuth 凭据路径为悬空符号链接时拒绝落盘
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'reeve-td-out-'));
+    const linkDir = mkdtempSync(path.join(os.tmpdir(), 'reeve-td-link-'));
+    tempDirs.push(outside, linkDir);
+    const danglingTarget = path.join(outside, 'nonexistent-td.json');
+    const symCred = path.join(linkDir, 'tencent-docs.json');
+    symlinkSync(danglingTarget, symCred);
+    process.env.TENCENT_DOCS_CREDENTIALS_FILE = symCred;
+    await expect(
+      tools.start_oauth_login({
+        clientId: 'app_123',
+        clientSecret: 'sec_123',
+        redirectUri: 'https://example.com/cb',
+      }),
+    ).rejects.toThrow('符号链接');
+    expect(existsSync(danglingTarget)).toBe(false);
+  });
 });

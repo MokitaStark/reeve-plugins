@@ -2,8 +2,8 @@
   "manifestVersion": 1,
   "id": "vercel",
   "name": "Vercel 部署连接",
-  "version": "1.1.0",
-  "description": "接入 Vercel REST API 与本地 .vercel/project.json 配置，提供项目查询、部署状态监控、构建日志排查、环境变量元数据检查（自动脱敏）以及受控重部署能力。",
+  "version": "1.2.0",
+  "description": "接入 Vercel REST API 与本地 .vercel/project.json、vercel.json 配置，提供项目与 Cron Jobs 配置概览、部署状态监控、构建日志排查、域名与 DNS/SSL 诊断、Edge Config 列表、脱敏环境变量管理以及受控重部署与 Instant Rollback / Promote 能力。",
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"
@@ -53,6 +53,71 @@
           },
           "teamId": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_project_config",
+      "description": "读取本地 vercel.json 与云端项目配置概览，汇总 Cron Jobs 定时任务、路由规则、Node 版本、构建命令与函数区域。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Vercel 项目 ID 或名称。"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_domains",
+      "description": "诊断项目绑定的所有域名验证状态及 DNS/SSL 配置健康度（识别 misconfigured、验证记录与 CNAME/A 解析建议）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Vercel 项目 ID 或名称。"
+          },
+          "domain": {
+            "type": "string",
+            "description": "可选：仅诊断指定域名。"
+          },
+          "checkDnsConfig": {
+            "type": "boolean",
+            "description": "是否并发检查前 5 个域名的 DNS/SSL 配置，默认 true。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回域名上限，默认 20。"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_edge_configs",
+      "description": "列出当前账号或团队下的 Vercel Edge Config 配置存储及条目数量/体积摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "string",
+            "description": "可选：Vercel Team ID。"
           }
         },
         "additionalProperties": false
@@ -205,6 +270,45 @@
       }
     },
     {
+      "name": "rollback_or_promote_deployment",
+      "description": "受控执行生产环境 Instant Rollback（即时回滚至指定历史部署）或 Promote（提升指定部署为生产版本）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "rollback",
+              "promote"
+            ],
+            "description": "操作类型：rollback（即时回滚）或 promote（提升为生产版本）。"
+          },
+          "deploymentId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标部署 ID。"
+          },
+          "projectId": {
+            "type": "string",
+            "description": "可选：项目 ID 或名称（默认从 .vercel/project.json 推导）。"
+          },
+          "description": {
+            "type": "string",
+            "description": "可选：回滚原因说明（仅 action=rollback 时生效）。"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "deploymentId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "upsert_env_var",
       "description": "在 Vercel 项目中新增或更新环境变量（返回值仅确认键名与目标环境，不回显明文值）。",
       "readOnly": false,
@@ -264,8 +368,8 @@
   "skills": [
     {
       "name": "vercel-deploy-workflow",
-      "description": "指导智能体安全排查 Vercel 部署失败、核对环境变量与执行受控重部署。",
-      "content": "# Vercel 部署排查与协同规范\n\n1. **项目定位**：先调用 `plugin_vercel__get_project` 确认本地 `.vercel/project.json` 绑定的项目、框架与生产域名。\n2. **失败排查**：使用 `list_deployments` 定位状态为 `ERROR` 的部署，再通过 `get_deployment` 与 `get_deployment_events` 读取构建报错日志。\n3. **安全核验**：检查环境变量时调用 `list_env_vars`（仅返回键名与目标环境，不暴露明文密钥）；写入或重部署前向用户确认影响环境。"
+      "description": "指导智能体安全排查 Vercel 部署失败、诊断域名 DNS/SSL、检查 Cron Jobs / Edge Config、核对环境变量与执行受控回滚/提升。",
+      "content": "# Vercel 部署排查与协同规范\n\n1. **项目与配置定位**：先调用 `plugin_vercel__inspect_project_config` 或 `get_project` 核对本地 `.vercel/project.json`、`vercel.json`（Cron Jobs / 路由规则）与云端项目配置。\n2. **部署与域名排障**：使用 `list_deployments` 定位 `ERROR` 部署并通过 `get_deployment_events` 读取脱敏构建日志；域名/证书异常时调用 `inspect_domains` 诊断 DNS 与验证状态；如需查看 Edge Config 调用 `list_edge_configs`。\n3. **安全核验与受控变更**：核查环境变量用 `list_env_vars`（不暴露明文）；执行 `trigger_redeploy`、`rollback_or_promote_deployment` 或 `upsert_env_var` 前务必向用户确认目标部署 ID 与影响环境。"
     }
   ],
   "slots": [
@@ -273,7 +377,7 @@
       "id": "panel",
       "slot": "right_panel",
       "title": "Vercel 部署",
-      "description": "识别本地项目配置并同步最近 Vercel 部署状态与环境概览",
+      "description": "识别本地项目与 vercel.json 配置并同步最近部署与域名健康概览",
       "icon": "icon.svg",
       "order": 19,
       "view": {
@@ -284,12 +388,12 @@
           {
             "type": "card",
             "title": "Vercel 部署监控",
-            "subtitle": "自动读取 .vercel/project.json 并监控云端部署状态与构建日志。",
+            "subtitle": "自动读取 .vercel/project.json 与 vercel.json，监控云端部署、域名 DNS/SSL 与 Cron Jobs。",
             "gap": 8,
             "children": [
               {
                 "type": "text",
-                "text": "请在环境变量中配置 VERCEL_TOKEN 后使用部署状态同步与构建排障能力。",
+                "text": "请在环境变量中配置 VERCEL_TOKEN 后使用部署同步、域名诊断与受控回滚能力。",
                 "size": "sm",
                 "tone": "muted"
               },
@@ -299,7 +403,7 @@
                 "variant": "primary",
                 "action": {
                   "type": "insert_text",
-                  "text": "请调用 vercel 插件查看当前项目最近的部署记录，若存在失败部署请提取构建错误日志分析原因。"
+                  "text": "请调用 vercel 插件查看当前项目最近的部署记录、域名 DNS/SSL 健康度与 Cron 配置，若存在失败部署请提取构建错误日志分析原因。"
                 }
               }
             ]

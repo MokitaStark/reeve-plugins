@@ -1,15 +1,38 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { activate, deactivate, slots, tools } from './index.mjs';
+import {
+  activate,
+  assertSafeProbeUrl,
+  deactivate,
+  extractHtmlMeta,
+  findChromeBinary,
+  formatCdpRemoteArgs,
+  redactProbeText,
+  resolveSafeScreenshotPath,
+  slots,
+  tools,
+} from './index.mjs';
 
 const servers = [];
+const tempDirs = [];
 
-function startMockSite() {
-  const server = http.createServer((_req, res) => {
+function createTempDir(prefix = 'reeve-probe-test-') {
+  const dir = mkdtempSync(path.join(os.tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function startMockSite(customHandler = null) {
+  const server = http.createServer((req, res) => {
+    if (customHandler) {
+      customHandler(req, res);
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end('<!doctype html><html><head><title>Reeve App</title></head><body><h1>Hello</h1></body></html>');
+    res.end('<!doctype html><html><head><title>Reeve App</title><meta name="description" content="Probe Demo"></head><body><h1>Hello Reeve</h1></body></html>');
   });
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
@@ -22,7 +45,12 @@ function startMockSite() {
 afterEach(async () => {
   await deactivate();
   while (servers.length > 0) {
-    await new Promise((r) => servers.pop().close(r));
+    const srv = servers.pop();
+    srv.closeAllConnections?.();
+    await new Promise((r) => srv.close(r));
+  }
+  while (tempDirs.length > 0) {
+    rmSync(tempDirs.pop(), { recursive: true, force: true });
   }
 });
 
@@ -77,5 +105,74 @@ describe('Reeve 浏览器页面探针插件', () => {
       });
     });
     await expect(tools.probe_page({ url: redirUrl })).rejects.toThrow(/云元数据/);
+    await expect(assertSafeProbeUrl('http://100.100.100.200/latest/meta-data/')).rejects.toThrow(/云元数据/);
+    await expect(assertSafeProbeUrl('http://0.0.0.0:8080/')).rejects.toThrow(/云元数据|链路本地/);
+    await expect(assertSafeProbeUrl('https://user:pass@example.com/')).rejects.toThrow(/内嵌凭据/);
   });
+
+  it('支持脱敏输出、HTML Meta 提取、截图路径符号链接防护与真实 CDP 异常/截图捕获', async () => {
+    const source = readFileSync(path.join(import.meta.dir, 'index.mjs'), 'utf8');
+    expect(source).not.toMatch(/\bconsole\.log\s*\(/);
+    expect(source).not.toMatch(/process\.stdout\.write/);
+
+    expect(redactProbeText('Bearer sk-abc123456 ?token=xyz999')).toBe('Bearer *** ?token=***');
+    expect(formatCdpRemoteArgs([{ value: 'boom' }, { description: 'Error: fail' }])).toBe('boom Error: fail');
+    expect(extractHtmlMeta('<title>Demo</title><meta name="description" content="Desc"><h1>Main</h1>')).toEqual({
+      title: 'Demo',
+      metaDescription: 'Desc',
+      h1: 'Main',
+    });
+
+    // 符号链接目录与目标文件覆盖均须拦截
+    const rootDir = createTempDir('reeve-probe-ws-');
+    const outsideDir = createTempDir('reeve-probe-out-');
+    const outsidePng = path.join(outsideDir, 'outside.png');
+    writeFileSync(outsidePng, 'outside');
+    const safeResolved = await resolveSafeScreenshotPath(rootDir, 'home.png');
+    expect(safeResolved.relativePath).toBe(path.join('.reeve', 'screenshots', 'home.png'));
+
+    symlinkSync(outsidePng, path.join(safeResolved.realDir, 'evil.png'));
+    await expect(resolveSafeScreenshotPath(rootDir, 'evil.png')).rejects.toThrow(/符号链接/);
+
+    // 构造会触发 Console 报错、未捕获异常与 404 子请求的测试页面
+    const faultyUrl = await startMockSite((req, res) => {
+      if (req.url === '/missing.js') {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('not found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html><html><head><title>Buggy Page</title><meta name="description" content="Error Probe"></head>
+        <body><h1 id="hero">Buggy</h1>
+        <script src="/missing.js"></script>
+        <script>
+          console.error('Auth failed with Bearer secret_tok_999');
+          setTimeout(() => { throw new Error('uncaught_probe_boom'); }, 10);
+        </script></body></html>`);
+    });
+
+    await activate({ project: { id: 'p1', rootPath: rootDir } });
+    const probed = await tools.probe_page({ url: faultyUrl, waitMs: 250, selector: '#hero' });
+    expect(probed.status).toBe(200);
+    expect(probed.title).toBe('Buggy Page');
+    expect(probed.h1).toBe('Buggy');
+    expect(probed.metaDescription).toBe('Error Probe');
+    expect(typeof probed.loadTimeMs).toBe('number');
+
+    if (findChromeBinary() && probed.probeMode === 'headless-chrome') {
+      expect(probed.selectorMatched).toBe(true);
+      expect(probed.consoleErrors.some((e) => e.text.includes('Auth failed') && !e.text.includes('secret_tok_999'))).toBe(true);
+      expect(probed.pageExceptions.some((e) => e.text.includes('uncaught_probe_boom'))).toBe(true);
+      expect(probed.failedRequests.some((r) => r.status === 404 && r.url.includes('/missing.js'))).toBe(true);
+
+      const shot = await tools.capture_screenshot(
+        { url: faultyUrl, filename: 'buggy.png', width: 800, height: 600, fullPage: true, deviceScaleFactor: 2, waitMs: 100 },
+        { project: { rootPath: rootDir } },
+      );
+      expect(shot.ok).toBe(true);
+      expect(shot.bytes).toBeGreaterThan(100);
+      expect(shot.viewport.fullPage).toBe(true);
+      expect(shot.viewport.deviceScaleFactor).toBe(2);
+    }
+  }, 20_000);
 });

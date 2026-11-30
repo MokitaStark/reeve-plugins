@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="twilightVioletRing" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A78BFA"/>
+      <stop offset="55%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#6D28D9"/>
+    </linearGradient>
+  </defs>
+  <circle cx="12" cy="12" r="9.2" fill="url(#twilightVioletRing)" fill-opacity="0.18" stroke="url(#twilightVioletRing)" stroke-width="1.7"/>
+  <path d="M13.6 6.8A5.4 5.4 0 1 0 17.6 15.5A4.4 4.4 0 0 1 13.6 6.8Z" fill="#8B5CF6" fill-opacity="0.35" stroke="#7C3AED" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M16.2 7.2L16.8 8.7L18.3 9.3L16.8 9.9L16.2 11.4L15.6 9.9L14.1 9.3L15.6 8.7Z" fill="#A78BFA"/>
+  <circle cx="13.8" cy="15.8" r="1" fill="#818CF8"/>
+</svg>

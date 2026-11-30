@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import {
   assertReadOnlySql,
+  discoverLocalSqliteFiles,
+  loadProjectDbConfig,
   maskDsn,
   sanitizeRows,
   stripDsnPassword,
@@ -315,5 +317,87 @@ describe('Reeve Database 插件安全校验与工具集', () => {
     expect(rendered.view.type).toBe('column');
     const probed = await slots.panel.action('probe', {}, { ...ctx, state: rendered.state });
     expect(probed.state.lastProbe.ok).toBe(true);
+  });
+
+  it('拦截 .reeve/database.json 悬空符号链接、符号链接目录读写删、SQLite 悬空软链且无 stdout 污染', async () => {
+    const outsideDir = makeTempDir('reeve-db-outside-');
+    const outsideFile = path.join(outsideDir, 'outside-db.json');
+    const outsideExisting = path.join(outsideDir, 'existing.json');
+    writeFileSync(outsideExisting, '{"keep":true}\n', 'utf8');
+
+    // 场景 1：.reeve/database.json 为指向工作区外不存在目标的悬空符号链接
+    const proj1 = makeTempDir('reeve-db-dangling-');
+    mkdirSync(path.join(proj1, '.reeve'), { recursive: true });
+    symlinkSync(outsideFile, path.join(proj1, '.reeve', 'database.json'));
+    const ctx1 = { project: { id: 'proj-1', rootPath: proj1 } };
+    await activate(ctx1);
+
+    await expect(
+      tools.connect({ dsn: ':memory:', persist: true }, ctx1),
+    ).rejects.toThrow(/安全拦截|符号链接/);
+    expect(existsSync(outsideFile)).toBe(false);
+
+    await expect(
+      tools.connect({ reset: true, persist: true }, ctx1),
+    ).rejects.toThrow(/安全拦截|符号链接/);
+
+    // 场景 2：.reeve 目录本身是指向工作区外的符号链接目录，写/删均被拒绝且外部文件完好
+    const proj2 = makeTempDir('reeve-db-symdir-');
+    writeFileSync(path.join(outsideDir, 'database.json'), '{"defaultProfile":"default","profiles":{}}\n', 'utf8');
+    symlinkSync(outsideDir, path.join(proj2, '.reeve'));
+    const ctx2 = { project: { id: 'proj-2', rootPath: proj2 } };
+    await activate(ctx2);
+
+    const loaded = await loadProjectDbConfig(proj2);
+    expect(loaded).toEqual({ defaultProfile: 'default', profiles: {} });
+
+    await expect(
+      tools.connect({ dsn: ':memory:', persist: true }, ctx2),
+    ).rejects.toThrow(/安全拦截|符号链接/);
+    await expect(
+      tools.connect({ reset: true, persist: true }, ctx2),
+    ).rejects.toThrow(/安全拦截|符号链接/);
+    expect(existsSync(path.join(outsideDir, 'database.json'))).toBe(true);
+    expect(existsSync(outsideExisting)).toBe(true);
+
+    // 场景 3：工作区内悬空符号链接 SQLite 文件不得创建外部数据库，且自动探测跳过符号链接
+    const proj3 = makeTempDir('reeve-db-sym-sqlite-');
+    const outsideNewDb = path.join(outsideDir, 'pwned.db');
+    symlinkSync(outsideNewDb, path.join(proj3, 'evil.db'));
+    const ctx3 = { project: { id: 'proj-3', rootPath: proj3 } };
+    await activate(ctx3);
+
+    expect(await discoverLocalSqliteFiles(proj3)).toEqual([]);
+    await expect(
+      tools.connect({ dsn: 'evil.db' }, ctx3),
+    ).rejects.toThrow(/悬空符号链接|工作区/);
+    expect(existsSync(outsideNewDb)).toBe(false);
+
+    // 场景 4：指向工作区外已存在目录的软链子目录内的 SQLite 路径也被拒绝
+    symlinkSync(outsideDir, path.join(proj3, 'linked-dir'));
+    await expect(
+      tools.connect({ dsn: 'linked-dir/sub/pwned2.db' }, ctx3),
+    ).rejects.toThrow(/工作区/);
+    expect(existsSync(path.join(outsideDir, 'sub', 'pwned2.db'))).toBe(false);
+
+    // 场景 5：正常持久化与安全 reset 清理
+    const normalProj = makeTempDir('reeve-db-normal-reset-');
+    const ctxNormal = { project: { id: 'proj-normal', rootPath: normalProj } };
+    await activate(ctxNormal);
+    const connRes = await tools.connect({ dsn: ':memory:', persist: true }, ctxNormal);
+    expect(connRes.persisted).toBe(true);
+    expect(connRes.configPath).toBe(path.join('.reeve', 'database.json'));
+    expect(existsSync(path.join(normalProj, '.reeve', 'database.json'))).toBe(true);
+
+    const resetRes = await tools.connect({ reset: true, persist: true }, ctxNormal);
+    expect(resetRes.removedConfig).toBe(true);
+    expect(existsSync(path.join(normalProj, '.reeve', 'database.json'))).toBe(false);
+
+    // 场景 6：全部源码文件禁止 stdout 污染
+    for (const file of ['index.mjs', 'client.mjs', 'pg-wire.mjs', 'sqlite-driver.mjs']) {
+      const src = readFileSync(path.join(import.meta.dir, file), 'utf8');
+      expect(src).not.toContain('console.log(');
+      expect(src).not.toContain('process.stdout.write');
+    }
   });
 });

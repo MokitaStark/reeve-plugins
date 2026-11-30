@@ -4,6 +4,7 @@
   "name": "极光翠雾",
   "version": "1.0.0",
   "kind": "theme",
+  "icon": "icon.svg",
   "engines": {
     "reeve": ">=0.1.020"
   },

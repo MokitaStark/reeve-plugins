@@ -49,6 +49,13 @@ export function splitJsonPointer(pointer) {
   return parts;
 }
 
+function parseStrictArrayIndex(seg) {
+  const s = String(seg ?? '');
+  if (!/^(0|[1-9]\d*)$/.test(s)) return -1;
+  const idx = Number(s);
+  return Number.isSafeInteger(idx) ? idx : -1;
+}
+
 export function getByJsonPointer(root, pointer, itemScope = null) {
   const raw = String(pointer || '').trim();
   if (!raw) return undefined;
@@ -58,7 +65,13 @@ export function getByJsonPointer(root, pointer, itemScope = null) {
     for (const seg of segs) {
       if (isForbiddenPointerSegment(seg)) return undefined;
       if (cur == null || typeof cur !== 'object') return undefined;
-      cur = Array.isArray(cur) ? cur[Number(seg)] : Object.hasOwn(cur, seg) ? cur[seg] : undefined;
+      if (Array.isArray(cur)) {
+        const idx = parseStrictArrayIndex(seg);
+        if (idx < 0 || idx >= cur.length) return undefined;
+        cur = cur[idx];
+      } else {
+        cur = Object.hasOwn(cur, seg) ? cur[seg] : undefined;
+      }
     }
     if (cur !== undefined) return cur;
   }
@@ -67,8 +80,8 @@ export function getByJsonPointer(root, pointer, itemScope = null) {
   for (const seg of segs) {
     if (cur == null || typeof cur !== 'object') return undefined;
     if (Array.isArray(cur)) {
-      const idx = Number(seg);
-      if (!Number.isInteger(idx) || idx < 0 || idx >= cur.length) return undefined;
+      const idx = parseStrictArrayIndex(seg);
+      if (idx < 0 || idx >= cur.length) return undefined;
       cur = cur[idx];
     } else if (Object.hasOwn(cur, seg)) {
       cur = cur[seg];
@@ -113,9 +126,9 @@ export function setByJsonPointer(root, pointer, value) {
   for (let i = 0; i < segs.length - 1; i++) {
     const seg = segs[i];
     const nextSeg = segs[i + 1];
-    const nextIsIndex = /^\d+$/.test(nextSeg);
+    const nextIsIndex = /^(0|[1-9]\d*)$/.test(nextSeg);
     if (Array.isArray(cur)) {
-      const idx = Number(seg);
+      const idx = parseStrictArrayIndex(seg);
       assertSafeArrayWriteIndex(cur, idx, seg);
       if (cur[idx] == null || typeof cur[idx] !== 'object') {
         cur[idx] = nextIsIndex ? [] : {};
@@ -131,7 +144,7 @@ export function setByJsonPointer(root, pointer, value) {
   const leaf = segs[segs.length - 1];
   const clonedValue = deepCloneSafe(value);
   if (Array.isArray(cur)) {
-    const idx = leaf === '-' ? cur.length : Number(leaf);
+    const idx = leaf === '-' ? cur.length : parseStrictArrayIndex(leaf);
     assertSafeArrayWriteIndex(cur, idx, leaf);
     cur[idx] = clonedValue;
   } else {
@@ -150,7 +163,9 @@ export function deleteByJsonPointer(root, pointer) {
     const seg = segs[i];
     if (cur == null || typeof cur !== 'object') return base;
     if (Array.isArray(cur)) {
-      cur = cur[Number(seg)];
+      const idx = parseStrictArrayIndex(seg);
+      if (idx < 0 || idx >= cur.length) return base;
+      cur = cur[idx];
     } else if (Object.hasOwn(cur, seg)) {
       cur = cur[seg];
     } else {
@@ -159,8 +174,8 @@ export function deleteByJsonPointer(root, pointer) {
   }
   const leaf = segs[segs.length - 1];
   if (Array.isArray(cur)) {
-    const idx = Number(leaf);
-    if (Number.isInteger(idx) && idx >= 0 && idx < cur.length) {
+    const idx = parseStrictArrayIndex(leaf);
+    if (idx >= 0 && idx < cur.length) {
       cur.splice(idx, 1);
     }
   } else if (cur && typeof cur === 'object' && Object.hasOwn(cur, leaf)) {
@@ -410,8 +425,9 @@ export function normalizeA2UIMessage(rawInput) {
     if (!surfaceId) throw new Error('updateDataModel 缺少 surfaceId');
     const hasDataModel = Object.hasOwn(p, 'dataModel') && p.dataModel && typeof p.dataModel === 'object';
     const path = normalizeJsonPointer(p['@path'] || p.path || '/');
-    const hasValue = Object.hasOwn(p, 'value');
-    const remove = Boolean(p.remove) || (hasValue && p.value === null && path !== '/');
+    const hasValue = Object.hasOwn(p, 'value') && p.value !== undefined;
+    // A2UI v0.9/v1.0：非根路径未提供 value/dataModel 或显式置 null 时表示删除该路径字段
+    const remove = Boolean(p.remove) || (path !== '/' && ((hasValue && p.value === null) || (!hasValue && !hasDataModel)));
     return {
       kind: 'updateDataModel',
       version: declaredVersion || (Object.hasOwn(p, '@path') || rawInput.agent_to_renderer ? 'v1.0' : 'v0.9'),
@@ -501,7 +517,12 @@ export function normalizeA2UIMessage(rawInput) {
 
 function stripMarkdownFences(rawText) {
   const trimmed = String(rawText || '').trim();
-  if (!trimmed.startsWith('```')) return trimmed;
+  if (!trimmed) return '';
+  if (!trimmed.includes('```')) return trimmed;
+  // 若本身以 JSON / SSE 开头且非围栏块，保持原样避免误裁内嵌 Markdown 字符串中的反引号
+  if (!trimmed.startsWith('```') && /^(\{|\[|data:)/.test(trimmed)) {
+    return trimmed;
+  }
   const lines = trimmed.split(/\r?\n/);
   const out = [];
   let inFence = false;
@@ -676,6 +697,49 @@ function detectComponentGraphCycles(surface) {
   return cycles;
 }
 
+const MAX_VALIDATION_REGEXP_LEN = 256;
+
+function collectSurfaceDiagnostics(surface, { strictCatalog = false } = {}) {
+  const errors = [];
+  const warnings = [];
+  if (surface.rootId && surface.components.size > 0 && !surface.components.has(surface.rootId)) {
+    warnings.push(`Surface「${surface.surfaceId}」缺少根组件「${surface.rootId}」`);
+  }
+  for (const comp of surface.components.values()) {
+    if (!KNOWN_COMPONENT_TYPES.has(comp.type)) {
+      const msg = `Surface「${surface.surfaceId}」包含非标准目录组件「${comp.type}」(${comp.id})`;
+      if (strictCatalog) errors.push(msg);
+      else warnings.push(msg);
+    }
+    for (const childId of comp.children) {
+      if (!surface.components.has(childId)) {
+        warnings.push(`组件「${comp.id}」引用了尚未定义的子组件「${childId}」`);
+      }
+    }
+    if (comp.template && comp.template.componentId && !surface.components.has(comp.template.componentId)) {
+      warnings.push(`列表组件「${comp.id}」的模板引用了尚未定义的组件「${comp.template.componentId}」`);
+    }
+    if (comp.type === 'TextField' && typeof comp.props?.validationRegexp === 'string' && comp.props.validationRegexp.trim()) {
+      const pattern = comp.props.validationRegexp.trim();
+      if (pattern.length > MAX_VALIDATION_REGEXP_LEN) {
+        warnings.push(`组件「${comp.id}」的 validationRegexp 超过 ${MAX_VALIDATION_REGEXP_LEN} 字符安全上限`);
+      } else {
+        try {
+          // 仅验证正则语法有效性
+          new RegExp(pattern);
+        } catch {
+          warnings.push(`组件「${comp.id}」的 validationRegexp 语法无效：${pattern}`);
+        }
+      }
+    }
+  }
+  const cycles = detectComponentGraphCycles(surface);
+  for (const cyc of cycles) {
+    errors.push(`Surface「${surface.surfaceId}」存在组件循环引用：${cyc}`);
+  }
+  return { errors, warnings };
+}
+
 /** 仅执行静态解析与结构校验（不修改任何运行时状态）。 */
 export function validateA2UIMessages(input, options = {}) {
   const strictCatalog = Boolean(options.strictCatalog);
@@ -694,25 +758,9 @@ export function validateA2UIMessages(input, options = {}) {
 
   const surfacesPreview = [];
   for (const surface of preview.surfaces.values()) {
-    if (surface.rootId && surface.components.size > 0 && !surface.components.has(surface.rootId)) {
-      warnings.push(`Surface「${surface.surfaceId}」缺少根组件「${surface.rootId}」`);
-    }
-    for (const comp of surface.components.values()) {
-      if (!KNOWN_COMPONENT_TYPES.has(comp.type)) {
-        const msg = `Surface「${surface.surfaceId}」包含非标准目录组件「${comp.type}」(${comp.id})`;
-        if (strictCatalog) errors.push(msg);
-        else warnings.push(msg);
-      }
-      for (const childId of comp.children) {
-        if (!surface.components.has(childId)) {
-          warnings.push(`组件「${comp.id}」引用了尚未定义的子组件「${childId}」`);
-        }
-      }
-    }
-    const cycles = detectComponentGraphCycles(surface);
-    for (const cyc of cycles) {
-      errors.push(`Surface「${surface.surfaceId}」存在组件循环引用：${cyc}`);
-    }
+    const diag = collectSurfaceDiagnostics(surface, { strictCatalog });
+    errors.push(...diag.errors);
+    warnings.push(...diag.warnings);
     surfacesPreview.push({
       surfaceId: surface.surfaceId,
       rootId: surface.rootId,
@@ -846,12 +894,20 @@ export class A2UISurfaceRegistry {
         if (res.surfaceId) affectedSurfaces.add(res.surfaceId);
       }
     }
+    const warnings = [];
+    for (const id of affectedSurfaces) {
+      const surf = this.surfaces.get(id);
+      if (!surf) continue;
+      const diag = collectSurfaceDiagnostics(surf, { strictCatalog: false });
+      warnings.push(...diag.errors, ...diag.warnings);
+    }
     return {
       ok: parseErrors.length === 0,
       detectedVersion,
       appliedCount: applied.length,
       affectedSurfaces: [...affectedSurfaces],
       errors: parseErrors,
+      warnings,
       surfaces: [...affectedSurfaces]
         .filter((id) => this.surfaces.has(id))
         .map((id) => this.summarizeSurface(this.surfaces.get(id))),
@@ -926,21 +982,48 @@ export class A2UISurfaceRegistry {
   resolveActionContext(surfaceId, contextSpec, itemScope = null) {
     const surface = this.getSurface(surfaceId);
     const dataModel = surface ? surface.dataModel : {};
+    const resolveNested = (val, depth = 0) => {
+      if (depth > MAX_RECURSION_DEPTH) {
+        throw new Error('A2UI 上下文嵌套层级超过安全上限');
+      }
+      if (val === null || val === undefined || typeof val !== 'object') {
+        return val;
+      }
+      if (Array.isArray(val)) {
+        return val.map((item) => resolveNested(item, depth + 1));
+      }
+      const hasBindingKey =
+        extractBoundPath(val) !== null ||
+        Object.hasOwn(val, 'literalString') ||
+        Object.hasOwn(val, 'literalNumber') ||
+        Object.hasOwn(val, 'literalBoolean') ||
+        Object.hasOwn(val, 'literalArray') ||
+        Object.hasOwn(val, 'literal');
+      if (hasBindingKey) {
+        return resolveBoundValue(val, dataModel, itemScope, depth + 1);
+      }
+      const out = {};
+      for (const [k, v] of Object.entries(val)) {
+        if (isForbiddenPointerSegment(k)) continue;
+        out[k] = resolveNested(v, depth + 1);
+      }
+      return out;
+    };
+
     const resolved = {};
     if (Array.isArray(contextSpec)) {
       for (const entry of contextSpec) {
         if (!entry || typeof entry !== 'object') continue;
         const key = String(entry.key || '').trim();
         if (!key || isForbiddenPointerSegment(key)) continue;
-        resolved[key] = resolveBoundValue(entry.value ?? entry, dataModel, itemScope);
+        resolved[key] = resolveNested(entry.value ?? entry, 0);
       }
       return resolved;
     }
     if (contextSpec && typeof contextSpec === 'object') {
       for (const [key, val] of Object.entries(contextSpec)) {
         if (isForbiddenPointerSegment(key)) continue;
-        const v = resolveBoundValue(val, dataModel, itemScope);
-        resolved[key] = v !== undefined ? v : deepCloneSafe(val);
+        resolved[key] = resolveNested(val, 0);
       }
     }
     return resolved;
@@ -965,30 +1048,90 @@ export class A2UISurfaceRegistry {
   }
 }
 
+function convertBindingKeySyntax(val, useAtPath, depth = 0) {
+  if (depth > MAX_RECURSION_DEPTH) {
+    throw new Error('A2UI 导出嵌套层级超过安全上限');
+  }
+  if (val === null || val === undefined || typeof val !== 'object') return val;
+  if (Array.isArray(val)) return val.map((item) => convertBindingKeySyntax(item, useAtPath, depth + 1));
+  const out = {};
+  const keys = Object.keys(val);
+  const isBindingObj =
+    keys.length <= 2 &&
+    ((Object.hasOwn(val, '@path') && typeof val['@path'] === 'string') ||
+      (Object.hasOwn(val, 'path') && typeof val.path === 'string' && !Object.hasOwn(val, 'componentId')));
+  for (const [k, v] of Object.entries(val)) {
+    if (isForbiddenPointerSegment(k)) continue;
+    if (isBindingObj && k === '@path' && !useAtPath) {
+      out.path = v;
+    } else if (isBindingObj && k === 'path' && useAtPath) {
+      out['@path'] = v;
+    } else {
+      out[k] = convertBindingKeySyntax(v, useAtPath, depth + 1);
+    }
+  }
+  return out;
+}
+
 function toLegacyV08Component(comp) {
+  const props = convertBindingKeySyntax(deepCloneSafe(comp.props), false);
+  if (Array.isArray(props.children)) {
+    props.children = { explicitList: props.children };
+  }
+  if (props.itemTemplate && typeof props.itemTemplate === 'object') {
+    props.children = {
+      template: {
+        componentId: props.itemTemplate.componentId,
+        dataBinding: props.itemTemplate.path || props.itemTemplate.dataBinding || '',
+      },
+    };
+    delete props.itemTemplate;
+  }
+  if (props.action && typeof props.action === 'object' && props.action.context && !Array.isArray(props.action.context)) {
+    props.action = {
+      ...props.action,
+      context: Object.entries(props.action.context).map(([key, value]) => ({ key, value })),
+    };
+  }
+  const legacyType = comp.type === 'ListView' ? 'List' : comp.type === 'ChoicePicker' ? 'MultipleChoice' : comp.type;
   return {
     id: comp.id,
     ...(typeof comp.weight === 'number' ? { weight: comp.weight } : {}),
     component: {
-      [comp.type]: deepCloneSafe(comp.props),
+      [legacyType]: props,
     },
   };
 }
 
-function toV09Component(comp) {
+function toV09Component(comp, useAtPath = false) {
+  const props = convertBindingKeySyntax(deepCloneSafe(comp.props), useAtPath);
+  if (props.children && !Array.isArray(props.children) && typeof props.children === 'object') {
+    if (Array.isArray(props.children.explicitList)) {
+      props.children = props.children.explicitList;
+    } else if (props.children.template && typeof props.children.template === 'object') {
+      props.itemTemplate = {
+        componentId: props.children.template.componentId,
+        path: props.children.template.dataBinding || props.children.template.path || '',
+      };
+      delete props.children;
+    }
+  }
   return {
     id: comp.id,
     component: comp.type,
     ...(typeof comp.weight === 'number' ? { weight: comp.weight } : {}),
-    ...deepCloneSafe(comp.props),
+    ...props,
   };
 }
 
-function encodeAdjacencyEntries(obj) {
+function encodeAdjacencyEntries(obj, depth = 0) {
+  if (depth > MAX_RECURSION_DEPTH) {
+    throw new Error('A2UI adjacency 导出嵌套层级超过安全上限');
+  }
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return [];
   const entries = [];
   for (const [key, val] of Object.entries(obj)) {
-    if (isForbiddenPointerSegment(key) || val === undefined) continue;
+    if (isForbiddenPointerSegment(key) || val === undefined || val === null) continue;
     if (typeof val === 'string') {
       entries.push({ key, valueString: val });
     } else if (typeof val === 'number') {
@@ -1000,12 +1143,12 @@ function encodeAdjacencyEntries(obj) {
         key,
         valueList: val.map((item) =>
           item && typeof item === 'object' && !Array.isArray(item)
-            ? { valueMap: encodeAdjacencyEntries(item) }
+            ? { valueMap: encodeAdjacencyEntries(item, depth + 1) }
             : { value: item },
         ),
       });
     } else if (val && typeof val === 'object') {
-      entries.push({ key, valueMap: encodeAdjacencyEntries(val) });
+      entries.push({ key, valueMap: encodeAdjacencyEntries(val, depth + 1) });
     }
   }
   return entries;
@@ -1066,7 +1209,7 @@ export function exportSurfaceToJsonl(surface, targetVersion = 'v0.9') {
         agent_to_renderer: {
           updateComponents: {
             surfaceId: surface.surfaceId,
-            components: comps.map(toV09Component),
+            components: comps.map((c) => toV09Component(c, true)),
           },
         },
       }),
@@ -1100,7 +1243,7 @@ export function exportSurfaceToJsonl(surface, targetVersion = 'v0.9') {
         version: 'v0.9',
         updateComponents: {
           surfaceId: surface.surfaceId,
-          components: comps.map(toV09Component),
+          components: comps.map((c) => toV09Component(c, false)),
         },
       }),
     );

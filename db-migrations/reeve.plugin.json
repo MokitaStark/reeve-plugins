@@ -1,0 +1,128 @@
+{
+  "manifestVersion": 1,
+  "id": "db-migrations",
+  "name": "数据库迁移安全审计",
+  "version": "1.0.0",
+  "description": "100% 只读零外部依赖的本地数据库迁移审计插件：自动识别 Prisma / Drizzle / Goose / Flyway / Alembic / TypeORM / Knex / SQL 迁移目录，检测高危锁表与破坏性 DDL、版本序号冲突及回滚脚本覆盖率。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "discover_migrations",
+      "description": "只读扫描项目工作区，自动识别 Prisma / Drizzle / Goose / Flyway / Alembic / TypeORM / Knex / SQL 迁移目录与版本文件清单。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：扫描子目录相对路径，默认为项目根目录。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "audit_ddl_safety",
+      "description": "只读审计迁移脚本中的高危锁表与破坏性 DDL/DML（无 CONCURRENTLY 建删索引、DROP TABLE/COLUMN、TRUNCATE、无默认值 ADD COLUMN NOT NULL、ALTER COLUMN TYPE、无 WHERE 全表 UPDATE/DELETE、RENAME 及未加 NOT VALID 约束）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：指定迁移目录或项目子目录相对路径，默认为自动探测。"
+          },
+          "includeDownFiles": {
+            "type": "boolean",
+            "description": "可选：是否将 *.down.sql 回滚脚本纳入破坏性 DDL 审计，默认 false。"
+          },
+          "maxFindings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最多返回告警条数，默认 150。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "check_migration_sequence",
+      "description": "只读校验数据库迁移版本序号一致性：检测重复版本号、命名格式混用以及 Alembic down_revision 分叉/断链问题。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：指定迁移目录或项目子目录相对路径。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "check_rollback_coverage",
+      "description": "只读统计各迁移框架的回滚脚本覆盖率（up/down 配对、Goose Down 块、Flyway U 脚本、Alembic downgrade、TypeORM/Knex down 方法），并标注高危缺回滚迁移。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：指定迁移目录或项目子目录相对路径。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "迁移安全审计",
+      "description": "离线审计 SQL/ORM 迁移的高危锁表 DDL、版本序号冲突与回滚覆盖率",
+      "icon": "icon.svg",
+      "order": 83,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "children": [
+          {
+            "type": "card",
+            "title": "数据库迁移安全审计",
+            "subtitle": "100% 纯只读零依赖，覆盖 Prisma / Drizzle / Goose / Flyway / Alembic / TypeORM / Knex / SQL。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "button",
+                "label": "执行迁移安全全检",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 plugin_db_migrations__audit_ddl_safety、plugin_db_migrations__check_migration_sequence 与 plugin_db_migrations__check_rollback_coverage 对当前项目数据库迁移做一次上线前安全审计："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "db-migration-safety-audit",
+      "description": "指导智能体在合入或发布数据库迁移前执行零停机 DDL 锁表审计、版本号冲突检查与回滚就绪度评估。",
+      "content": "# 数据库迁移安全审计工作流\n\n1. **上线前零停机 DDL 体检**：新增或修改数据库迁移脚本后，先调用 `plugin_db_migrations__audit_ddl_safety` 拦截 `CREATE/DROP INDEX` 缺 `CONCURRENTLY`、`DROP TABLE/COLUMN`、`TRUNCATE`、无默认值 `ADD COLUMN ... NOT NULL`、`ALTER COLUMN TYPE` 以及无 `WHERE` 的全表 `UPDATE`/`DELETE`。\n2. **版本链防冲突**：调用 `plugin_db_migrations__check_migration_sequence` 排查多人并行开发引入的重复版本号或 Alembic 多 head 分叉。\n3. **回滚能力核查**：调用 `plugin_db_migrations__check_rollback_coverage` 确认关键变更具备可用回滚脚本或扩展-迁移-收缩（Expand-Contract）回退预案。"
+    }
+  ]
+}

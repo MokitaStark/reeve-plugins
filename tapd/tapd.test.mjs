@@ -134,4 +134,41 @@ describe('Reeve 腾讯 TAPD 研发管理连接器', () => {
     expect(okProbe.state.lastProbe.iterations[0].name).toBe('Sprint 12');
     expect(JSON.stringify(okProbe)).not.toContain('tapd_pass_secret');
   });
+
+  it('拦截 SSRF 元数据/保留地址与 200 非 JSON 响应，并兼容 204 空响应', async () => {
+    process.env.TAPD_API_USER = 'tapd_user_1';
+    process.env.TAPD_API_PASSWORD = 'tapd_pass_secret';
+    process.env.TAPD_WORKSPACE_ID = '10104801';
+    for (const badUrl of [
+      'https://169.254.170.2',
+      'https://100.100.100.200',
+      'https://0.0.0.0',
+      'https://[fe80::1]',
+      'https://[::ffff:169.254.169.254]',
+    ]) {
+      process.env.TAPD_API_BASE_URL = badUrl;
+      await expect(tools.list_iterations({})).rejects.toThrow('元数据地址');
+    }
+
+    let mode = 'html';
+    const srv = http.createServer((_req, res) => {
+      if (mode === '204') {
+        res.writeHead(204).end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>Portal Login</html>');
+    });
+    const baseUrl = await new Promise((resolve) => {
+      srv.listen(0, '127.0.0.1', () => {
+        servers.push(srv);
+        resolve(`http://127.0.0.1:${srv.address().port}`);
+      });
+    });
+    process.env.TAPD_API_BASE_URL = baseUrl;
+    await expect(tools.list_iterations({})).rejects.toThrow('非 JSON');
+
+    mode = '204';
+    const empty = await tools.list_iterations({});
+    expect(empty.iterations).toEqual([]);
+  });
 });

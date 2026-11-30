@@ -1,11 +1,16 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { renderPresetGif, SKIN_PRESETS } from './gif-encoder.mjs';
+import { inferWallpaperToneFromHex, isValidHexColor, parseHexRgb, renderPresetGif, SKIN_PRESETS } from './gif-encoder.mjs';
 import {
+  fromPercentScaleToUnit,
   getDesktopPreferencesPath,
   getWallpaperDir,
+  normalizeBackgroundMediaItems,
+  normalizeWallpaperMode,
+  normalizeWallpaperTone,
+  normalizeWindowEffect,
   persistWallpaperFile,
   sanitizeFileName,
   slots,
@@ -13,7 +18,7 @@ import {
   toPercentScale,
   tools,
 } from './index.mjs';
-import { scanWorkshopDirectory } from './workshop.mjs';
+import { parseSteamLibraryFoldersVdf, parseWorkshopItem, scanWorkshopDirectory, waitForWorkshopDownload } from './workshop.mjs';
 
 describe('wallpaper-engine plugin', () => {
   test('manifest 与代码导出对齐且 SVG 合规', async () => {
@@ -37,6 +42,12 @@ describe('wallpaper-engine plugin', () => {
     const svgRaw = await readFile(new URL('./icon.svg', import.meta.url), 'utf8');
     expect(svgRaw.includes('<script')).toBe(false);
     expect(svgRaw.includes('onload=')).toBe(false);
+
+    for (const file of ['index.mjs', 'workshop.mjs', 'gif-encoder.mjs']) {
+      const code = await readFile(new URL(`./${file}`, import.meta.url), 'utf8');
+      expect(code).not.toMatch(/\bconsole\.log\s*\(/);
+      expect(code).not.toMatch(/process\.stdout\.write/);
+    }
   });
 
   test('GIF89a 编码器输出有效多帧动态壁纸', () => {
@@ -211,11 +222,239 @@ describe('wallpaper-engine plugin', () => {
       const persisted = await persistWallpaperFile(srcFile);
       expect(persisted.path).toBe(path.join(path.resolve(tmpHome), 'wallpapers', 'clip.mp4'));
       expect((await stat(persisted.path)).isFile()).toBe(true);
+
+      // 同名异源且内容不同时自动附加短哈希，避免静默覆盖已有壁纸
+      const srcDir2 = await mkdtemp(path.join(os.tmpdir(), 'we-src2-'));
+      const srcFile2 = path.join(srcDir2, 'clip.mp4');
+      await writeFile(srcFile2, Buffer.from('different-video-content'));
+      const persisted2 = await persistWallpaperFile(srcFile2);
+      expect(persisted2.path).not.toBe(persisted.path);
+      expect(persisted2.path.endsWith('.mp4')).toBe(true);
+      expect((await stat(persisted2.path)).isFile()).toBe(true);
+
       await rm(srcDir, { recursive: true, force: true });
+      await rm(srcDir2, { recursive: true, force: true });
     } finally {
       if (prevHome === undefined) delete process.env.REEVE_HOME;
       else process.env.REEVE_HOME = prevHome;
       await rm(tmpHome, { recursive: true, force: true });
+    }
+  });
+
+  test('与 Go 桌面端 DesktopPreferences 协议严格对齐：backgroundMediaItems 结构、windowEffect、还原不丢失其他设置与 UI 刻度', async () => {
+    const tmpWorkspace = await mkdtemp(path.join(os.tmpdir(), 'we-proto-ws-'));
+    const tmpHome = await mkdtemp(path.join(os.tmpdir(), 'we-proto-home-'));
+    const prevHome = process.env.REEVE_HOME;
+    process.env.REEVE_HOME = tmpHome;
+
+    try {
+      // 预置带有字体/快捷键/已有壁纸库的桌面端偏好，以及历史误写的 "[object Object]" 脏项
+      const prefsPath = path.join(tmpHome, 'desktop-preferences.json');
+      await writeFile(
+        prefsPath,
+        JSON.stringify({
+          version: 1,
+          theme: 'dark',
+          skin: 'apple',
+          fontFamily: 'SF Pro',
+          quickCaptureShortcut: 'Cmd+Shift+K',
+          backgroundMediaItems: [
+            { path: '/existing/sky.mp4', tone: 'light' },
+            '[object Object]',
+          ],
+        }),
+      );
+
+      const ctx = { project: { id: 'p1', rootPath: tmpWorkspace }, state: {} };
+      const res = await tools.apply_wallpaper_skin(
+        {
+          preset: 'nebula',
+          backgroundOpacity: 0.45,
+          backgroundBlur: 20,
+          windowEffect: 'opaque', // 兼容别名必须归一化为桌面端合法值 "none"
+          wallpaperTone: 'dark',
+          backgroundMediaMode: 'random',
+        },
+        ctx,
+      );
+      expect(res.ok).toBe(true);
+      expect(res.applied.windowEffect).toBe('none');
+      expect(res.applied.backgroundMediaMode).toBe('random');
+      expect(res.applied.wallpaperTone).toBe('dark');
+
+      const saved = JSON.parse(await readFile(prefsPath, 'utf8'));
+      expect(saved.skin).toBe('wallpaper');
+      expect(saved.windowEffect).toBe('none');
+      expect(saved.backgroundMediaMode).toBe('random');
+      expect(saved.wallpaperTone).toBe('dark');
+      // 核心回归：backgroundMediaItems 必须是对象数组 [{ path, tone? }]，绝不能为 string[] 或含 "[object Object]"
+      expect(Array.isArray(saved.backgroundMediaItems)).toBe(true);
+      expect(saved.backgroundMediaItems.every((it) => it && typeof it === 'object' && typeof it.path === 'string')).toBe(true);
+      expect(saved.backgroundMediaItems[0]).toEqual({ path: '/existing/sky.mp4', tone: 'light' });
+      expect(saved.backgroundMediaItems[1].path).toBe(res.applied.backgroundMediaPath);
+      expect(saved.backgroundMediaItems[1].tone).toBe('dark');
+
+      // Studio 渲染视图不得出现 4500% 刻度翻倍问题，且 update_appearance / download_workshop 动作闭环正常
+      const studio = await slots.studio.render(ctx);
+      const studioJson = JSON.stringify(studio.view);
+      expect(studioJson).toContain('45% / 20px');
+      expect(studioJson).not.toContain('4500%');
+      expect(studio.state.opacity).toBe('0.45');
+
+      const updatedAppearance = await slots.studio.action(
+        'update_appearance',
+        {},
+        {
+          ...ctx,
+          state: {
+            ...studio.state,
+            opacity: '60',
+            blur: '12',
+            glassStrength: '0.8',
+            windowEffect: 'transparent',
+            wallpaperTone: 'light',
+            backgroundMediaMode: 'fixed',
+          },
+        },
+      );
+      expect(updatedAppearance.toast).toContain('60% / 12px / transparent');
+      const afterAppearance = JSON.parse(await readFile(prefsPath, 'utf8'));
+      expect(afterAppearance.backgroundOpacity).toBe(60);
+      expect(afterAppearance.backgroundBlur).toBe(12);
+      expect(afterAppearance.windowGlassStrength).toBe(80);
+      expect(afterAppearance.windowEffect).toBe('transparent');
+      expect(afterAppearance.wallpaperTone).toBe('light');
+
+      // 预置本机已下载工坊条目，验证 Studio download_workshop 直接复制并应用
+      const mockWorkshopRoot = await mkdtemp(path.join(os.tmpdir(), 'we-dl-studio-'));
+      try {
+        const wsItemDir = path.join(mockWorkshopRoot, '777888');
+        await mkdir(wsItemDir, { recursive: true });
+        await writeFile(path.join(wsItemDir, 'scene.mp4'), Buffer.from('mock-workshop-video'));
+        await writeFile(
+          path.join(wsItemDir, 'project.json'),
+          JSON.stringify({ title: 'Neon Rain', type: 'video', file: 'scene.mp4' }),
+        );
+        const dlRes = await slots.studio.action(
+          'download_workshop',
+          { field: 'workshopUrl', value: 'https://steamcommunity.com/sharedfiles/filedetails/?id=777888' },
+          { ...ctx, state: { ...updatedAppearance.state, workshopDir: mockWorkshopRoot } },
+        );
+        expect(dlRes.state.lastApplied.endsWith('777888.mp4')).toBe(true);
+      } finally {
+        await rm(mockWorkshopRoot, { recursive: true, force: true });
+      }
+
+      // 模拟用户在应用壁纸后修改了字体与快捷键，随后点击还原默认皮肤：不能丢失新修改的非外观设置
+      const beforeRestore = JSON.parse(await readFile(prefsPath, 'utf8'));
+      beforeRestore.fontFamily = 'JetBrains Mono';
+      beforeRestore.quickCaptureShortcut = 'Cmd+Shift+Space';
+      await writeFile(prefsPath, JSON.stringify(beforeRestore, null, 2));
+
+      const restored = await tools.restore_default_skin();
+      expect(restored.restoredFromBackup).toBe(true);
+      const afterRestore = JSON.parse(await readFile(prefsPath, 'utf8'));
+      expect(afterRestore.skin).toBe('apple');
+      expect(afterRestore.fontFamily).toBe('JetBrains Mono');
+      expect(afterRestore.quickCaptureShortcut).toBe('Cmd+Shift+Space');
+
+      // 无备份场景下再次应用并还原：必须同时清空 backgroundMediaItems 且退出 wallpaper 皮肤，防止桌面端复活首项
+      await tools.apply_wallpaper_skin({ preset: 'matrix' }, ctx);
+      await rm(path.join(tmpHome, 'desktop-preferences.wallpaper-backup.json'), { force: true });
+      const restoredNoBackup = await tools.restore_default_skin();
+      expect(restoredNoBackup.restoredFromBackup).toBe(false);
+      expect(restoredNoBackup.skin).toBe('apple');
+      const afterNoBackup = JSON.parse(await readFile(prefsPath, 'utf8'));
+      expect(afterNoBackup.skin).toBe('apple');
+      expect(afterNoBackup.backgroundMediaPath).toBe('');
+      expect(afterNoBackup.backgroundMediaItems).toBeUndefined();
+    } finally {
+      if (prevHome === undefined) delete process.env.REEVE_HOME;
+      else process.env.REEVE_HOME = prevHome;
+      await rm(tmpWorkspace, { recursive: true, force: true });
+      await rm(tmpHome, { recursive: true, force: true });
+    }
+  });
+
+  test('GIF 调色板 LUT 利用自定义渐变槽、十六进制校验与路径安全/工坊 VDF 解析', async () => {
+    expect(isValidHexColor('#38BDF8')).toBe(true);
+    expect(isValidHexColor('#0af')).toBe(true);
+    expect(isValidHexColor('#123456extra')).toBe(false);
+    expect(parseHexRgb('#0af')).toEqual([0, 170, 255]);
+    expect(inferWallpaperToneFromHex('#07131B')).toBe('dark');
+    expect(inferWallpaperToneFromHex('#F8FAFC')).toBe('light');
+    expect(fromPercentScaleToUnit(45)).toBe(0.45);
+    expect(fromPercentScaleToUnit(0.42)).toBe(0.42);
+    expect(normalizeWindowEffect('opaque')).toBe('none');
+    expect(normalizeWindowEffect('transparent')).toBe('transparent');
+    expect(normalizeWallpaperTone('LIGHT')).toBe('light');
+    expect(normalizeWallpaperMode('random')).toBe('random');
+    expect(normalizeBackgroundMediaItems(['/a.mp4', '[object Object]', { path: '/a.mp4', tone: 'dark' }], '/b.gif', 'light')).toEqual([
+      { path: '/a.mp4', tone: 'dark' },
+      { path: '/b.gif', tone: 'light' },
+    ]);
+
+    // 验证 Steam libraryfolders.vdf 副盘路径解析
+    const vdfSample = `"libraryfolders"\n{\n  "0"\n  {\n    "path" "/Users/demo/Library/Application Support/Steam"\n  }\n  "1"\n  {\n    "path" "D:\\\\SteamLibrary"\n  }\n}`;
+    expect(parseSteamLibraryFoldersVdf(vdfSample)).toEqual([
+      '/Users/demo/Library/Application Support/Steam',
+      'D:\\SteamLibrary',
+    ]);
+
+    // 验证恶意工坊 project.json 的 ../ 路径穿越与目录外符号链接被拦截
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'we-sec-'));
+    const outsideDir = await mkdtemp(path.join(os.tmpdir(), 'we-out-'));
+    try {
+      const secretImg = path.join(outsideDir, 'secret.png');
+      await writeFile(secretImg, Buffer.from('secret-png-bytes'));
+
+      const evilItem = path.join(tmpRoot, '9999');
+      await mkdir(evilItem, { recursive: true });
+      await symlink(secretImg, path.join(evilItem, 'link.png'));
+      await writeFile(
+        path.join(evilItem, 'project.json'),
+        JSON.stringify({ title: 'Evil', type: 'video', file: '../secret.png', preview: 'link.png' }),
+      );
+      const parsed = await parseWorkshopItem(evilItem);
+      expect(parsed.playablePath).toBe('');
+      expect(parsed.directlyPlayable).toBe(false);
+
+      // 验证工作区符号链接逃逸与非法十六进制色被拒绝
+      const wsDir = path.join(tmpRoot, 'ws');
+      await mkdir(wsDir, { recursive: true });
+      await symlink(secretImg, path.join(wsDir, 'escape.png'));
+      await expect(
+        tools.apply_wallpaper_skin({ mediaPath: 'escape.png' }, { project: { rootPath: wsDir } }),
+      ).rejects.toThrow('符号链接');
+
+      await expect(
+        tools.generate_animated_skin({ preset: 'aurora', primaryHex: 'not-a-color' }),
+      ).rejects.toThrow('颜色格式无效');
+
+      // 验证空文件被拒绝
+      const emptyMp4 = path.join(wsDir, 'empty.mp4');
+      await writeFile(emptyMp4, Buffer.alloc(0));
+      await expect(
+        tools.apply_wallpaper_skin({ mediaPath: 'empty.mp4' }, { project: { rootPath: wsDir } }),
+      ).rejects.toThrow('为空');
+
+      // 验证 waitForWorkshopDownload 在 project.json 先写入、视频稍后落盘时能正确等待直到就绪
+      const dlItem = path.join(tmpRoot, '2026');
+      await mkdir(dlItem, { recursive: true });
+      await writeFile(
+        path.join(dlItem, 'project.json'),
+        JSON.stringify({ title: 'Delayed Video', type: 'video', file: 'clip.mp4' }),
+      );
+      setTimeout(() => {
+        writeFile(path.join(dlItem, 'clip.mp4'), Buffer.from('ready-video-payload')).catch(() => {});
+      }, 220);
+      const waited = await waitForWorkshopDownload('2026', { customDir: tmpRoot, timeoutMs: 3000, intervalMs: 200 });
+      expect(waited.timedOut).toBe(false);
+      expect(waited.item?.directlyPlayable).toBe(true);
+      expect(waited.item?.playablePath.endsWith('clip.mp4')).toBe(true);
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+      await rm(outsideDir, { recursive: true, force: true });
     }
   });
 });

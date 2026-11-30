@@ -1,7 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M5.5 17.5h9.5a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 5.7 9.2 3.8 3.8 0 0 0 5.5 17.5Z" fill="currentColor" fill-opacity="0.14" />
-  <line x1="17.5" y1="7" x2="21" y2="5" />
-  <line x1="18.8" y1="11" x2="22" y2="11" />
-  <line x1="18.2" y1="15.2" x2="21.2" y2="17" />
-  <circle cx="21.3" cy="4.8" r="0.9" fill="currentColor" />
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="cfCloud" x1="3" y1="6" x2="19" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBAD41"/>
+      <stop offset="100%" stop-color="#F38020"/>
+    </linearGradient>
+  </defs>
+  <path d="M5.4 17.4H15.2A3.4 3.4 0 0 0 15.6 10.6A4.9 4.9 0 0 0 6.2 9.1A3.7 3.7 0 0 0 5.4 17.4Z" fill="url(#cfCloud)" fill-opacity="0.26" stroke="#F38020" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="17.8" y1="7.4" x2="21.2" y2="5.4" stroke="#FBAD41" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="19" y1="11.6" x2="21.8" y2="11.6" stroke="#F38020" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="18.4" y1="15.6" x2="21.2" y2="17.2" stroke="#FBAD41" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="21.2" cy="5.4" r="1" fill="#FBAD41"/>
 </svg>

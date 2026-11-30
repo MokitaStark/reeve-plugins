@@ -4,6 +4,7 @@
   "name": "碧海青澜",
   "version": "1.0.0",
   "kind": "theme",
+  "icon": "icon.svg",
   "engines": {
     "reeve": ">=0.1.020"
   },

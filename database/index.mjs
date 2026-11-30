@@ -1,4 +1,3 @@
-import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import {
   assertReadOnlySql,
@@ -8,6 +7,7 @@ import {
   executeWriteStatement,
   loadProjectDbConfig,
   parseTableRef,
+  removeProjectDbConfig,
   resolveDbTarget,
   saveProjectDbProfile,
 } from './client.mjs';
@@ -113,8 +113,7 @@ export const tools = {
       sessionProfiles.delete(profileName);
       let removedConfig = false;
       if (args.persist && root) {
-        await rm(path.join(root, '.reeve', 'database.json'), { force: true });
-        removedConfig = true;
+        removedConfig = await removeProjectDbConfig(root);
       }
       const next = await tools.status({}, ctx);
       return { reset: true, removedConfig, ...next };
@@ -158,7 +157,7 @@ export const tools = {
       profile: profileName,
       version,
       persisted: Boolean(savedPath),
-      configPath: savedPath ? path.relative(root, savedPath) : '',
+      configPath: savedPath ? path.join('.reeve', 'database.json') : '',
       passwordPersisted: false,
     };
   },

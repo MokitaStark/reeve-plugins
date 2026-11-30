@@ -1,0 +1,247 @@
+{
+  "manifestVersion": 1,
+  "id": "tencent-cloud",
+  "name": "腾讯云诊断连接",
+  "version": "1.0.0",
+  "description": "零依赖原生腾讯云 TC3-HMAC-SHA256 签名实现，提供 STS 账号配置自检、云函数 SCF 列表、日志服务 CLS 日志检索、CVM 云服务器实例状态查询与 DNSPod 域名解析诊断能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:tencent-cloud"
+  ],
+  "tools": [
+    {
+      "name": "account_self_check",
+      "description": "调用腾讯云 STS GetCallerIdentity 校验当前 SecretId / SecretKey / 临时 Token 与主账号归属。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "可选：腾讯云地域（默认读取 TENCENTCLOUD_REGION / QCLOUD_REGION，缺省 ap-guangzhou）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_scf_functions",
+      "description": "只读列出腾讯云云函数 SCF 列表、运行时、状态与更新时间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "可选：地域（如 ap-guangzhou、ap-shanghai）。"
+          },
+          "namespace": {
+            "type": "string",
+            "description": "可选：SCF 命名空间，默认 default。"
+          },
+          "searchKey": {
+            "type": "string",
+            "description": "可选：函数名关键词过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回数量上限，默认 20。"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "偏移量，默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_cls_logs",
+      "description": "按 TopicId、检索语句与时间范围只读查询腾讯云日志服务 CLS 日志（自动脱敏凭据片段）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topicId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "CLS 日志主题 TopicId。"
+          },
+          "query": {
+            "type": "string",
+            "description": "可选：CLS 检索语法（如 level:ERROR 或关键词，默认空字符串匹配全部）。"
+          },
+          "fromMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：起始毫秒时间戳（默认近 15 分钟）。"
+          },
+          "toMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：结束毫秒时间戳（默认当前时间）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "最大返回日志条数，默认 30。"
+          },
+          "sort": {
+            "type": "string",
+            "enum": [
+              "desc",
+              "asc"
+            ],
+            "description": "按时间排序方向，默认 desc。"
+          },
+          "region": {
+            "type": "string",
+            "description": "可选：地域。"
+          }
+        },
+        "required": [
+          "topicId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "describe_cvm_instances",
+      "description": "只读查询腾讯云 CVM 云服务器实例状态、机型配置、可用区、内外网 IP 与到期时间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "可选：地域。"
+          },
+          "instanceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：CVM 实例 ID 列表（如 ins-xxxxxxxx）。"
+          },
+          "zone": {
+            "type": "string",
+            "description": "可选：可用区过滤（如 ap-guangzhou-3）。"
+          },
+          "instanceName": {
+            "type": "string",
+            "description": "可选：实例名称过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "偏移量，默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "diagnose_dnspod_records",
+      "description": "只读诊断腾讯云 DNSPod 域名列表与解析记录；传入 domain 时查询该域名解析记录，省略时列出账号域名。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "description": "可选：目标主域名（如 example.com）；省略时查询域名列表。"
+          },
+          "subdomain": {
+            "type": "string",
+            "description": "可选：主机记录过滤（如 api、@）。"
+          },
+          "recordType": {
+            "type": "string",
+            "description": "可选：记录类型（如 A / AAAA / CNAME / TXT / MX）。"
+          },
+          "keyword": {
+            "type": "string",
+            "description": "可选：域名或解析值关键词过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "偏移量，默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "tencent-cloud-diagnostics",
+      "description": "指导智能体安全排查腾讯云账号身份、云函数 SCF、日志服务 CLS、CVM 云服务器与 DNSPod 解析记录。",
+      "content": "# 腾讯云只读诊断指南\n\n1. **账号与地域自检**：先调用 `plugin_tencent_cloud__account_self_check` 验证 `TENCENTCLOUD_SECRET_ID` / `TENCENTCLOUD_SECRET_KEY` 有效性与默认地域。\n2. **函数与日志排查**：使用 `list_scf_functions` 核查云函数状态与运行时；使用 `search_cls_logs` 按 `topicId` 与检索语句提取近 15 分钟异常日志。\n3. **主机与解析诊断**：使用 `describe_cvm_instances` 检查实例状态与内外网 IP，配合 `diagnose_dnspod_records` 核对域名解析指向与记录启用状态。\n4. **安全约定**：所有工具均为只读诊断；严禁在任何回复中输出明文 SecretKey、临时 Token 或 TC3 签名值。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "腾讯云诊断",
+      "description": "零依赖 TC3-HMAC-SHA256 自检账号身份并排查 SCF、CLS、CVM 与 DNSPod",
+      "icon": "icon.svg",
+      "order": 76,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "腾讯云诊断工作台",
+            "subtitle": "零依赖 TC3-HMAC-SHA256 签名，覆盖 STS、SCF、CLS、CVM 与 DNSPod 只读诊断。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请配置环境变量 TENCENTCLOUD_SECRET_ID 与 TENCENTCLOUD_SECRET_KEY（可选 TENCENTCLOUD_REGION）后按需自检。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "巡检腾讯云账号与核心资源",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请使用 tencent-cloud 插件先调用 account_self_check 校验账号，再汇总 CVM 实例、SCF 云函数与 DNSPod 解析状态。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

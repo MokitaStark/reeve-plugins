@@ -1,4 +1,10 @@
-<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <circle cx="12" cy="12" r="9" stroke="#6366F1" stroke-width="1.8"/>
-  <path d="M8.5 7.8V13.4C8.5 15.3 10 16.6 12 16.6C14 16.6 15.5 15.3 15.5 13.4V7.8" stroke="#38BDF8" stroke-width="2" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="unrealRing" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+  </defs>
+  <circle cx="12" cy="12" r="9.2" fill="url(#unrealRing)" fill-opacity="0.14" stroke="url(#unrealRing)" stroke-width="1.7"/>
+  <path d="M7.8 8.4L9.4 7.4V13.8C9.4 15.1 10.4 15.9 11.6 15.9C12.7 15.9 13.7 15.1 14.3 14.2V8.2L15.8 7.4V15.4L16.8 16L14.5 17.2L13.6 15.9C12.9 16.7 11.9 17.2 10.7 17.2C8.9 17.2 7.8 15.8 7.8 13.8V8.4Z" fill="url(#unrealRing)" fill-opacity="0.34" stroke="#6366F1" stroke-width="1.5" stroke-linejoin="round"/>
 </svg>

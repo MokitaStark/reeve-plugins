@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -10,6 +10,7 @@ import {
   parseUnityEditorLog,
   parseUnityYamlScene,
   resolveInsideWorkspace,
+  saveProjectUnityConfig,
 } from './client.mjs';
 import { activate, deactivate, slots, tools } from './index.mjs';
 
@@ -319,5 +320,18 @@ exit 0
     const warnProbe = await slots.panel.action('probe', {}, ctx);
     expect(warnProbe.badgeText).toBe('发现告警');
     expect(warnProbe.state.lastProbe.lintIssueCount).toBeGreaterThan(0);
+  });
+
+  it('拦截 .reeve/unity.json 悬空符号链接写入逃逸', async () => {
+    const ws = mkdtempSync(path.join(os.tmpdir(), 'reeve-unity-sym-ws-'));
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'reeve-unity-sym-out-'));
+    tempDirs.push(ws, outside);
+    mkdirSync(path.join(ws, '.reeve'), { recursive: true });
+    const danglingTarget = path.join(outside, 'nonexistent-unity.json');
+    symlinkSync(danglingTarget, path.join(ws, '.reeve', 'unity.json'));
+
+    expect(() => resolveInsideWorkspace(ws, '.reeve/unity.json')).toThrow('符号链接');
+    await expect(saveProjectUnityConfig(ws, { projectSubDir: 'game' })).rejects.toThrow('符号链接');
+    expect(existsSync(danglingTarget)).toBe(false);
   });
 });

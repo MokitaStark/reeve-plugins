@@ -182,4 +182,40 @@ describe('Reeve Jira 与 Confluence 协同连接器', () => {
     expect(okProbe.state.lastProbe.displayName).toBe('研发工程师');
     expect(JSON.stringify(okProbe)).not.toContain('tok_atl_secret');
   });
+
+  it('拦截 SSRF 元数据/保留地址与 200 非 JSON 响应，并兼容 204 空响应', async () => {
+    process.env.ATLASSIAN_EMAIL = 'dev@example.com';
+    process.env.ATLASSIAN_API_TOKEN = 'tok_atl_secret';
+    for (const badUrl of [
+      'https://169.254.170.2',
+      'https://100.100.100.200',
+      'https://0.0.0.0',
+      'https://[fe80::1]',
+      'https://[::ffff:169.254.169.254]',
+    ]) {
+      process.env.ATLASSIAN_BASE_URL = badUrl;
+      await expect(tools.search_jira_issues({ jql: 'project = DEMO' })).rejects.toThrow('元数据地址');
+    }
+
+    let mode = 'html';
+    const srv = http.createServer((_req, res) => {
+      if (mode === '204') {
+        res.writeHead(204).end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>SSO Login</html>');
+    });
+    const baseUrl = await new Promise((resolve) => {
+      srv.listen(0, '127.0.0.1', () => {
+        servers.push(srv);
+        resolve(`http://127.0.0.1:${srv.address().port}`);
+      });
+    });
+    process.env.ATLASSIAN_BASE_URL = baseUrl;
+    await expect(tools.search_jira_issues({ jql: 'project = DEMO' })).rejects.toThrow('非 JSON');
+
+    mode = '204';
+    const empty = await tools.search_jira_issues({ jql: 'project = DEMO' });
+    expect(empty.issues).toEqual([]);
+  });
 });

@@ -1,15 +1,32 @@
 # Reeve 浏览器页面探针插件
 
-用于验证本地或线上 Web 页面的 HTTP 可达性、渲染标题与基础异常；若本机安装有 Chrome/Chromium（或通过 `CHROME_PATH` 指定），自动启用无头渲染 DOM 采集与页面截图。
+零外部依赖的本地与线上 Web 页面诊断探针：自动检测本机 Chrome/Chromium/Edge（或通过 `CHROME_PATH` 指定）并经原生 CDP 采集 DOM、Console 报错、未捕获 JS 异常与失败网络请求；未安装浏览器时平滑降级为有界 HTTP + HTML 诊断。
 
-## 工具清单
+## 核心能力
 
-- `probe_page`（只读）：探测页面 HTTP 状态、标题、DOM 长度与 Console 异常。
-- `capture_screenshot`：截取页面 PNG 并保存至项目 `.reeve/screenshots/` 目录。
+- **真实 CDP 诊断采集**：启用 `Runtime` / `Log` / `Network` 监听，真实捕获并脱敏输出 `consoleErrors`、`pageExceptions`（含源码位置）、`failedRequests`（4xx/5xx 与网络加载失败），以及 `title`、`h1`、`metaDescription`、`domLength`、`loadTimeMs` 与可选 `selectorMatched`。
+- **可控无头截图**：`capture_screenshot` 支持自定义视口尺寸、`deviceScaleFactor`、`fullPage`（整页截图）与 `waitMs` 渲染稳定等待，安全落盘至项目 `.reeve/screenshots/`。
+- **纵深安全防护**：
+  - 逐跳手动跟随重定向并校验 DNS 解析与目标主机，阻断云元数据（`169.254.0.0/16`、`100.100.100.200`、`fd00:ec2::254`、`metadata.google.internal`）、未指定地址（`0.0.0.0`、`::`）、IPv6 链路本地与映射地址；
+  - CDP 启用 `Fetch.enable` 拦截子资源/iframe 跳转 SSRF，默认不启用 `--no-sandbox`（仅 `REEVE_ALLOW_CHROME_NO_SANDBOX=1` 显式开启）；
+  - 截图输出目录与目标文件均执行 `lstat` + `realpath` 校验，阻断符号链接越界覆盖；
+  - 控制台/异常/URL 输出自动脱敏 `Bearer`、`Basic`、`token`、`api_key` 等敏感片段。
 
-## 原生侧栏面板（Plugin Slots）
+## 工具清单（2 个）
 
-启用插件后，桌面端顶栏右侧工具区会自动挂载 **「页面探针」**（`right_panel` 插槽）：
+| 工具名 | 只读门禁 | 说明 |
+| --- | --- | --- |
+| `probe_page` | `readOnly: true` | 探测目标 URL 的 HTTP 状态、加载耗时、DOM/Meta 摘要、Console 报错、JS 异常与失败网络请求（支持 `waitMs` / `selector` / `timeoutMs`） |
+| `capture_screenshot` | `readOnly: false` | 使用无头 Chrome/Chromium 截取 PNG 并安全保存至 `.reeve/screenshots/`（支持 `width` / `height` / `deviceScaleFactor` / `fullPage` / `waitMs` / `timeoutMs`） |
 
-- **零阻塞即时概览**：打开面板即可查看本地工程配置与环境就绪状态，不会在后台静默发起外部阻塞请求。
-- **按需一键诊断**：点击面板内的主操作按钮即可实时拉取最新状态摘要，并通过底部快捷指令一键将专业排查提示词填入对话输入框。
+## 原生侧栏面板（`right_panel`）
+
+- 挂载位置：`right_panel`（插槽 ID：`panel`）。
+- 支持输入目标 URL 一键执行「立即探测页面」与「保存页面截图」，实时展示 HTTP 状态、加载耗时、JS 异常、Console 报错、失败网络请求及最近截图路径。
+
+## 本地验证
+
+```bash
+bun test ./plugins/browser-probe
+node -e 'import("./plugins/browser-probe/index.mjs").then(m => console.error("tools:", Object.keys(m.tools).length, "slots:", Object.keys(m.slots)))'
+```

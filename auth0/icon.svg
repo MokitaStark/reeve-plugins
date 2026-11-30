@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="auth0Shield" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6B3D"/>
+      <stop offset="100%" stop-color="#EB5424"/>
+    </linearGradient>
+  </defs>
+  <path d="M12 2.6L19.4 5.2L17.9 14.3C17.3 17.6 14.9 19.9 12 21.4C9.1 19.9 6.7 17.6 6.1 14.3L4.6 5.2L12 2.6Z" fill="url(#auth0Shield)" fill-opacity="0.16" stroke="url(#auth0Shield)" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M12 6.8L13.3 10.2L16.9 10.4L14.1 12.6L15 16.1L12 14L9 16.1L9.9 12.6L7.1 10.4L10.7 10.2L12 6.8Z" fill="url(#auth0Shield)"/>
+</svg>

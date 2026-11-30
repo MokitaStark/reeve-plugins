@@ -1,0 +1,159 @@
+{
+  "manifestVersion": 1,
+  "id": "openapi",
+  "name": "OpenAPI 契约治理",
+  "version": "1.0.0",
+  "description": "零外部依赖纯本地 OpenAPI 3.x / Swagger 2.0 规范治理插件（原生支持 JSON 与内建 YAML 解析）：提供规范结构与 $ref 校验、端点检索、两版本 Breaking Change 破坏性变更检测以及鉴权与文档覆盖率体检。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "validate_spec",
+      "description": "只读解析并校验本地 OpenAPI 3.x / Swagger 2.0（JSON 或 YAML）规范：检测必填元数据、HTTP 方法、重复 operationId、断裂的本地 $ref 引用及缺失路径参数声明。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "specPath": {
+            "type": "string",
+            "description": "可选：OpenAPI 文件工作区相对路径；留空时自动探测 openapi/swagger.(yaml|yml|json)。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_endpoints",
+      "description": "只读列出并搜索 OpenAPI 规范中的所有接口端点、方法、标签、鉴权要求、参数与响应状态码。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "specPath": {
+            "type": "string",
+            "description": "可选：OpenAPI 文件相对路径，留空自动探测。"
+          },
+          "query": {
+            "type": "string",
+            "description": "可选：按路径、operationId 或摘要关键词过滤。"
+          },
+          "tag": {
+            "type": "string",
+            "description": "可选：按标签精确过滤。"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE",
+              "HEAD",
+              "OPTIONS"
+            ],
+            "description": "可选：按 HTTP 方法过滤。"
+          },
+          "deprecatedOnly": {
+            "type": "boolean",
+            "description": "可选：仅返回已弃用（deprecated）端点。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最多返回端点数量，默认 100。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "diff_specs",
+      "description": "只读对比两个版本的 OpenAPI / Swagger 规范文件，精准识别破坏性变更（删端点、新增必填入参、放宽/收窄类型、删响应字段、删枚举值、新增强制鉴权）与兼容变更。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "baseSpecPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "旧版本（基线）OpenAPI 规范文件工作区相对路径。"
+          },
+          "targetSpecPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "新版本（待发布）OpenAPI 规范文件工作区相对路径。"
+          }
+        },
+        "required": [
+          "baseSpecPath",
+          "targetSpecPath"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "audit_spec_quality",
+      "description": "只读体检 OpenAPI 规范的鉴权覆盖、文档完整度（summary/description/operationId/tags）、错误响应规范与未引用 Schema，并输出治理评分（0~100）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "specPath": {
+            "type": "string",
+            "description": "可选：OpenAPI 文件相对路径，留空自动探测。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "OpenAPI 契约治理",
+      "description": "纯本地校验 OpenAPI/Swagger（JSON/YAML）、检测 Breaking Changes 与鉴权文档覆盖体检",
+      "icon": "icon.svg",
+      "order": 80,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "children": [
+          {
+            "type": "card",
+            "title": "OpenAPI 契约治理",
+            "subtitle": "零依赖支持 JSON 与 YAML，离线完成规范校验、破坏性变更比对与质量体检。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "button",
+                "label": "校验与体检 OpenAPI 规范",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 plugin_openapi__validate_spec 与 plugin_openapi__audit_spec_quality 对当前项目的 OpenAPI 规范做一次完整体检："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "openapi-contract-governance",
+      "description": "指导智能体在 API 设计、修改或发版前完成 OpenAPI 规范校验、两版本破坏性变更比对与鉴权文档覆盖检查。",
+      "content": "# OpenAPI 契约治理工作流\n\n1. **先校验结构与引用**：读取或修改 OpenAPI（`.yaml`/`.yml`/`.json`）后，先调用 `plugin_openapi__validate_spec` 排查断裂的 `$ref`、重复 `operationId` 或缺失路径参数。\n2. **发版前必检破坏性变更**：存在新旧版本规范对比时，调用 `plugin_openapi__diff_specs` 识别删除端点、新增必填入参、响应类型变化或鉴权收紧等 Breaking Changes。\n3. **鉴权与文档体检**：调用 `plugin_openapi__audit_spec_quality` 排查裸奔无鉴权端点与文档缺失，结合 `plugin_openapi__list_endpoints` 按标签或关键词核对接口清单。"
+    }
+  ]
+}

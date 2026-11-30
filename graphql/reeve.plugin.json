@@ -1,0 +1,153 @@
+{
+  "manifestVersion": 1,
+  "id": "graphql",
+  "name": "GraphQL 契约与查询调试",
+  "version": "1.0.0",
+  "description": "零外部依赖的 GraphQL SDL 静态解析、两版本 Schema Breaking Change 检测以及远端 Introspection 与严格只读 Query 调试插件（硬拦截 mutation 与 subscription 保障只读门禁）。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "network:graphql"
+  ],
+  "tools": [
+    {
+      "name": "parse_schema",
+      "description": "只读解析项目内本地 .graphql / .gql SDL 文件（或目录内全部 SDL 文件），提取 Query/Mutation/Subscription、类型、字段、参数、枚举、联合与未定义类型引用告警。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "schemaPath": {
+            "type": "string",
+            "description": "可选：.graphql/.gql 文件或目录的工作区相对路径；留空自动探测 schema.graphql 等常见路径。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "diff_schemas",
+      "description": "只读对比两个本地 GraphQL SDL 文件（或目录），精准识别破坏性变更（删除类型/字段/参数/枚举值/联合体成员、新增非空无默认参数或输入字段、变更类型签名等）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "baseSchemaPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "旧版本（基线）GraphQL SDL 相对路径。"
+          },
+          "targetSchemaPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "新版本（待发布）GraphQL SDL 相对路径。"
+          }
+        },
+        "required": [
+          "baseSchemaPath",
+          "targetSchemaPath"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "introspect_endpoint",
+      "description": "只读向环境变量 GRAPHQL_ENDPOINT 指向的 GraphQL 服务发送标准 Introspection 自省查询，返回根操作类型、自定义对象/输入/枚举列表与字段摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "includeBuiltinTypes": {
+            "type": "boolean",
+            "description": "可选：是否包含以 __ 开头的内省内置类型，默认 false。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 25000,
+            "description": "请求超时毫秒数，默认 10000。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "run_query",
+      "description": "只读向 GRAPHQL_ENDPOINT 发送严格受控的 GraphQL query 查询（词法级硬拦截所有 mutation 与 subscription，并对返回结果中的敏感字段脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "待执行的只读 GraphQL Query 文档（禁止包含 mutation 或 subscription）。"
+          },
+          "variables": {
+            "type": "object",
+            "description": "可选：GraphQL 查询变量对象。"
+          },
+          "operationName": {
+            "type": "string",
+            "description": "可选：多查询文档中要执行的 query 名称。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 500,
+            "maximum": 25000,
+            "description": "请求超时毫秒数，默认 10000。"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "GraphQL 契约调试",
+      "description": "解析本地 GraphQL SDL、检测 Schema Breaking Changes 及安全执行只读 Query",
+      "icon": "icon.svg",
+      "order": 81,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "children": [
+          {
+            "type": "card",
+            "title": "GraphQL 契约与查询调试",
+            "subtitle": "支持本地 SDL 解析/变更比对与远端 Introspection / 只读 Query（硬拦 mutation）。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "button",
+                "label": "解析本地 GraphQL Schema",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 plugin_graphql__parse_schema 解析当前项目的 GraphQL SDL 并汇总类型与查询入口："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "graphql-contract-governance",
+      "description": "指导智能体进行本地 GraphQL SDL 结构审查、Schema 破坏性变更检测及远端只读 Introspection / Query 调试。",
+      "content": "# GraphQL 契约与只读调试工作流\n\n1. **本地 SDL 解析与检查**：优先调用 `plugin_graphql__parse_schema` 了解项目的 `Query`/`Mutation` 定义及自定义类型结构，排查未定义类型引用。\n2. **发版前 Schema 破坏性变更检测**：修改 `.graphql`/`.gql` 后，调用 `plugin_graphql__diff_schemas` 对比基线版本，及时拦截删除字段、删枚举值或新增非空必填入参等 Breaking Changes。\n3. **远端安全只读调试**：配置 `GRAPHQL_ENDPOINT`（及可选 `GRAPHQL_AUTH_TOKEN`）后，可调用 `plugin_graphql__introspect_endpoint` 自省远端 Schema，或通过 `plugin_graphql__run_query` 执行只读查询（内置词法门禁硬拦截 `mutation` 与 `subscription`）。"
+    }
+  ]
+}

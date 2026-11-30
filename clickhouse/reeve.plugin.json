@@ -1,0 +1,198 @@
+{
+  "manifestVersion": 1,
+  "id": "clickhouse",
+  "name": "ClickHouse 连接",
+  "version": "1.0.0",
+  "description": "零依赖原生 ClickHouse HTTP 接口只读分析与诊断插件：支持库表与分区/Parts 自省、白名单门禁+服务端 readonly=1 双重防护的只读 SELECT 查询，以及 system.query_log 慢查询与 system.merges 合并积压诊断。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:clickhouse"
+  ],
+  "tools": [
+    {
+      "name": "server_status",
+      "description": "探测 ClickHouse HTTP 连通性（/ping），并返回版本、运行时长、当前库与活跃查询摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_databases_and_tables",
+      "description": "自省 ClickHouse 数据库列表及指定数据库下的表引擎、行数、磁盘体积、分区键与排序键（基于 system.databases 与 system.tables）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "description": "可选：筛选指定数据库名（默认返回除 system/INFORMATION_SCHEMA 外的全部用户表，或指定库）。"
+          },
+          "includeSystem": {
+            "type": "boolean",
+            "description": "可选：是否包含 system 等内置系统库表，默认 false。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回表条数上限，默认 80。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_table_partitions",
+      "description": "自省指定 ClickHouse 表的列定义（system.columns）及活跃分区/Parts 体积、行数与压缩比分布（system.parts）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "description": "可选：数据库名，默认读取 CLICKHOUSE_DATABASE 或 default。"
+          },
+          "table": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标表名。"
+          },
+          "partitionLimit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回分区汇总条数上限，默认 50。"
+          }
+        },
+        "required": [
+          "table"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_readonly",
+      "description": "执行严格白名单校验的只读 ClickHouse SQL（仅允许单条 SELECT / WITH / EXPLAIN / SHOW / DESCRIBE / EXISTS，禁止 DDL/DML/SETTINGS/INTO OUTFILE 及外部表函数，服务端叠加 readonly=1 并对敏感列脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "只读 SQL 语句（无需附加 FORMAT 子句，插件统一以 JSON 返回）。"
+          },
+          "database": {
+            "type": "string",
+            "description": "可选：覆盖默认执行数据库。"
+          },
+          "maxRows": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最大返回行数，默认 100，最大 500。"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "diagnose_slow_queries",
+      "description": "基于 system.query_log 排查最近慢查询与异常报错查询，展示耗时、读取行数、内存峰值及脱敏后的 SQL 摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "minDurationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3600000,
+            "description": "慢查询耗时阈值（毫秒），默认 500。"
+          },
+          "hours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168,
+            "description": "回溯小时数，默认 24，最大 168。"
+          },
+          "onlyExceptions": {
+            "type": "boolean",
+            "description": "可选：是否仅筛选发生异常（exception_code != 0）的查询，默认 false。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_merges",
+      "description": "基于 system.merges 与 system.mutations 诊断后台 Merge 合并进度、内存消耗与未完成 Mutation 积压风险。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "type": "string",
+            "description": "可选：筛选指定数据库的合并与变更任务。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "合并/变更任务各自返回上限，默认 30。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "clickhouse-inspect-workflow",
+      "description": "指导智能体安全排查 ClickHouse 表结构、分区/Parts 碎片、慢查询与后台 Merge 积压。",
+      "content": "# ClickHouse 分析与性能诊断工作流\n\n1. **连通与库表自省**：先调用 `plugin_clickhouse__server_status` 与 `list_databases_and_tables` 了解表引擎（MergeTree 族）、排序键与数据量级。\n2. **分区与碎片诊断**：使用 `inspect_table_partitions` 检查单分区 Parts 数量是否过高（如 > 300 易触发 Too many parts），以及压缩比是否合理。\n3. **慢查询与合并瓶颈**：调用 `diagnose_slow_queries` 与 `inspect_merges` 定位全表扫描、高内存峰值查询与后台 Mutation/Merge 阻塞；需要验证数据时仅使用 `query_readonly` 配合时间分区过滤与 `LIMIT`。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "ClickHouse",
+      "description": "原生 HTTP 只读自省 ClickHouse 库表、分区、慢查询与 Merge 状态",
+      "icon": "icon.svg",
+      "order": 64,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "零依赖 ClickHouse HTTP 只读查询、分区与慢查询诊断",
+        "children": [
+          {
+            "type": "button",
+            "label": "诊断 ClickHouse 慢查询与合并任务",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 plugin_clickhouse__server_status、diagnose_slow_queries 与 inspect_merges 排查当前 ClickHouse 性能瓶颈与合并积压。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

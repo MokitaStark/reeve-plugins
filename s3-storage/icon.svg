@@ -1,5 +1,5 @@
-<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <path d="M5.2 7L12 3.4L18.8 7V17L12 20.6L5.2 17V7Z" stroke="#F59E0B" stroke-width="1.8" stroke-linejoin="round"/>
-  <polyline points="5.2,7 12,10.6 18.8,7" stroke="#F59E0B" stroke-width="1.6" stroke-linejoin="round"/>
-  <line x1="12" y1="10.6" x2="12" y2="20.6" stroke="#D97706" stroke-width="1.6"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <polygon points="12,3 19.4,7.1 12,11.2 4.6,7.1" fill="#FBBF24" fill-opacity="0.34" stroke="#F59E0B" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="4.6,7.1 12,11.2 12,20.8 4.6,16.7" fill="#F59E0B" fill-opacity="0.22" stroke="#F59E0B" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="19.4,7.1 12,11.2 12,20.8 19.4,16.7" fill="#EA580C" fill-opacity="0.24" stroke="#D97706" stroke-width="1.6" stroke-linejoin="round"/>
 </svg>

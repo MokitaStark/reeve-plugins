@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { lstat, readFile, realpath } from 'node:fs/promises';
+import net from 'node:net';
 import path from 'node:path';
 
 let pluginContext = null;
@@ -83,7 +84,32 @@ function isLoopbackHost(hostname) {
   return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
 }
 
-function assertSafeHttpBaseUrl(rawUrl, label = 'API Base URL') {
+function isBlockedMetadataOrLinkLocalIP(rawIp) {
+  const cleaned = String(rawIp || '').trim().toLowerCase().split('%')[0];
+  if (!cleaned) return true;
+  if (cleaned.startsWith('::ffff:')) {
+    const tail = cleaned.slice('::ffff:'.length);
+    if (net.isIPv4(tail)) {
+      return isBlockedMetadataOrLinkLocalIP(tail);
+    }
+    const hexParts = tail.split(':');
+    if (hexParts.length === 2 && /^[0-9a-f]{1,4}$/.test(hexParts[0]) && /^[0-9a-f]{1,4}$/.test(hexParts[1])) {
+      const hi = parseInt(hexParts[0], 16);
+      const lo = parseInt(hexParts[1], 16);
+      const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+      return isBlockedMetadataOrLinkLocalIP(ipv4);
+    }
+  }
+  if (net.isIPv4(cleaned)) {
+    return cleaned.startsWith('169.254.') || cleaned.startsWith('0.') || cleaned === '100.100.100.200';
+  }
+  if (net.isIPv6(cleaned)) {
+    return cleaned === '::' || cleaned === 'fd00:ec2::254' || /^fe[89ab][0-9a-f]:/.test(cleaned);
+  }
+  return false;
+}
+
+export function assertSafeHttpBaseUrl(rawUrl, label = 'API Base URL') {
   let u;
   try {
     u = new URL(String(rawUrl || '').trim());
@@ -93,9 +119,19 @@ function assertSafeHttpBaseUrl(rawUrl, label = 'API Base URL') {
   if (u.username || u.password) {
     throw new Error(`${label} 禁止包含 URL 凭据`);
   }
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host === '169.254.169.254' || host === 'metadata.google.internal') {
-    throw new Error(`${label} 禁止指向云厂商元数据地址`);
+  const host = u.hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === '169.254.169.254' ||
+    host === '100.100.100.200' ||
+    host === 'metadata.google.internal' ||
+    host === 'metadata.goog' ||
+    host === 'metadata.azure.internal' ||
+    host === 'instance-data' ||
+    host === 'instance-data.ec2.internal' ||
+    isBlockedMetadataOrLinkLocalIP(host)
+  ) {
+    throw new Error(`${label} 禁止指向云厂商元数据或链路本地地址`);
   }
   if (u.protocol === 'https:') {
     return u.toString().replace(/\/+$/, '');
@@ -310,19 +346,26 @@ async function forgeRequest(target, method, apiPath, options = {}) {
   }
   const text = await readBoundedText(res);
   let parsed = null;
-  if (text) {
+  let jsonParseFailed = false;
+  if (res.status !== 204 && text.trim()) {
     try {
       parsed = JSON.parse(text);
     } catch {
+      jsonParseFailed = true;
       parsed = text;
     }
   }
   if (!res.ok) {
     const msg =
       (parsed && typeof parsed === 'object' && (parsed.message || parsed.error)) ||
+      (typeof parsed === 'string' && parsed.trim().slice(0, 160)) ||
       res.statusText ||
       '请求失败';
     throw new Error(`${target.platform} API 错误 (${res.status})：${sanitizeGitForgeMessage(msg)}`);
+  }
+  if (jsonParseFailed) {
+    const preview = sanitizeGitForgeMessage(text.trim().slice(0, 120).replace(/\s+/g, ' '));
+    throw new Error(`${target.platform} API 返回非合法 JSON 响应（HTTP ${res.status}）：${preview}`);
   }
   return { data: parsed, authenticated: Boolean(token) };
 }
@@ -651,6 +694,23 @@ function extractRemoteFromGitConfig(rawConfig) {
   return fallback;
 }
 
+function isSubPath(baseReal, targetReal) {
+  const rel = path.relative(baseReal, targetReal);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+async function readSafeConfigFile(filePath, allowedRootReal = '') {
+  const lst = await lstat(filePath);
+  if (lst.isSymbolicLink() || !lst.isFile() || lst.size > 256 * 1024) {
+    return '';
+  }
+  const realTarget = await realpath(filePath);
+  if (allowedRootReal && !isSubPath(allowedRootReal, realTarget)) {
+    return '';
+  }
+  return readFile(realTarget, 'utf8');
+}
+
 async function inspectLocalGitForge(rootPath) {
   const hasGithubToken = Boolean(String(process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '').trim());
   const hasGitlabToken = Boolean(String(process.env.GITLAB_TOKEN || process.env.GL_TOKEN || '').trim());
@@ -660,20 +720,28 @@ async function inspectLocalGitForge(rootPath) {
     const base = path.resolve(rootPath);
     let configRaw = '';
     try {
-      configRaw = await readFile(path.join(base, '.git', 'config'), 'utf8');
-    } catch {
-      try {
-        const dotGit = await readFile(path.join(base, '.git'), 'utf8');
-        const m = dotGit.match(/^gitdir:\s*(.+)$/m);
-        if (m?.[1]) {
-          const gitDir = path.resolve(base, m[1].trim());
-          configRaw = await readFile(path.join(gitDir, 'config'), 'utf8').catch(() =>
-            readFile(path.join(gitDir, '..', '..', 'config'), 'utf8'),
-          );
+      const baseReal = await realpath(base);
+      const dotGitPath = path.join(baseReal, '.git');
+      const dotGitStat = await lstat(dotGitPath);
+      if (!dotGitStat.isSymbolicLink()) {
+        if (dotGitStat.isDirectory()) {
+          configRaw = await readSafeConfigFile(path.join(dotGitPath, 'config'), baseReal);
+        } else if (dotGitStat.isFile() && dotGitStat.size <= 4096) {
+          const dotGit = await readSafeConfigFile(dotGitPath, baseReal);
+          const m = dotGit.match(/^gitdir:\s*(.+)$/m);
+          if (m?.[1]) {
+            const gitDir = path.resolve(baseReal, m[1].trim());
+            const gitDirReal = await realpath(gitDir).catch(() => '');
+            if (gitDirReal && isSubPath(baseReal, gitDirReal)) {
+              configRaw =
+                (await readSafeConfigFile(path.join(gitDirReal, 'config'), baseReal).catch(() => '')) ||
+                (await readSafeConfigFile(path.join(gitDirReal, '..', '..', 'config'), baseReal).catch(() => ''));
+            }
+          }
         }
-      } catch {
-        // 忽略非 Git 目录或无法读取配置的情况
       }
+    } catch {
+      // 忽略非 Git 目录、符号链接越界或无法读取配置的情况
     }
     const extracted = extractRemoteFromGitConfig(configRaw);
     if (extracted?.url) {

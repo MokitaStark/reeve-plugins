@@ -1,0 +1,272 @@
+{
+  "manifestVersion": 1,
+  "id": "aliyun",
+  "name": "阿里云诊断连接",
+  "version": "1.0.0",
+  "description": "零依赖原生阿里云 ACS3-HMAC-SHA256 / OpenAPI 签名实现，提供 STS 账号配置自检、ECS 实例状态查询、函数计算 FC 函数列表、日志服务 SLS 日志检索以及云解析 DNS 与 CDN 域名概览能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:aliyun"
+  ],
+  "tools": [
+    {
+      "name": "account_self_check",
+      "description": "调用阿里云 STS GetCallerIdentity 校验当前 AccessKey / 临时安全令牌与账号归属。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "可选：阿里云地域 ID（默认读取 ALIBABA_CLOUD_REGION_ID / ALIYUN_REGION，缺省 cn-hangzhou）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "describe_ecs_instances",
+      "description": "只读查询阿里云 ECS 实例运行状态、规格、可用区、内外网 IP 与到期时间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "可选：地域 ID（如 cn-hangzhou、cn-shanghai）。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "Running",
+              "Stopped",
+              "Starting",
+              "Stopping"
+            ],
+            "description": "可选：按实例状态过滤。"
+          },
+          "instanceName": {
+            "type": "string",
+            "description": "可选：实例名称模糊过滤。"
+          },
+          "instanceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：ECS 实例 ID 列表（如 i-bp1xxxx）。"
+          },
+          "pageNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "页码，默认 1。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页数量，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_fc_functions",
+      "description": "只读列出阿里云函数计算 FC（3.0 OpenAPI）函数列表、运行时、规格与状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "可选：地域 ID。"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "可选：阿里云主账号 ID（省略时读取 ALIBABA_CLOUD_ACCOUNT_ID / ALIYUN_ACCOUNT_ID）。"
+          },
+          "prefix": {
+            "type": "string",
+            "description": "可选：函数名前缀过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "最大返回条数，默认 20。"
+          },
+          "nextToken": {
+            "type": "string",
+            "description": "可选：分页游标。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_sls_logs",
+      "description": "按查询语句与时间范围只读检索阿里云日志服务 SLS 日志（自动脱敏凭据片段）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "description": "SLS Project 名称。"
+          },
+          "logstore": {
+            "type": "string",
+            "minLength": 1,
+            "description": "SLS Logstore 名称。"
+          },
+          "query": {
+            "type": "string",
+            "description": "可选：SLS 查询分析语句（默认 *）。"
+          },
+          "fromEpochSec": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：起始 Unix 秒时间戳（默认近 15 分钟）。"
+          },
+          "toEpochSec": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：结束 Unix 秒时间戳（默认当前时间）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "最大返回日志行数，默认 30。"
+          },
+          "region": {
+            "type": "string",
+            "description": "可选：地域 ID。"
+          }
+        },
+        "required": [
+          "project",
+          "logstore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "describe_dns_domains",
+      "description": "只读查询阿里云云解析 DNS 域名列表；传入 domainName 时查询该域名下的解析记录。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domainName": {
+            "type": "string",
+            "description": "可选：指定域名以查询解析记录；省略时返回账号下域名列表。"
+          },
+          "keyword": {
+            "type": "string",
+            "description": "可选：域名或主机记录关键词。"
+          },
+          "recordType": {
+            "type": "string",
+            "description": "可选：解析记录类型（如 A / CNAME / TXT / MX）。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "最大返回条数，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "describe_cdn_domains",
+      "description": "只读查询阿里云 CDN 加速域名列表、CNAME、加速状态、HTTPS 配置与回源信息。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domainName": {
+            "type": "string",
+            "description": "可选：按加速域名模糊过滤。"
+          },
+          "domainStatus": {
+            "type": "string",
+            "enum": [
+              "online",
+              "offline",
+              "configuring",
+              "configure_failed",
+              "checking",
+              "check_failed"
+            ],
+            "description": "可选：按 CDN 域名状态过滤。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "最大返回条数，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "aliyun-cloud-diagnostics",
+      "description": "指导智能体安全排查阿里云账号身份、ECS 实例、函数计算 FC、SLS 日志、云解析 DNS 与 CDN 域名状态。",
+      "content": "# 阿里云只读诊断指南\n\n1. **账号与地域自检**：优先调用 `plugin_aliyun__account_self_check` 验证 `ALIBABA_CLOUD_ACCESS_KEY_ID` / `ALIBABA_CLOUD_ACCESS_KEY_SECRET` 有效性与当前默认地域。\n2. **计算与无服务器巡检**：调用 `describe_ecs_instances` 检查实例运行态与 IP，调用 `list_fc_functions` 核对函数计算运行时与超时规格。\n3. **日志与流量入口诊断**：使用 `query_sls_logs` 按关键词检索 SLS 业务报错；使用 `describe_dns_domains` 与 `describe_cdn_domains` 交叉比对 CNAME、解析记录与 CDN 在线状态。\n4. **安全约束**：所有工具均为只读诊断；严禁在回复中输出明文 AccessKeySecret、SecurityToken 或原始签名串。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "阿里云诊断",
+      "description": "零依赖 ACS3-HMAC-SHA256 自检账号身份并巡检 ECS、FC、SLS、DNS 与 CDN",
+      "icon": "icon.svg",
+      "order": 75,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "阿里云诊断工作台",
+            "subtitle": "零依赖 ACS3-HMAC-SHA256 签名，覆盖 STS、ECS、FC、SLS、DNS 与 CDN 只读诊断。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请配置环境变量 ALIBABA_CLOUD_ACCESS_KEY_ID 与 ALIBABA_CLOUD_ACCESS_KEY_SECRET 后按需自检。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "巡检阿里云账号与核心资源",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请使用 aliyun 插件先调用 account_self_check 校验账号与地域，再检查 ECS 实例、DNS 域名与 CDN 加速状态。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

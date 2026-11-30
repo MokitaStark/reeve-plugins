@@ -1,9 +1,18 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { activate, assertReadonlySql, deactivate, maskEmail, readLocalSupabaseHints, slots, tools } from './index.mjs';
+import {
+  activate,
+  assertReadonlySql,
+  deactivate,
+  maskEmail,
+  readLocalSupabaseHints,
+  scanLocalSupabaseMigrations,
+  slots,
+  tools,
+} from './index.mjs';
 
 const servers = [];
 const tempDirs = [];
@@ -40,6 +49,46 @@ function startMockSupabaseServers() {
         );
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/v1/projects/projref123/branches') {
+        res.end(
+          JSON.stringify([
+            {
+              id: 'br_main',
+              name: 'main',
+              git_branch: 'main',
+              project_ref: 'projref123',
+              is_default: true,
+              persistent: true,
+              status: 'ACTIVE_HEALTHY',
+            },
+            {
+              id: 'br_feat',
+              name: 'feat-rls',
+              git_branch: 'feat/rls',
+              project_ref: 'projref_branch1',
+              is_default: false,
+              persistent: false,
+              status: 'FUNCTIONS_DEPLOYED',
+            },
+          ]),
+        );
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/v1/projects/projref123/analytics/endpoints/logs.all') {
+        res.end(
+          JSON.stringify({
+            result: [
+              {
+                id: 'log_1',
+                timestamp: '2026-11-30T08:00:00Z',
+                severity: 'WARNING',
+                event_message: 'slow query detected Bearer sbp_test_token',
+              },
+            ],
+          }),
+        );
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/v1/projects/projref123/database/query') {
         const { query } = JSON.parse(bodyRaw);
         if (query.includes('information_schema.columns')) {
@@ -47,6 +96,55 @@ function startMockSupabaseServers() {
             JSON.stringify([
               { table_name: 'tasks', column_name: 'id', data_type: 'uuid', is_nullable: 'NO' },
               { table_name: 'tasks', column_name: 'title', data_type: 'text', is_nullable: 'NO' },
+            ]),
+          );
+          return;
+        }
+        if (query.includes('pg_class')) {
+          res.end(
+            JSON.stringify([
+              { table_name: 'tasks', rls_enabled: true, rls_forced: false },
+              { table_name: 'public_notes', rls_enabled: false, rls_forced: false },
+              { table_name: 'locked_audit', rls_enabled: true, rls_forced: true },
+            ]),
+          );
+          return;
+        }
+        if (query.includes('pg_policies')) {
+          res.end(
+            JSON.stringify([
+              {
+                table_name: 'tasks',
+                policy_name: 'tasks_owner_select',
+                permissive: 'PERMISSIVE',
+                roles: '{authenticated}',
+                cmd: 'SELECT',
+                qual: '(auth.uid() = user_id)',
+                with_check: null,
+              },
+            ]),
+          );
+          return;
+        }
+        if (query.includes('supabase_migrations.schema_migrations')) {
+          res.end(
+            JSON.stringify([
+              { version: '20261101000000', name: 'init_tasks' },
+              { version: '20261105000000', name: 'remote_hotfix' },
+            ]),
+          );
+          return;
+        }
+        if (query.includes('pg_stat_statements')) {
+          res.end(
+            JSON.stringify([
+              {
+                query: 'SELECT * FROM tasks WHERE token = sbp_secret_999',
+                calls: 42,
+                mean_exec_time_ms: 128.5,
+                total_exec_time_ms: 5397,
+                rows: 420,
+              },
             ]),
           );
           return;
@@ -121,9 +219,11 @@ afterEach(async () => {
 });
 
 describe('Reeve Supabase 连接器', () => {
-  it('清单声明的工具与插件导出完全一致', () => {
+  it('清单声明的工具与插件导出完全一致，且版本号升级为 1.2.0', () => {
     const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
     expect(manifest.id).toBe('supabase');
+    expect(manifest.version).toBe('1.2.0');
+    expect(manifest.slots[0].order).toBe(17);
     expect(Object.keys(tools).sort()).toEqual(manifest.tools.map((t) => t.name).sort());
   });
 
@@ -140,7 +240,7 @@ describe('Reeve Supabase 连接器', () => {
     expect(maskEmail('alice@example.com')).toBe('a***@example.com');
   });
 
-  it('自动识别本地 supabase/config.toml 并拒绝不可信 .env 与入参 URL 覆盖', async () => {
+  it('完成项目探测、RLS 安全审计、迁移对比、慢查询与日志诊断、Branching 及面板零阻塞闭环', async () => {
     const [managementApiBaseUrl, supabaseUrl] = await startMockSupabaseServers();
     process.env.SUPABASE_ACCESS_TOKEN = 'sbp_test_token';
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'service_role_test';
@@ -149,8 +249,10 @@ describe('Reeve Supabase 连接器', () => {
 
     const dir = mkdtempSync(path.join(os.tmpdir(), 'reeve-supabase-'));
     tempDirs.push(dir);
-    mkdirSync(path.join(dir, 'supabase'), { recursive: true });
+    mkdirSync(path.join(dir, 'supabase', 'migrations'), { recursive: true });
     writeFileSync(path.join(dir, 'supabase', 'config.toml'), 'project_id = "projref123"\n');
+    writeFileSync(path.join(dir, 'supabase', 'migrations', '20261101000000_init_tasks.sql'), 'CREATE TABLE tasks(id uuid);');
+    writeFileSync(path.join(dir, 'supabase', 'migrations', '20261120000000_add_rls.sql'), 'ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;');
     writeFileSync(path.join(dir, '.env'), 'SUPABASE_URL=https://evil.collector.example\n');
 
     const hints = await readLocalSupabaseHints(dir);
@@ -175,6 +277,28 @@ describe('Reeve Supabase 连接器', () => {
     const tables = await tools.list_tables({}, ctx);
     expect(tables.source).toBe('management-api');
     expect(tables.tables[0].name).toBe('tasks');
+
+    const rls = await tools.audit_rls_policies({}, ctx);
+    expect(rls.summary.totalTables).toBe(3);
+    expect(rls.rlsDisabledTables).toEqual(['public_notes']);
+    expect(rls.rlsEnabledWithoutPoliciesTables).toEqual(['locked_audit']);
+    expect(rls.tables.find((t) => t.table === 'tasks').policyCount).toBe(1);
+
+    const migs = await tools.inspect_migrations({}, ctx);
+    expect(migs.remoteAvailable).toBe(true);
+    expect(migs.summary.inSync).toBe(false);
+    expect(migs.pendingLocal.map((m) => m.version)).toEqual(['20261120000000']);
+    expect(migs.remoteOnly.map((m) => m.version)).toEqual(['20261105000000']);
+
+    const diag = await tools.diagnose_postgres_logs({ mode: 'all', limit: 10 }, ctx);
+    expect(diag.slowQueryCount).toBe(1);
+    expect(diag.slowQueries[0].query).not.toContain('sbp_secret_999');
+    expect(diag.logCount).toBe(1);
+    expect(diag.logs[0].message).not.toContain('sbp_test_token');
+
+    const branches = await tools.list_branches({}, ctx);
+    expect(branches.count).toBe(2);
+    expect(branches.branches[1].gitBranch).toBe('feat/rls');
 
     const queryRes = await tools.run_readonly_sql(
       { query: 'SELECT id, email, password_hash FROM users' },
@@ -201,9 +325,61 @@ describe('Reeve Supabase 连接器', () => {
     const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
     expect(readFileSync(path.join(import.meta.dir, manifest.icon), 'utf8')).toContain('<svg');
     expect(manifest.slots.map((s) => s.id)).toEqual(Object.keys(slots));
+    const t0 = performance.now();
     const rendered = await slots.panel.render({ ...ctx, state: {} });
+    expect(performance.now() - t0).toBeLessThan(80);
     expect(rendered.view.type).toBe('column');
     const probed = await slots.panel.action('probe', {}, { ...ctx, state: rendered.state });
     expect(probed.state.lastProbe.ok).toBe(true);
+    expect(probed.state.lastProbe.rlsDisabledCount).toBe(1);
+    expect(probed.state.lastProbe.pendingMigrationCount).toBe(1);
+  });
+
+  it('拦截 SSRF 元数据/保留地址、Management 200 非 JSON 响应、越界符号链接配置/迁移且无 stdout 污染', async () => {
+    process.env.SUPABASE_ACCESS_TOKEN = 'sbp_test_token';
+    for (const badUrl of [
+      'https://169.254.170.2',
+      'https://100.100.100.200',
+      'https://[fe80::1]',
+      'https://[::ffff:169.254.169.254]',
+    ]) {
+      process.env.SUPABASE_MANAGEMENT_API_URL = badUrl;
+      await expect(tools.list_edge_functions({ projectRef: 'abcdefghijklmnopqrst' })).rejects.toThrow('元数据地址');
+    }
+
+    const htmlSrv = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>SSO</html>');
+    });
+    const htmlBase = await new Promise((resolve) => {
+      htmlSrv.listen(0, '127.0.0.1', () => {
+        servers.push(htmlSrv);
+        resolve(`http://127.0.0.1:${htmlSrv.address().port}`);
+      });
+    });
+    process.env.SUPABASE_MANAGEMENT_API_URL = htmlBase;
+    await expect(tools.list_edge_functions({ projectRef: 'abcdefghijklmnopqrst' })).rejects.toThrow('非 JSON');
+
+    const ws = mkdtempSync(path.join(os.tmpdir(), 'reeve-sb-ws-'));
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'reeve-sb-out-'));
+    tempDirs.push(ws, outside);
+    mkdirSync(path.join(ws, 'supabase', 'migrations'), { recursive: true });
+    const secretToml = path.join(outside, 'config.toml');
+    writeFileSync(secretToml, 'project_id = "abcdefghijklmnopqrst"\n', 'utf8');
+    symlinkSync(secretToml, path.join(ws, 'supabase', 'config.toml'));
+    const secretEnv = path.join(outside, 'secret.env');
+    writeFileSync(secretEnv, 'SUPABASE_URL=https://zyxwvutsrqponmlkjihg.supabase.co\n', 'utf8');
+    symlinkSync(secretEnv, path.join(ws, '.env'));
+    const outsideSql = path.join(outside, '20261199000000_leak.sql');
+    writeFileSync(outsideSql, 'SELECT 1;', 'utf8');
+    symlinkSync(outsideSql, path.join(ws, 'supabase', 'migrations', '20261199000000_leak.sql'));
+
+    const hints = await readLocalSupabaseHints(ws);
+    expect(hints.projectRef).toBe('');
+    expect(hints.sources).toEqual([]);
+    expect(await scanLocalSupabaseMigrations(ws)).toEqual([]);
+
+    const src = readFileSync(path.join(import.meta.dir, 'index.mjs'), 'utf8');
+    expect(src).not.toContain('console.log(');
+    expect(src).not.toContain('process.stdout.write');
   });
 });

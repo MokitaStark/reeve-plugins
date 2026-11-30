@@ -3,9 +3,9 @@ import { mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { encodeFieldKey } from './compiler.mjs';
+import { assertSafeHttpBaseUrl, encodeFieldKey, sanitizeA2UIMessage, sanitizeAuthHeaderName } from './compiler.mjs';
 import { activate, deactivate, slots, tools } from './index.mjs';
-import { setByJsonPointer, validateA2UIMessages } from './protocol.mjs';
+import { getByJsonPointer, setByJsonPointer, validateA2UIMessages } from './protocol.mjs';
 
 const tempDirs = [];
 const servers = [];
@@ -307,5 +307,217 @@ describe('Reeve Google A2UI 生成式 UI 插件', () => {
     const updated = await tools.get_surface({ surfaceId: 'incident_triage' });
     expect(updated.surface.dataModel.incident.severity).toBe('P0');
     expect(JSON.stringify(res)).not.toContain('a2ui_secret_xyz');
+  });
+
+  it('修复 CheckBox toggle 的 { field, checked } 载荷与小数滑块精度及列表内相对路径', async () => {
+    await activate({});
+    await tools.load_template({ templateId: 'travel-booking' });
+
+    // 桌面端 ui.Switch 派发 { field, checked } 而非 { field, value }
+    const checkKey = encodeFieldKey('travel_booking', '/form/includeInsurance');
+    const toggledOff = await slots.panel.action(
+      'a2ui_sync_field',
+      { surfaceId: 'travel_booking', fieldKey: checkKey, field: checkKey, checked: false },
+      { state: { activeSurfaceId: 'travel_booking', [checkKey]: true } },
+    );
+    expect(toggledOff.state[checkKey]).toBe(false);
+    const afterOff = await tools.get_surface({ surfaceId: 'travel_booking' });
+    expect(afterOff.surface.dataModel.form.includeInsurance).toBe(false);
+
+    // 列表模板中的相对路径 Slider 应解析为完整条目路径 /items/1/weight 且步进不出现浮点尾差
+    await tools.apply_messages({
+      messages: [
+        { version: 'v0.9', createSurface: { surfaceId: 'list_sliders', root: 'root_list' } },
+        {
+          version: 'v0.9',
+          updateComponents: {
+            surfaceId: 'list_sliders',
+            components: [
+              { id: 'root_list', component: 'ListView', itemTemplate: { componentId: 'item_slider', path: '/items' } },
+              {
+                id: 'item_slider',
+                component: 'Slider',
+                label: { '@path': 'name' },
+                minValue: 0,
+                maxValue: 1,
+                step: 0.1,
+                value: { '@path': 'weight' },
+              },
+            ],
+          },
+        },
+        {
+          version: 'v0.9',
+          updateDataModel: {
+            surfaceId: 'list_sliders',
+            path: '/',
+            value: {
+              items: [
+                { name: 'A', weight: 0.1 },
+                { name: 'B', weight: 0.2 },
+              ],
+            },
+          },
+        },
+      ],
+    });
+    const rendered = await slots.panel.render({ state: { activeSurfaceId: 'list_sliders' } });
+    const serializedView = JSON.stringify(rendered.view);
+    expect(serializedView).toContain('"/items/1/weight"');
+
+    const stepped = await slots.panel.action(
+      'a2ui_slider_step',
+      { surfaceId: 'list_sliders', pointer: '/items/1/weight', delta: 0.1, min: 0, max: 1, step: 0.1 },
+      { state: rendered.state },
+    );
+    expect(stepped.state[encodeFieldKey('list_sliders', '/items/1/weight')]).toBe(0.3);
+    const updatedList = await tools.get_surface({ surfaceId: 'list_sliders' });
+    expect(updatedList.surface.dataModel.items[1].weight).toBe(0.3);
+  });
+
+  it('支持多 Tabs 独立状态、Tabs/Modal/Image/MultiSelect 深度编译与 v0.8 按钮上下文', async () => {
+    await activate({});
+
+    // release-dashboard 的第二个 Tab（approval_card）不再降级为占位 markdown，而是完整编译出 form 区块与按钮动作
+    await tools.load_template({ templateId: 'release-dashboard' });
+    const dashSpec = await tools.compile_to_render_ui({ surfaceId: 'release_dashboard' });
+    const tabsBlk = dashSpec.renderUiSpec.blocks.find((b) => b.type === 'tabs');
+    expect(tabsBlk.tabs.length).toBe(2);
+    expect(tabsBlk.tabs[1].blocks.some((b) => b.type === 'form')).toBe(true);
+    expect(dashSpec.renderUiSpec.actions.some((a) => a.label === '批准全量发布')).toBe(true);
+
+    // 复杂组件综合编译：Image + MultipleChoice + Modal(多块折叠) + v0.8 数组 action.context + TextField 正则提示 + 多 Tabs 隔离
+    await tools.apply_messages({
+      messages: [
+        { version: 'v0.9', createSurface: { surfaceId: 'rich_ui', root: 'root' } },
+        {
+          version: 'v0.9',
+          updateComponents: {
+            surfaceId: 'rich_ui',
+            components: [
+              { id: 'root', component: 'Column', children: ['hero_img', 'tags_pick', 'code_input', 'detail_modal', 'tabs_a', 'tabs_b', 'v08_btn'] },
+              { id: 'hero_img', component: 'Image', url: 'https://example.com/banner.png', alt: '示例横幅' },
+              {
+                id: 'tags_pick',
+                component: 'ChoicePicker',
+                label: '标签多选',
+                maxAllowedSelections: 3,
+                value: { '@path': '/tags' },
+                options: [
+                  { label: '前端', value: 'fe' },
+                  { label: '后端', value: 'be' },
+                  { label: '安全', value: 'sec' },
+                ],
+              },
+              {
+                id: 'code_input',
+                component: 'TextField',
+                label: '工单号',
+                validationRegexp: '^INC-\\d+$',
+                text: { '@path': '/ticket' },
+              },
+              { id: 'detail_modal', component: 'Modal', title: '展开详情', open: { literalBoolean: true }, contentChild: 'modal_col' },
+              { id: 'modal_col', component: 'Column', children: ['modal_t1', 'modal_t2'] },
+              { id: 'modal_t1', component: 'Text', text: '第一段诊断' },
+              { id: 'modal_t2', component: 'Text', text: '第二段诊断' },
+              { id: 'tabs_a', component: 'Tabs', activeTab: 1, tabItems: [{ title: 'A1', child: 'modal_t1' }, { title: 'A2', child: 'modal_t2' }] },
+              { id: 'tabs_b', component: 'Tabs', tabItems: [{ title: 'B1', child: 'modal_t1' }, { title: 'B2', child: 'modal_t2' }] },
+              {
+                id: 'v08_btn',
+                component: 'Button',
+                label: '提交 v0.8',
+                primary: { literalBoolean: true },
+                action: { name: 'submit_v08', context: [{ key: 'ticket', value: { path: '/ticket' } }] },
+              },
+            ],
+          },
+        },
+        {
+          version: 'v0.9',
+          updateDataModel: {
+            surfaceId: 'rich_ui',
+            path: '/',
+            value: { tags: ['fe', 'sec'], ticket: 'BAD_ID' },
+          },
+        },
+      ],
+    });
+
+    const specRes = await tools.compile_to_render_ui({ surfaceId: 'rich_ui' });
+    expect(specRes.renderUiSpec.blocks.some((b) => b.type === 'image' && b.items[0].url === 'https://example.com/banner.png')).toBe(true);
+    const formBlk = specRes.renderUiSpec.blocks.find((b) => b.type === 'form');
+    const multiField = formBlk.fields.find((f) => f.name === 'tags_pick');
+    expect(multiField.type).toBe('multiselect');
+    expect(multiField.value).toEqual(['fe', 'sec']);
+    expect(specRes.renderUiSpec.blocks.some((b) => b.type === 'accordion' && b.items[0].defaultOpen === true)).toBe(true);
+    expect(specRes.renderUiSpec.actions[0].prompt).toContain('"ticket":"BAD_ID"');
+
+    // 原生插槽应渲染 TextField 正则不匹配提示，并隔离两个 Tabs 组件状态
+    const panelRes = await slots.panel.render({ state: { activeSurfaceId: 'rich_ui' } });
+    expect(JSON.stringify(panelRes.view)).toContain('格式未匹配规则');
+
+    const switchB = await slots.panel.action(
+      'a2ui_select_tab',
+      { surfaceId: 'rich_ui', componentId: 'tabs_b', tabIndex: 1 },
+      { state: panelRes.state },
+    );
+    expect(switchB.state['a2uiTab::rich_ui::tabs_b']).toBe(1);
+    expect(switchB.state['a2uiTab::rich_ui::tabs_a']).toBeUndefined();
+  });
+
+  it('严格 RFC 6901 索引解析、带说明文字的围栏提取、跨版本导出往返与安全防护', async () => {
+    const rootPath = createTempProjectDir();
+    await activate({ project: { id: 'p2', rootPath } });
+
+    // 空段或前导零不应命中数组下标 0/1
+    expect(getByJsonPointer({ arr: ['first', 'second'] }, '/arr/')).toBeUndefined();
+    expect(getByJsonPointer({ arr: ['first', 'second'] }, '/arr/01')).toBeUndefined();
+    expect(getByJsonPointer({ arr: ['first', 'second'] }, '/arr/0')).toBe('first');
+
+    // 带前后说明文字的 Markdown 代码块应被正确提取，且 updateDataModel 省略 value 时删除非根键
+    const proseWrapped = [
+      '以下是为您生成的界面流：',
+      '```jsonl',
+      '{"version":"v0.9","createSurface":{"surfaceId":"prose_demo","root":"t"}}',
+      '{"version":"v0.9","updateComponents":{"surfaceId":"prose_demo","components":[{"id":"t","component":"Text","text":{"path":"/a"}}]}}',
+      '{"version":"v0.9","updateDataModel":{"surfaceId":"prose_demo","path":"/","value":{"a":"hello","obsolete":"drop_me"}}}',
+      '{"version":"v0.9","updateDataModel":{"surfaceId":"prose_demo","path":"/obsolete"}}',
+      '```',
+      '希望符合预期。',
+    ].join('\n');
+    const applied = await tools.apply_messages({ jsonl: proseWrapped });
+    expect(applied.ok).toBe(true);
+    const surf = await tools.get_surface({ surfaceId: 'prose_demo' });
+    expect(surf.surface.dataModel).toEqual({ a: 'hello' });
+
+    // 跨版本导出 v0.9 -> v0.8 应正确转换为 explicitList / path 并可再次通过静态校验
+    await tools.load_template({ templateId: 'travel-booking' });
+    const exportedV08 = await tools.export_jsonl({ surfaceId: 'travel_booking', version: 'v0.8' });
+    expect(exportedV08.jsonl).toContain('"explicitList"');
+    expect(exportedV08.jsonl).not.toContain('"@path"');
+    const recheck = await tools.validate_stream({ jsonl: exportedV08.jsonl });
+    expect(recheck.ok).toBe(true);
+    expect(recheck.detectedVersion).toBe('v0.8');
+
+    // Studio 交互动作：载入编辑器、静态校验、错误草稿降级提示、保存与删除
+    const toDraft = await slots.studio.action('load_active_to_draft', { surfaceId: 'travel_booking' }, { state: {} });
+    expect(toDraft.state.draftJsonl).toContain('travel_booking');
+    const validDraft = await slots.studio.action('validate_draft', {}, { state: toDraft.state });
+    expect(validDraft.toast).toContain('校验通过');
+    const badDraft = await slots.studio.action('apply_draft', {}, { state: { draftJsonl: '{broken json' } });
+    expect(badDraft.toast).toContain('应用失败');
+    expect(badDraft.state.draftFeedback.tone).toBe('danger');
+    const saved = await slots.studio.action('save_active_surface', { surfaceId: 'travel_booking' }, { state: toDraft.state, project: { rootPath } });
+    expect(saved.toast).toContain('.reeve/a2ui/');
+    const deleted = await slots.studio.action('delete_active_surface', { surfaceId: 'travel_booking' }, { state: saved.state });
+    expect(deleted.toast).toContain('已移除');
+
+    // SSRF 与自定义鉴权头注入防护
+    expect(() => assertSafeHttpBaseUrl('http://0.0.0.0:8080/a2ui')).toThrow('禁止指向');
+    expect(() => assertSafeHttpBaseUrl('https://100.100.100.200/latest/meta-data/')).toThrow('禁止指向');
+    expect(() => assertSafeHttpBaseUrl('https://[fe80::1]/a2ui')).toThrow('禁止指向');
+    expect(() => sanitizeAuthHeaderName('X-Bad\r\nInject: 1')).toThrow('仅允许 ASCII');
+    process.env.A2UI_AUTH_HEADER = 'X-My-Secret';
+    expect(sanitizeA2UIMessage('err X-My-Secret: topsecret999 ?token=abc123')).toBe('err X-My-Secret: *** ?token=***');
   });
 });

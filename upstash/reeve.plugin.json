@@ -1,0 +1,184 @@
+{
+  "manifestVersion": 1,
+  "id": "upstash",
+  "name": "Upstash Redis / QStash 连接",
+  "version": "1.0.0",
+  "description": "接入 Upstash Serverless Redis REST API 与 QStash REST API：提供 Redis 只读状态/内存指标、非阻塞 SCAN 键扫描、多类型脱敏值查询，以及 QStash 定时任务、消息投递事件与死信队列（DLQ）排查能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:upstash"
+  ],
+  "tools": [
+    {
+      "name": "status_overview",
+      "description": "检查 Upstash Redis 与 QStash 环境变量就绪状态，并对已配置的服务执行只读健康与规模探测。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "redis_info",
+      "description": "通过 Upstash Redis REST API 执行 PING、DBSIZE 与 INFO，获取版本、内存占用、键总数与吞吐摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "redis_scan_keys",
+      "description": "通过 Upstash Redis REST API 执行非阻塞 SCAN，返回匹配的键名、数据类型与 TTL。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "键匹配模式，默认 *。"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回键数量上限，默认 50，最大 200。"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "SCAN 游标起点，默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "redis_get_value",
+      "description": "只读获取 Upstash Redis 指定 Key 的类型、TTL 与内容（自动识别 string / hash / list / set / zset 并对敏感键/字段脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要查询的 Redis Key。"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "qstash_list_schedules",
+      "description": "列出 QStash 定时任务（Schedule ID、Cron 表达式、脱敏目标 URL、重试次数、暂停态与下次调度时间）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回定时任务条数上限，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "qstash_inspect_messages_and_dlq",
+      "description": "排查 QStash 死信队列（dlq）、消息投递事件流（events）或单条消息详情（message），请求头与敏感载荷自动脱敏。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "dlq",
+              "events",
+              "message"
+            ],
+            "description": "排查模式：dlq（死信队列）、events（投递事件流）或 message（单条消息详情），默认 dlq。"
+          },
+          "messageId": {
+            "type": "string",
+            "description": "可选：mode=message 时必填；mode=events 或 dlq 时可按 messageId 筛选。"
+          },
+          "dlqId": {
+            "type": "string",
+            "description": "可选：mode=dlq 时指定单条死信 ID 查看完整脱敏详情。"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "ACTIVE",
+              "DELIVERED",
+              "ERROR",
+              "RETRY",
+              "FAILED",
+              "IN_PROGRESS",
+              "CANCELED"
+            ],
+            "description": "可选：mode=events 时按投递状态过滤。"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "可选：分页游标。"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20，最大 100。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "upstash-inspect-workflow",
+      "description": "指导智能体安全排查 Upstash Serverless Redis 键空间与 QStash 定时任务、消息投递事件及死信队列。",
+      "content": "# Upstash Serverless Redis & QStash 排查规范\n\n1. **全局状态摸排**：先调用 `plugin_upstash__status_overview` 确认 Redis 与 QStash 哪一项已配置并检查基础连通性与 DLQ 积压量。\n2. **Redis 键空间排查**：使用 `redis_info` 检查内存与键数，使用非阻塞 `redis_scan_keys` 检索前缀分布，再用 `redis_get_value` 核对具体键值与 TTL（敏感键/字段已自动脱敏）。\n3. **QStash 异步队列排障**：先调用 `qstash_list_schedules` 核对 Cron 调度状态，再调用 `qstash_inspect_messages_and_dlq`（`mode: \"dlq\"` 或 `mode: \"events\"`）追踪失败响应码、重试链路与死信详情。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Upstash",
+      "description": "查看 Upstash Serverless Redis 键空间与 QStash 定时任务/死信队列状态",
+      "icon": "icon.svg",
+      "order": 66,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "Serverless Redis 只读诊断与 QStash 定时任务 / DLQ 排障",
+        "children": [
+          {
+            "type": "button",
+            "label": "巡检 Upstash Redis 与 QStash 死信队列",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 plugin_upstash__status_overview、qstash_list_schedules 与 qstash_inspect_messages_and_dlq 检查 Upstash Redis 健康状态与 QStash 死信队列积压。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,219 @@
+{
+  "manifestVersion": 1,
+  "id": "firebase",
+  "name": "Firebase 移动与后端连接",
+  "version": "1.0.0",
+  "description": "自动识别本地 firebase.json 与 .firebaserc（经 lstat/realpath 防符号链接越界），零依赖接入 Firebase REST API，提供项目与本地配置自检、Firestore 只读文档/集合查询、Hosting 站点与发布版本查询、Remote Config 模板拉取以及 Auth 用户概览能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:firebase",
+    "fs:project-read",
+    "fs:user-credentials"
+  ],
+  "tools": [
+    {
+      "name": "inspect_local_config",
+      "description": "离线自检当前项目根目录下的 firebase.json 与 .firebaserc 配置（经 lstat/realpath 严防符号链接越界），输出默认项目、别名、Firestore/Hosting/Functions/Emulators 模块摘要及健康诊断建议。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectAlias": {
+            "type": "string",
+            "description": "可选：指定 .firebaserc 中的环境别名（如 staging / prod），默认优先读取 default。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_project_overview",
+      "description": "结合本地配置与 Firebase Management API 获取云端项目详情、iOS/Android/Web 应用清单及鉴权就绪状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Firebase 项目 ID；省略时自动读取环境变量或本地 .firebaserc。"
+          },
+          "projectAlias": {
+            "type": "string",
+            "description": "可选：从 .firebaserc 解析的别名名称。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_firestore",
+      "description": "通过 Firestore REST API v1 只读查询单个文档或分页列出指定集合下的文档，自动将 Firestore 字段解包为可读 JSON 并对敏感字段脱敏。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Firebase 项目 ID。"
+          },
+          "databaseId": {
+            "type": "string",
+            "description": "可选：Firestore 数据库 ID，默认 (default)。"
+          },
+          "collectionPath": {
+            "type": "string",
+            "minLength": 1,
+            "description": "集合路径（如 users 或 orgs/acme/members）。"
+          },
+          "documentId": {
+            "type": "string",
+            "description": "可选：若指定则只读获取该集合下的单个文档；省略时分页列出集合文档。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "集合查询单页返回条数上限（1~100），默认 20。"
+          },
+          "pageToken": {
+            "type": "string",
+            "description": "可选：下一页分页游标。"
+          },
+          "orderBy": {
+            "type": "string",
+            "description": "可选：排序表达式（例如 updatedAt desc）。"
+          }
+        },
+        "required": [
+          "collectionPath"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_hosting_releases",
+      "description": "通过 Firebase Hosting API 查询项目下的站点清单与指定站点的最近发布版本（Releases）、版本状态与上线文件数。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Firebase 项目 ID。"
+          },
+          "siteId": {
+            "type": "string",
+            "description": "可选：Hosting Site ID；省略时自动读取 firebase.json 或站点列表首个站点。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回发布记录上限（1~50），默认 10。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_remote_config",
+      "description": "拉取 Firebase Remote Config 当前生效模板，返回版本号、条件规则、参数分组与参数键摘要（对敏感键名自动脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Firebase 项目 ID。"
+          },
+          "includeValues": {
+            "type": "boolean",
+            "description": "是否展示非敏感参数的默认值，默认 true（疑似密钥参数始终脱敏）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_auth_users",
+      "description": "通过 Firebase Auth（Identity Toolkit API）只读查询项目用户列表或按邮箱定向查找用户元数据，严格剥离密码哈希与 Refresh Token。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：Firebase 项目 ID。"
+          },
+          "email": {
+            "type": "string",
+            "description": "可选：按邮箱定向查询单个用户元数据。"
+          },
+          "maxResults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "列表返回用户数量上限（1~100），默认 20。"
+          },
+          "nextPageToken": {
+            "type": "string",
+            "description": "可选：下一页游标。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "firebase-mobile-diagnostics",
+      "description": "指导智能体结合本地 firebase.json/.firebaserc 与云端 REST API 只读排查移动端 Firebase 后端配置、Firestore 数据、Hosting 发布与 Remote Config。",
+      "content": "# Firebase 移动后端排查规范\n\n1. **先本地后云端**：先调用 `plugin_firebase__inspect_local_config` 确认当前工作区绑定的项目 ID、别名、Firestore 规则文件路径、Hosting 站点与 Emulator 端口，避免切错线上项目。\n2. **项目与应用核对**：调用 `plugin_firebase__get_project_overview` 核实云端项目状态以及关联的 iOS Bundle ID / Android Package / Web App 列表。\n3. **只读数据与配置排障**：\n   - 排查线上文档数据用 `plugin_firebase__query_firestore`（默认对密码、密钥与令牌字段自动脱敏）；\n   - 核对灰度与特性开关用 `plugin_firebase__get_remote_config` 查看版本号与条件表达式；\n   - 排查 Web/PWA 托管版本用 `plugin_firebase__list_hosting_releases`；\n   - 核对登录账号异常用 `plugin_firebase__list_auth_users`（严格过滤哈希与令牌）。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Firebase 连接",
+      "description": "识别本地 firebase.json / .firebaserc 配置并只读巡检 Firestore、Hosting、Remote Config 与 Auth 概览",
+      "icon": "icon.svg",
+      "order": 84,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Firebase 移动与后端连接",
+            "subtitle": "自动识别 firebase.json 与 .firebaserc，支持 Access Token 或 Service Account 零依赖只读巡检。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请配置 FIREBASE_ACCESS_TOKEN（或 GOOGLE_APPLICATION_CREDENTIALS）后使用云端只读查询能力。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "巡检当前 Firebase 项目",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 firebase 插件先自检本地 firebase.json / .firebaserc 配置，再查询云端项目概览与 Remote Config 状态。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

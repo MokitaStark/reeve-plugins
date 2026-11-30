@@ -1,0 +1,263 @@
+{
+  "manifestVersion": 1,
+  "id": "aws",
+  "name": "AWS 云诊断连接",
+  "version": "1.0.0",
+  "description": "零依赖原生 AWS SigV4 签名实现，提供 STS 身份自检、Lambda 函数列表与脱敏配置查看、CloudWatch Logs 日志组与关键词过滤检索、ECS 集群/服务概览及 EC2 实例状态诊断能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:aws"
+  ],
+  "tools": [
+    {
+      "name": "get_caller_identity",
+      "description": "调用 AWS STS GetCallerIdentity 验证当前 IAM 凭据与账号归属，返回脱敏后的账号 ID、ARN 与 UserId。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "可选：AWS 区域（默认读取 AWS_REGION / AWS_DEFAULT_REGION，缺省 us-east-1）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_lambda_functions",
+      "description": "只读列出指定区域下的 AWS Lambda 函数概览（运行时、内存、超时与状态）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "可选：AWS 区域。"
+          },
+          "maxItems": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "最大返回函数条数，默认 20。"
+          },
+          "marker": {
+            "type": "string",
+            "description": "可选：分页游标 Marker。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_lambda_config",
+      "description": "只读查看指定 Lambda 函数的运行时配置、VPC/层摘要与环境变量键名列表（环境变量值自动脱敏隐藏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "functionName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Lambda 函数名称或 ARN。"
+          },
+          "region": {
+            "type": "string",
+            "description": "可选：AWS 区域。"
+          }
+        },
+        "required": [
+          "functionName"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_log_groups",
+      "description": "只读列出 AWS CloudWatch Logs 日志组及其保留周期与存储量。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "description": "可选：日志组名称前缀（如 /aws/lambda/）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "最大返回条数，默认 20。"
+          },
+          "nextToken": {
+            "type": "string",
+            "description": "可选：分页令牌。"
+          },
+          "region": {
+            "type": "string",
+            "description": "可选：AWS 区域。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "filter_log_events",
+      "description": "按关键词或过滤模式检索 AWS CloudWatch Logs 日志事件（自动脱敏日志中的凭据片段）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "logGroupName": {
+            "type": "string",
+            "minLength": 1,
+            "description": "CloudWatch 日志组名称。"
+          },
+          "filterPattern": {
+            "type": "string",
+            "description": "可选：CloudWatch 过滤模式（如 ERROR 或 ?ERROR ?WARN）。"
+          },
+          "startTimeMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：起始毫秒时间戳（默认近 15 分钟）。"
+          },
+          "endTimeMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：结束毫秒时间戳。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "最大返回事件条数，默认 30。"
+          },
+          "region": {
+            "type": "string",
+            "description": "可选：AWS 区域。"
+          }
+        },
+        "required": [
+          "logGroupName"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_ecs_overview",
+      "description": "只读查询 AWS ECS 集群概览以及目标集群下的服务运行状态与任务副本数。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cluster": {
+            "type": "string",
+            "description": "可选：指定集群名称或 ARN；省略时列出全部集群并默认展开首个集群的服务。"
+          },
+          "includeServices": {
+            "type": "boolean",
+            "description": "是否同时查询集群服务详情，默认 true。"
+          },
+          "region": {
+            "type": "string",
+            "description": "可选：AWS 区域。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "describe_ec2_instances",
+      "description": "只读查询 AWS EC2 实例状态、规格、可用区与内外网 IP 信息。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "instanceIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：EC2 实例 ID 列表（如 i-0123456789abcdef0）。"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "shutting-down",
+              "terminated",
+              "stopping",
+              "stopped"
+            ],
+            "description": "可选：按实例运行状态过滤。"
+          },
+          "maxResults": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 100,
+            "description": "未指定 instanceIds 时的最大返回数量，默认 20。"
+          },
+          "region": {
+            "type": "string",
+            "description": "可选：AWS 区域。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "aws-cloud-diagnostics",
+      "description": "指导智能体安全排查 AWS 账号身份、Lambda、CloudWatch Logs、ECS 与 EC2 实例状态。",
+      "content": "# AWS 云服务只读诊断指南\n\n1. **凭据与身份自检**：优先调用 `plugin_aws__get_caller_identity` 确认当前 IAM 账号 ID、ARN 与目标 Region 是否正确。\n2. **无服务器与日志排查**：使用 `list_lambda_functions` 与 `get_lambda_config` 检查函数运行时与配置（环境变量值已自动脱敏）；通过 `list_log_groups` 定位 `/aws/lambda/` 或 `/ecs/` 日志组，再用 `filter_log_events` 按错误关键词过滤近期异常。\n3. **容器与主机体检**：使用 `list_ecs_overview` 检查 ECS 集群期望副本与实际运行任务数差异；使用 `describe_ec2_instances` 核查实例运行状态与网络地址。\n4. **安全约定**：所有工具均为只读诊断；切勿在对话中要求用户粘贴明文 `AWS_SECRET_ACCESS_KEY` 或临时 `AWS_SESSION_TOKEN`。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "AWS 诊断",
+      "description": "零依赖 SigV4 自检 STS 身份并浏览 Lambda、ECS 与 CloudWatch 概览",
+      "icon": "icon.svg",
+      "order": 73,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "AWS 云诊断工作台",
+            "subtitle": "零依赖 AWS SigV4 签名，支持 STS、Lambda、CloudWatch Logs、ECS 与 EC2 只读诊断。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请配置环境变量 AWS_ACCESS_KEY_ID、AWS_SECRET_ACCESS_KEY（可选 AWS_SESSION_TOKEN 与 AWS_REGION）后按需探测。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "巡检 AWS 账号与核心服务",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请使用 aws 插件先调用 get_caller_identity 核对当前 AWS 账号，再汇总 Lambda 函数、ECS 集群与 EC2 实例运行状态。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

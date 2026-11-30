@@ -2,8 +2,8 @@
   "manifestVersion": 1,
   "id": "supabase",
   "name": "Supabase 连接",
-  "version": "1.1.0",
-  "description": "接入 Supabase Management API 与项目数据面（PostgREST / Storage / Auth / Edge Functions），自动识别 supabase/config.toml 与 .env，提供表结构自省、只读安全 SQL 查询、边缘函数调试与存储/鉴权概览。",
+  "version": "1.2.0",
+  "description": "接入 Supabase Management API 与项目数据面（PostgREST / Storage / Auth / Edge Functions），自动识别 supabase/config.toml、migrations 与 .env，提供表结构自省、RLS 安全策略审计、迁移历史与本地对比、Postgres 慢查询/日志诊断、Database Branching 分支查询与只读安全 SQL 能力。",
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"
@@ -43,6 +43,95 @@
           },
           "projectRef": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "audit_rls_policies",
+      "description": "通过只读查询 pg_class 与 pg_policies 审计指定 Schema 下所有表的 Row Level Security（RLS）开启状态、强制策略与缺失风险。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "schema": {
+            "type": "string",
+            "description": "可选：待审计 Schema，默认 public。"
+          },
+          "projectRef": {
+            "type": "string",
+            "description": "可选：Supabase Project Ref。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_migrations",
+      "description": "对比远端 supabase_migrations.schema_migrations 已应用历史与项目本地 supabase/migrations/*.sql 文件，识别未应用迁移与远端独有版本。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectRef": {
+            "type": "string",
+            "description": "可选：Supabase Project Ref。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "diagnose_postgres_logs",
+      "description": "诊断 Postgres 慢查询（pg_stat_statements）与近期 postgres_logs 日志事件，自动脱敏凭据并在单项扩展未启用时优雅降级。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "all",
+              "slow_queries",
+              "logs"
+            ],
+            "description": "诊断范围：all（默认，同时拉取慢查询与日志）、slow_queries 或 logs。"
+          },
+          "minMeanMs": {
+            "type": "number",
+            "minimum": 0,
+            "description": "可选：慢查询平均耗时阈值（毫秒），默认 50。"
+          },
+          "lookbackMinutes": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1440,
+            "description": "可选：日志回溯分钟数，默认 60。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每类最多返回条数，默认 20。"
+          },
+          "projectRef": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_branches",
+      "description": "列出 Supabase 项目的 Database Branching 分支（预览分支 / 持久分支、绑定 Git 分支与状态）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectRef": {
+            "type": "string",
+            "description": "可选：Supabase Project Ref。"
           }
         },
         "additionalProperties": false
@@ -185,8 +274,8 @@
   "skills": [
     {
       "name": "supabase-workflow",
-      "description": "指导智能体安全探测 Supabase 表结构、执行只读 SQL 与调试 Edge Functions。",
-      "content": "# Supabase 协同与安全排查指南\n\n1. **识别项目**：先调用 `plugin_supabase__project_info` 自动识别本地 `supabase/config.toml` 或 `.env` 中的项目引用与凭据就绪情况。\n2. **只读自省优先**：使用 `list_tables` 与 `run_readonly_sql` 核查表结构与数据，再决定是否通过 `execute_sql` 变更。\n3. **最小权限原则**：`list_auth_users` 仅用于核对账号状态，邮箱已脱敏；调用 `invoke_edge_function` 前确认是否会触发真实业务写入。"
+      "description": "指导智能体安全探测 Supabase 表结构、审计 RLS 策略、比对迁移、排查 Postgres 慢查询与调试 Edge Functions。",
+      "content": "# Supabase 协同与安全排查指南\n\n1. **识别项目**：先调用 `plugin_supabase__project_info` 自动识别本地 `supabase/config.toml` 或 `.env` 中的项目引用与凭据就绪情况。\n2. **安全与运维体检**：上线前优先调用 `audit_rls_policies` 检查 `public` 公开表是否缺失 RLS 或策略空洞，使用 `inspect_migrations` 比对本地 `supabase/migrations/` 与远端迁移表差异，必要时调用 `diagnose_postgres_logs` 与 `list_branches` 排查慢查询与预览分支状态。\n3. **只读自省与最小权限**：使用 `list_tables` 与 `run_readonly_sql` 核查结构与数据，再决定是否通过 `execute_sql` 变更；`list_auth_users` 邮箱已脱敏；调用 `invoke_edge_function` 前确认是否会触发真实业务写入。"
     }
   ],
   "slots": [
@@ -194,21 +283,21 @@
       "id": "panel",
       "slot": "right_panel",
       "title": "Supabase",
-      "description": "识别本地 Supabase 配置并同步公开数据表与存储桶概览",
+      "description": "识别本地 Supabase 配置并同步数据表、RLS 安全告警与迁移差异概览",
       "icon": "icon.svg",
       "order": 17,
       "view": {
         "type": "card",
         "title": "快捷协同指令",
-        "subtitle": "PostgREST 表自省、只读 SQL 与边缘函数调试",
+        "subtitle": "RLS 安全审计、迁移比对、Postgres 慢查询与边缘函数调试",
         "children": [
           {
             "type": "button",
-            "label": "检查 Supabase 项目与数据表",
+            "label": "检查 Supabase 项目、RLS 与迁移状态",
             "variant": "quiet",
             "action": {
               "type": "insert_text",
-              "text": "请使用 supabase 插件调用 project_info 与 list_tables，梳理当前项目的数据表结构与边缘函数。"
+              "text": "请使用 supabase 插件调用 project_info、audit_rls_policies 与 inspect_migrations，梳理当前项目表结构、RLS 安全隐患与未应用迁移。"
             }
           }
         ]

@@ -1,6 +1,5 @@
 import dns from 'node:dns/promises';
-import { existsSync, realpathSync } from 'node:fs';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 
@@ -68,10 +67,62 @@ function assertSafeHeaderPersist(headers) {
   }
 }
 
+function isSubPath(baseReal, targetReal) {
+  const rel = path.relative(baseReal, targetReal);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
+}
+
+async function resolveSafeHttpConfigPath(projectRoot, { createDir = false } = {}) {
+  const rootReal = await realpath(path.resolve(projectRoot));
+  const reeveDir = path.join(rootReal, '.reeve');
+  try {
+    const dirStat = await lstat(reeveDir);
+    if (dirStat.isSymbolicLink()) {
+      throw new Error('不允许经由符号链接目录 .reeve 读写配置文件');
+    }
+    if (!dirStat.isDirectory()) {
+      throw new Error('.reeve 不是有效目录');
+    }
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
+      if (!createDir) return '';
+      await mkdir(reeveDir);
+    } else {
+      throw err;
+    }
+  }
+  const reeveDirReal = await realpath(reeveDir);
+  if (!isSubPath(rootReal, reeveDirReal)) {
+    throw new Error('配置目录超出项目工作区范围');
+  }
+  const filePath = path.join(reeveDirReal, 'http.json');
+  try {
+    const fileStat = await lstat(filePath);
+    // lstat 可精准识别悬空符号链接，防止通过悬空软链向工作区外写文件
+    if (fileStat.isSymbolicLink()) {
+      throw new Error('不允许读写符号链接配置文件 .reeve/http.json');
+    }
+    if (!fileStat.isFile()) {
+      throw new Error('.reeve/http.json 不是普通文件');
+    }
+    const fileReal = await realpath(filePath);
+    if (!isSubPath(rootReal, fileReal)) {
+      throw new Error('配置文件路径超出项目工作区范围');
+    }
+  } catch (err) {
+    if (err?.code !== 'ENOENT') {
+      throw err;
+    }
+  }
+  return filePath;
+}
+
 async function loadHttpConfig(projectRoot) {
   if (!projectRoot) return { profiles: {} };
   try {
-    const raw = await readFile(path.join(projectRoot, '.reeve', 'http.json'), 'utf8');
+    const filePath = await resolveSafeHttpConfigPath(projectRoot, { createDir: false });
+    if (!filePath) return { profiles: {} };
+    const raw = await readFile(filePath, 'utf8');
     const parsed = JSON.parse(raw);
     return {
       profiles: parsed?.profiles && typeof parsed.profiles === 'object' ? parsed.profiles : {},
@@ -84,16 +135,24 @@ async function loadHttpConfig(projectRoot) {
 async function persistHttpProfile(projectRoot, name, entry) {
   if (!projectRoot) throw new Error('缺少项目根目录，无法持久化 HTTP 预设');
   assertSafeHeaderPersist(entry.headers);
+  const filePath = await resolveSafeHttpConfigPath(projectRoot, { createDir: true });
   const cfg = await loadHttpConfig(projectRoot);
   cfg.profiles[name] = {
     baseUrl: entry.baseUrl,
     headers: entry.headers || {},
     updatedAt: new Date().toISOString(),
   };
-  const dir = path.join(projectRoot, '.reeve');
-  await mkdir(dir, { recursive: true });
-  const filePath = path.join(dir, 'http.json');
-  await writeFile(filePath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+  const tmpPath = path.join(
+    path.dirname(filePath),
+    `.http.json.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`,
+  );
+  try {
+    await writeFile(tmpPath, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+    await rename(tmpPath, filePath);
+  } catch (err) {
+    await unlink(tmpPath).catch(() => {});
+    throw err;
+  }
   return filePath;
 }
 
@@ -500,24 +559,35 @@ export const tools = {
       if (path.isAbsolute(source)) {
         throw new Error('本地 OpenAPI 路径必须为项目工作区内的相对路径');
       }
+      if (/\.ya?ml$/i.test(source)) {
+        throw new Error(`当前 inspect_openapi 仅支持 OpenAPI JSON 格式，不支持 YAML 文件（${source}），请先转换为 JSON 或提供 JSON 规范地址`);
+      }
       const rootAbs = path.resolve(root);
       const target = path.resolve(rootAbs, source);
       if (target !== rootAbs && !target.startsWith(rootAbs + path.sep)) {
         throw new Error('文件路径超出项目工作区范围');
       }
-      const realRoot = existsSync(rootAbs) ? realpathSync(rootAbs) : rootAbs;
-      const realTarget = existsSync(target) ? realpathSync(target) : target;
-      if (realTarget !== realRoot && !realTarget.startsWith(realRoot + path.sep)) {
+      const realRoot = await realpath(rootAbs);
+      const lst = await lstat(target);
+      if (lst.isSymbolicLink()) {
         throw new Error('不允许通过符号链接读取项目工作区之外的 OpenAPI 文档');
       }
-      const info = await stat(realTarget);
-      if (!info.isFile()) {
+      if (!lst.isFile()) {
         throw new Error('目标 OpenAPI 路径不是普通文件');
       }
-      if (info.size > 2 * 1024 * 1024) {
+      const realTarget = await realpath(target);
+      if (!isSubPath(realRoot, realTarget)) {
+        throw new Error('不允许通过符号链接读取项目工作区之外的 OpenAPI 文档');
+      }
+      if (lst.size > 2 * 1024 * 1024) {
         throw new Error('本地 OpenAPI 文档超过 2 MiB 大小限制');
       }
-      spec = JSON.parse(await readFile(realTarget, 'utf8'));
+      const rawContent = await readFile(realTarget, 'utf8');
+      try {
+        spec = JSON.parse(rawContent);
+      } catch {
+        throw new Error(`OpenAPI 文档 ${source} 不是合法的 JSON 格式（暂不支持 YAML）`);
+      }
     }
     return summarizeOpenApiSpec(spec, args.filter, args.limit);
   },
@@ -529,8 +599,6 @@ const OPENAPI_FILE_CANDIDATES = [
   'swagger.json',
   'docs/openapi.json',
   'docs/swagger.json',
-  'openapi.yaml',
-  'swagger.yaml',
 ];
 
 /** 极速检查本地工作区中的 HTTP 预设配置与 OpenAPI/Swagger 规范文件。 */

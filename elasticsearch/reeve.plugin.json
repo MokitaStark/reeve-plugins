@@ -1,0 +1,216 @@
+{
+  "manifestVersion": 1,
+  "id": "elasticsearch",
+  "name": "Elasticsearch / OpenSearch 连接",
+  "version": "1.0.0",
+  "description": "兼容 Elasticsearch 与 OpenSearch REST API 的只读检索与运维诊断插件：支持集群健康检查、索引与分片状态巡检、Mapping 字段自省、受控只读 _search DSL 查询（禁用脚本与自动脱敏）及文档计数。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:elasticsearch"
+  ],
+  "tools": [
+    {
+      "name": "cluster_health",
+      "description": "检查 Elasticsearch / OpenSearch 集群健康状态（green / yellow / red）、版本、节点数及活跃与未分配分片指标。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "description": "可选：按索引或通配符查看局部健康状态。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_indices",
+      "description": "列出索引的健康度、开关状态、主副分片数、文档总数与存储字节数（调用 /_cat/indices）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "可选：索引匹配模式（如 logs-*），默认返回所有非隐藏索引。"
+          },
+          "includeHidden": {
+            "type": "boolean",
+            "description": "可选：是否包含以 . 开头的系统隐藏索引，默认 false。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回索引条数上限，默认 50，最大 200。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_shards",
+      "description": "诊断集群分片分配状态、主副角色、所在节点与未分配原因（调用 /_cat/shards）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "description": "可选：筛选指定索引或模式的分片。"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "STARTED",
+              "UNASSIGNED",
+              "INITIALIZING",
+              "RELOCATING"
+            ],
+            "description": "可选：按分片状态过滤，默认 ALL。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "返回分片条数上限，默认 100。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_mapping",
+      "description": "自省指定索引的 Mapping 字段定义与基础分片/副本设置。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标索引名称或通配模式。"
+          }
+        },
+        "required": [
+          "index"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_readonly",
+      "description": "在指定索引上执行受控只读 _search DSL 查询（禁用 script / script_fields，支持 query/aggs/sort/_source，敏感字段自动脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标索引名称或逗号分隔模式。"
+          },
+          "query": {
+            "type": "object",
+            "description": "可选：Query DSL 对象，默认 { match_all: {} }。"
+          },
+          "aggs": {
+            "type": "object",
+            "description": "可选：聚合（aggs）DSL 对象。"
+          },
+          "sort": {
+            "type": "array",
+            "items": {},
+            "description": "可选：排序数组。"
+          },
+          "sourceFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：限定返回的 _source 字段列表。"
+          },
+          "from": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "分页偏移量，默认 0。"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "返回命中文档数，默认 20，最大 100。"
+          }
+        },
+        "required": [
+          "index"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "count_documents",
+      "description": "统计指定索引满足可选 Query DSL 条件的文档总数（调用 /_count）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标索引名称或通配模式。"
+          },
+          "query": {
+            "type": "object",
+            "description": "可选：计数过滤 Query DSL。"
+          }
+        },
+        "required": [
+          "index"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "elasticsearch-inspect-workflow",
+      "description": "指导智能体安全巡检 Elasticsearch / OpenSearch 集群健康、未分配分片、Mapping 结构与只读 DSL 检索。",
+      "content": "# Elasticsearch / OpenSearch 排查工作流\n\n1. **健康巡检优先**：先调用 `plugin_elasticsearch__cluster_health` 查看集群是否为 `green` 以及是否存在 `unassigned_shards`。\n2. **定位异常分片与索引**：若存在黄色或红色状态，调用 `list_indices` 与 `list_shards`（传 `state: \"UNASSIGNED\"`）排查未分配分片原因与热点索引体积。\n3. **Mapping 自省与受控检索**：先用 `get_mapping` 确认字段类型（`keyword` vs `text`）及聚合可行性，再调用 `count_documents` 与 `search_readonly` 精准抽样查询，切勿盲目全量拉取。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Elasticsearch / OpenSearch",
+      "description": "查看集群健康、分片状态、Mapping 自省与只读 DSL 检索",
+      "icon": "icon.svg",
+      "order": 62,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "Elasticsearch / OpenSearch 集群健康与索引只读排查",
+        "children": [
+          {
+            "type": "button",
+            "label": "巡检集群健康与未分配分片",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 plugin_elasticsearch__cluster_health、list_indices 与 list_shards 巡检当前集群健康度、索引容量及异常分片。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

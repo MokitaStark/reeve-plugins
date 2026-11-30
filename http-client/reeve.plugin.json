@@ -89,13 +89,13 @@
           },
           "headers": {
             "type": "object",
-            "description": "可选：附加请求头，值支持 ${ENV_VAR} 占位符。"
+            "description": "可选：单次附加请求头（不支持直接展开 ${ENV_VAR}；如需引用环境变量凭据，请先通过 save_profile 配置预设）。"
           },
           "timeoutMs": {
             "type": "integer",
             "minimum": 500,
             "maximum": 25000,
-            "description": "超时毫秒数，默认 10000。"
+            "description": "超时毫秒数，默认 12000。"
           },
           "maxBytes": {
             "type": "integer",
@@ -145,7 +145,7 @@
           },
           "headers": {
             "type": "object",
-            "description": "可选：附加请求头，值支持 ${ENV_VAR} 占位符。"
+            "description": "可选：单次附加请求头（不支持直接展开 ${ENV_VAR}；如需引用环境变量凭据，请先通过 save_profile 配置预设）。"
           },
           "json": {
             "description": "可选：JSON 请求体（任意 JSON 值，自动设置 Content-Type: application/json）。"
@@ -212,13 +212,13 @@
           },
           "headers": {
             "type": "object",
-            "description": "可选：附加请求头，支持 ${ENV_VAR}。"
+            "description": "可选：单次附加请求头（不支持直接展开 ${ENV_VAR}；如需引用环境变量凭据，请先通过 save_profile 配置预设）。"
           },
           "timeoutMs": {
             "type": "integer",
             "minimum": 500,
             "maximum": 25000,
-            "description": "超时毫秒数，默认 15000。"
+            "description": "超时毫秒数，默认 12000。"
           }
         },
         "required": [

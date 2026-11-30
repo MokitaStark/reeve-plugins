@@ -18,7 +18,7 @@
   "tools": [
     {
       "name": "get_catalog",
-      "description": "查询 Google A2UI 标准组件目录（18 种 Basic Catalog 组件）、支持协议版本、内置示例模板及远端端点配置状态。",
+      "description": "查询 Google A2UI 标准组件目录（20 种组件，覆盖 Basic Catalog 核心组件及 v0.8/v0.9 兼容组件）、支持协议版本、内置示例模板及远端端点配置状态。",
       "readOnly": true,
       "inputSchema": {
         "type": "object",
@@ -295,6 +295,10 @@
             "type": "string",
             "minLength": 1,
             "description": "工作区内相对文件路径。"
+          },
+          "strictCatalog": {
+            "type": "boolean",
+            "description": "是否严格拒绝非标准目录组件，默认 false。"
           }
         },
         "required": [
@@ -311,7 +315,7 @@
       "title": "A2UI 生成式画布",
       "description": "实时渲染 Google A2UI Surface 交互组件树与数据模型事件流",
       "icon": "icon.svg",
-      "order": 38,
+      "order": 50,
       "view": {
         "type": "column",
         "gap": 10,
@@ -342,7 +346,7 @@
       "title": "A2UI 工作台",
       "description": "全幅 A2UI Surface 调试画布、JSONL 流编辑器与 render_ui 编译器",
       "icon": "icon.svg",
-      "order": 38,
+      "order": 50,
       "view": {
         "type": "column",
         "gap": 12,
@@ -361,14 +365,18 @@
       "title": "A2UI 工作台",
       "description": "打开全幅 Google A2UI 生成式界面工作台",
       "icon": "icon.svg",
-      "order": 38
+      "order": 38,
+      "action": {
+        "type": "open_slot",
+        "target": "studio"
+      }
     }
   ],
   "skills": [
     {
       "name": "a2ui-generative-ui",
       "description": "指导智能体使用 Google A2UI（v0.8 / v0.9 / v1.0）协议构建声明式交互界面并联动 Reeve render_ui 与原生画布。",
-      "content": "# Google A2UI 生成式 UI 工作流\n\n1. 先调用 `plugin_a2ui__get_catalog` 确认支持的 18 种标准组件（`Column`、`Row`、`Card`、`ListView`、`Tabs`、`Modal`、`Text`、`TextField`、`CheckBox`、`Slider`、`ChoicePicker`、`DateTimeInput`、`Button` 等）。\n2. 生成 A2UI 消息流（推荐 v0.9 `createSurface` + `updateComponents` + `updateDataModel`），调用 `plugin_a2ui__apply_messages` 挂载到实时画布（`right_panel` 与 `main` 工作台会立即可视化渲染）。\n3. 若需直接在对话消息流内嵌渲染交互卡片，调用 `plugin_a2ui__compile_to_render_ui` 获取 `renderUiSpec`，再原样传入内置 `render_ui` 工具。\n4. 当用户在画布点击按钮触发 `userAction` 并回传上下文时，可调用 `plugin_a2ui__update_data_model` 增量更新数据或推送新的组件流。"
+      "content": "# Google A2UI 生成式 UI 工作流\n\n1. 先调用 `plugin_a2ui__get_catalog` 确认支持的 20 种标准与兼容组件（`Column`、`Row`、`Card`、`List`、`ListView`、`Tabs`、`Modal`、`Divider`、`Text`、`Image`、`Icon`、`Video`、`AudioPlayer`、`Button`、`TextField`、`CheckBox`、`Slider`、`ChoicePicker`、`MultipleChoice`、`DateTimeInput`）。\n2. 生成 A2UI 消息流（推荐 v0.9 `createSurface` + `updateComponents` + `updateDataModel` 或 v1.0 `agent_to_renderer` 信封）；复杂界面建议先调用只读 `plugin_a2ui__validate_stream` 检查循环引用、未定义子组件与目录合规性，再调用 `plugin_a2ui__apply_messages` 挂载到实时画布（`right_panel` 与 `main` 工作台立即可视化渲染）。\n3. 若需在对话消息流内嵌渲染交互卡片，调用 `plugin_a2ui__compile_to_render_ui` 获取与 `render_ui` 对齐的 `renderUiSpec`（完整编译分页 `tabs`、交互表单 `form`、`multiselect`、`image`、`accordion` 与 v0.8/v0.9/v1.0 按钮动作上下文），原样传入内置 `render_ui` 工具。\n4. 当用户在画布点击按钮触发 `userAction` 并回传上下文时，调用 `plugin_a2ui__update_data_model` 按 RFC 6901 JSON Pointer 增量更新或删除数据，或调用 `plugin_a2ui__save_surface_file` / `plugin_a2ui__export_jsonl` 持久化与跨版本导出。"
     }
   ]
 }

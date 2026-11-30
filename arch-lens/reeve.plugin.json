@@ -1,0 +1,234 @@
+{
+  "manifestVersion": 1,
+  "id": "arch-lens",
+  "name": "代码架构与依赖透视",
+  "version": "1.0.0",
+  "description": "零外部依赖、纯只读离线的代码架构与依赖图谱分析插件：支持 JS/TS、Go、Python、Rust 内部依赖解析、Tarjan 循环依赖检测、变更影响半径（Blast Radius）分析、耦合热点体检与 Mermaid 图谱导出，100% 适配 plan 只读规划模式。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "build_dependency_graph",
+      "description": "只读解析项目内跨语言模块依赖图（JS/TS 含 tsconfig paths 与 barrel 重导出、Go go.mod 内部包、Python 相对导入、Rust mod/crate），支持按文件或目录聚合输出邻接关系、Fan-in/Fan-out 排行与 Mermaid 图源码。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：要分析的子目录相对路径，默认为项目根目录。"
+          },
+          "groupBy": {
+            "type": "string",
+            "enum": [
+              "directory",
+              "file"
+            ],
+            "description": "聚合粒度：directory（按目录聚合，适合全局架构概览）或 file（文件级细粒度），默认 directory。"
+          },
+          "directoryDepth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "description": "当 groupBy 为 directory 时的目录层级深度，默认 2。"
+          },
+          "maxFiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "description": "最多扫描源码文件数，默认 1500。"
+          },
+          "maxMermaidEdges": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120,
+            "description": "Mermaid 图最多输出的边数量，默认 40。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "analyze_impact",
+      "description": "只读计算 1 个或多个目标文件/目录的变更爆炸半径（Blast Radius）：沿反向依赖边执行有界 BFS，输出分层直接/间接上游依赖方、受影响测试文件清单、下游依赖与风险评级。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 30,
+            "description": "待评估影响面的目标文件或目录相对路径列表（如 [\"src/auth/session.ts\"]）。"
+          },
+          "subDir": {
+            "type": "string",
+            "description": "可选：构建依赖图的作用域子目录，默认为项目根目录。"
+          },
+          "maxDepth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "反向依赖追踪最大跳数，默认 4。"
+          },
+          "maxFiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "description": "最多扫描源码文件数，默认 1500。"
+          }
+        },
+        "required": [
+          "targets"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "find_circular_deps",
+      "description": "只读运行 Tarjan 强连通分量算法检测代码库中的循环依赖环，输出确定性闭环链与建议优先解耦的切入边（优先识别仅类型导入边）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：要检测的子目录相对路径，默认为项目根目录。"
+          },
+          "includeTypeOnly": {
+            "type": "boolean",
+            "description": "可选：是否将 TypeScript 仅类型导入（import type）计入成环边，默认 true。"
+          },
+          "maxFiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "description": "最多扫描源码文件数，默认 1500。"
+          },
+          "maxCycles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最多返回循环依赖环数量，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "scan_code_hotspots",
+      "description": "只读扫描项目架构健康度与耦合热点：输出超大文件、高扇入核心枢纽、高扇出上帝文件、疑似孤立死文件（自动排除入口与测试）及分模块 TODO/FIXME/HACK 债务分布。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：要扫描的子目录相对路径，默认为项目根目录。"
+          },
+          "topN": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每个榜单返回前 N 项，默认 10。"
+          },
+          "largeFileLines": {
+            "type": "integer",
+            "minimum": 50,
+            "maximum": 10000,
+            "description": "大文件有效代码行阈值，默认 400。"
+          },
+          "maxFiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5000,
+            "description": "最多扫描源码文件数，默认 1500。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "代码架构透视",
+      "description": "快速扫描项目模块依赖图、循环依赖与目标文件变更影响半径",
+      "icon": "icon.svg",
+      "order": 49,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "children": [
+          {
+            "type": "card",
+            "title": "代码架构与依赖透视",
+            "subtitle": "100% 纯只读离线静态分析，适配 plan 规划与重构前影响评估。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "button",
+                "label": "打开全幅架构工作台",
+                "variant": "primary",
+                "action": {
+                  "type": "open_slot",
+                  "target": "studio"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "studio",
+      "slot": "main",
+      "title": "架构图谱工作台",
+      "description": "全幅模块耦合热力条形图、循环依赖诊断、影响半径查询与 Mermaid 导出工作台",
+      "icon": "icon.svg",
+      "order": 49,
+      "view": {
+        "type": "column",
+        "gap": 12,
+        "children": [
+          {
+            "type": "empty",
+            "title": "架构图谱工作台正在初始化",
+            "subtitle": "启用插件后即可一键扫描模块依赖图、循环依赖与耦合热点。"
+          }
+        ]
+      }
+    },
+    {
+      "id": "studio",
+      "slot": "sidebar.nav",
+      "title": "架构图谱工作台",
+      "description": "打开全幅代码架构与依赖透视工作台",
+      "icon": "icon.svg",
+      "order": 49,
+      "action": {
+        "type": "open_slot",
+        "target": "studio"
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "architecture-impact-review",
+      "description": "指导智能体在 plan 规划或重构核心模块前定量评估变更爆炸半径、回归测试范围与循环依赖风险。",
+      "content": "# 代码架构与变更影响评估工作流\n\n1. **重构或修改核心模块前先查爆炸半径**：在 `plan` 或动手改底层公共模块前，先调用 `plugin_arch_lens__analyze_impact` 传入目标文件/目录列表，确认直接与多跳上游调用者，并优先针对返回的 `affectedTests` 执行定向回归测试。\n2. **架构体检与解耦拆解**：在进行模块治理或架构评审时，组合调用 `plugin_arch_lens__find_circular_deps` 与 `plugin_arch_lens__scan_code_hotspots`，优先断开 `suggestedBreakEdge` 标记的弱连接/仅类型导入边，并针对高扇出上帝文件制定拆分方案。\n3. **可视化全局架构**：需要向用户说明项目分层结构时，调用 `plugin_arch_lens__build_dependency_graph`（默认 `groupBy: \"directory\"`）获取目录级依赖与 Mermaid 图源码。"
+    }
+  ]
+}

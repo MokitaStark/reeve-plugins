@@ -1,0 +1,270 @@
+{
+  "manifestVersion": 1,
+  "id": "lemonsqueezy",
+  "name": "Lemon Squeezy 支付与订阅",
+  "version": "1.0.0",
+  "description": "接入 Lemon Squeezy JSON:API v1，提供店铺、商品与价格变体、订单、订阅状态、脱敏 License Key 与 Webhook 端点只读排查能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:lemonsqueezy"
+  ],
+  "tools": [
+    {
+      "name": "list_stores",
+      "description": "列出 Lemon Squeezy 账号下的店铺（Stores）及货币、域名与模式信息。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "页码，默认 1。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页条数（1-100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_products",
+      "description": "列出 Lemon Squeezy 商品（Products），支持按店铺过滤并关联展开价格变体（Variants）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "可选：按店铺 ID（store_id）过滤。"
+          },
+          "includeVariants": {
+            "type": "boolean",
+            "description": "是否联查并展开商品下的 Variants（含价格与计费周期），默认 true。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "页码，默认 1。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页条数（1-100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_orders",
+      "description": "列出 Lemon Squeezy 订单（Orders），支持按店铺 ID 或客户邮箱检索金额、税费、退款与支付状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "可选：按店铺 ID 过滤。"
+          },
+          "userEmail": {
+            "type": "string",
+            "description": "可选：按买家邮箱精确过滤。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "页码，默认 1。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页条数（1-100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_subscriptions",
+      "description": "列出 Lemon Squeezy 订阅（Subscriptions），支持按店铺、订单、状态（active/past_due/paused/cancelled 等）与客户邮箱排查续费异常。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "可选：按店铺 ID 过滤。"
+          },
+          "orderId": {
+            "type": "string",
+            "description": "可选：按订单 ID 过滤。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "on_trial",
+              "active",
+              "paused",
+              "past_due",
+              "unpaid",
+              "cancelled",
+              "expired"
+            ],
+            "description": "可选：按订阅状态过滤。"
+          },
+          "userEmail": {
+            "type": "string",
+            "description": "可选：按订阅用户邮箱过滤。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "页码，默认 1。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页条数（1-100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_license_keys",
+      "description": "列出 Lemon Squeezy License Keys 激活配额与有效期状态（自动脱敏密钥明文）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "可选：按店铺 ID 过滤。"
+          },
+          "orderId": {
+            "type": "string",
+            "description": "可选：按订单 ID 过滤。"
+          },
+          "productId": {
+            "type": "string",
+            "description": "可选：按商品 ID 过滤。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "inactive",
+              "active",
+              "expired",
+              "disabled"
+            ],
+            "description": "可选：按许可证状态过滤。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "页码，默认 1。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页条数（1-100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_webhooks",
+      "description": "列出 Lemon Squeezy Webhook 端点、订阅事件与最近推送时间（自动脱敏 URL 凭据与查询签名，绝不返回签名密钥）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "storeId": {
+            "type": "string",
+            "description": "可选：按店铺 ID 过滤。"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "页码，默认 1。"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "每页条数（1-100），默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Lemon Squeezy",
+      "description": "检查 Lemon Squeezy API Key 状态、探测店铺与 Webhook 概览并快捷排查逾期订阅",
+      "icon": "icon.svg",
+      "order": 59,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Lemon Squeezy 支付与订阅",
+            "subtitle": "配置环境变量 LEMONSQUEEZY_API_KEY 即可只读排查店铺、订单、订阅与 Webhook 状态。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "全部工具为只读安全诊断，自动脱敏 License Key 明文与 Webhook 回调 URL 凭据。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "排查逾期订阅与 Webhook",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Lemon Squeezy 插件的 list_subscriptions（status: past_due）与 list_webhooks 排查近期续费异常与回调端点状态："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "lemonsqueezy-billing-ops",
+      "description": "Lemon Squeezy 支付、订阅、License Key 与 Webhook 排查工作流。",
+      "content": "当用户排查 Lemon Squeezy 支付、订阅续费、许可证激活或 Webhook 回调问题时，请遵循以下只读诊断流程：\n1. 先调用 `plugin_lemonsqueezy__list_stores` 确认目标 `storeId` 与是否处于 `testMode`。\n2. 核对商品与定价档位时，调用 `plugin_lemonsqueezy__list_products`（保持 `includeVariants: true`）查看各变体价格、计费周期与发布状态。\n3. 排查客户扣款或退款问题时，结合客户邮箱调用 `plugin_lemonsqueezy__list_orders` 与 `plugin_lemonsqueezy__list_subscriptions`（重点筛选 `status: \"past_due\"` 或 `\"unpaid\"`）。\n4. 排查客户端激活失败或设备数超限时，调用 `plugin_lemonsqueezy__list_license_keys` 检查 `instancesCount / activationLimit` 与 `expiresAt`（返回密钥已自动脱敏，切勿要求用户回传完整密钥明文）。\n5. 排查回调未触发时，调用 `plugin_lemonsqueezy__list_webhooks` 检查目标店铺下端点 URL、已勾选事件清单与 `lastSentAt`。"
+    }
+  ]
+}

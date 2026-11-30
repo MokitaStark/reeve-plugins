@@ -89,10 +89,13 @@ async function readBoundedText(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
 
 async function readBoundedJson(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
   const text = await readBoundedText(res, maxBytes);
-  if (!text) return null;
+  if (!text || !text.trim()) return null;
   try {
     return JSON.parse(text);
   } catch {
+    if (res.ok) {
+      throw new Error(`上游接口返回了非 JSON 响应 (HTTP ${res.status})`);
+    }
     return null;
   }
 }

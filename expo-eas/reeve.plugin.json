@@ -1,0 +1,261 @@
+{
+  "manifestVersion": 1,
+  "id": "expo-eas",
+  "name": "Expo 与 EAS 构建连接",
+  "version": "1.0.0",
+  "description": "零依赖检查本地 eas.json 与 app.json 配置健康度（经 lstat/realpath 严防符号链接越界），结合 Expo GraphQL API 与本机 eas CLI（execFile），提供 Builds 构建列表与详情、EAS Update 渠道与分支状态、Submit 提审记录及受控云端构建能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:expo",
+    "fs:project-read",
+    "process:eas"
+  ],
+  "tools": [
+    {
+      "name": "inspect_local_config",
+      "description": "离线检查当前项目根目录的 eas.json、app.json（及 package.json Expo SDK 版本）配置健康状态（经 lstat/realpath 阻断符号链接），输出 projectId、Bundle/Package 标识、构建 Profiles、脱敏环境变量键名与配置一致性告警。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_builds",
+      "description": "查询 Expo/EAS 构建列表，支持按平台（ios/android/all）、构建状态与 Profile 过滤；配置 EXPO_TOKEN 时直连 Expo API，亦可安全通过本机 eas CLI（execFile）获取。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：EAS Project ID（省略时自动读取 EXPO_PROJECT_ID 或 app.json 的 extra.eas.projectId）。"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "all"
+            ],
+            "description": "可选：构建平台过滤，默认 all。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "IN_QUEUE",
+              "IN_PROGRESS",
+              "PENDING_CANCEL",
+              "ERRORED",
+              "FINISHED",
+              "CANCELED"
+            ],
+            "description": "可选：按构建状态过滤。"
+          },
+          "buildProfile": {
+            "type": "string",
+            "description": "可选：按 eas.json 构建 Profile 过滤（如 production / preview）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限（1~50），默认 10。"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "api",
+              "cli"
+            ],
+            "description": "数据来源模式：auto（默认优先 API，无令牌回退 CLI）、api 或 cli。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_build",
+      "description": "获取单个 EAS Build 的详细信息，包括状态、App 版本/Build 号、渠道、产物元信息、日志地址与脱敏后的失败错误摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "buildId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "EAS Build ID。"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "api",
+              "cli"
+            ],
+            "description": "可选：数据来源模式，默认 auto。"
+          }
+        },
+        "required": [
+          "buildId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_update_channels",
+      "description": "查询 EAS Update 渠道（Channels）与分支（Branches）映射关系及最新 OTA Update 发布组信息（runtimeVersion、平台、消息与发布时间）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：EAS Project ID。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回渠道与分支条数上限（1~50），默认 15。"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "api",
+              "cli"
+            ],
+            "description": "可选：数据来源模式，默认 auto。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_submissions",
+      "description": "查询 EAS Submit 应用商店提审记录（iOS App Store / Android Google Play 提审状态、关联 Build、提交时间与脱敏错误详情）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "description": "可选：EAS Project ID。"
+          },
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "all"
+            ],
+            "description": "可选：按提审平台过滤，默认 all。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限（1~50），默认 10。"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "api",
+              "cli"
+            ],
+            "description": "可选：数据来源模式，默认 auto。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "trigger_build",
+      "description": "通过受控本机 eas CLI（execFile，--non-interactive --no-wait --json）触发指定平台与 Profile 的云端构建任务。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "ios",
+              "android",
+              "all"
+            ],
+            "description": "目标构建平台（ios / android / all）。"
+          },
+          "profile": {
+            "type": "string",
+            "description": "可选：eas.json 中定义的构建 Profile 名称，默认 preview。"
+          },
+          "message": {
+            "type": "string",
+            "description": "可选：本次构建的备注信息。"
+          }
+        },
+        "required": [
+          "platform"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "expo-eas-mobile-workflow",
+      "description": "指导智能体排查 Expo/EAS 本地配置健康度、云端构建失败、EAS Update 渠道分支漂移与商店提审异常。",
+      "content": "# Expo 与 EAS 移动构建排查规范\n\n1. **本地配置体检**：先调用 `plugin_expo_eas__inspect_local_config` 检查 `app.json` 与 `eas.json` 是否存在 `extra.eas.projectId`、`runtimeVersion` 与 `updates.url` 一致性告警以及缺失的 iOS/Android 标识。\n2. **构建与报错排查**：调用 `list_builds` 定位状态为 `ERRORED` 的构建，再用 `get_build` 提取失败错误码与构建日志链接。\n3. **OTA 更新与提审检查**：排查热更新未生效时调用 `list_update_channels` 核对 Channel -> Branch -> `runtimeVersion` 映射；排查提审失败时调用 `list_submissions`。\n4. **受控触发构建**：调用 `trigger_build` 前须向用户确认目标平台（iOS/Android/all）与 Profile（如 preview/production）。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Expo / EAS",
+      "description": "检查本地 eas.json / app.json 健康度并监控 EAS Builds、Update 渠道与 Submit 提审状态",
+      "icon": "icon.svg",
+      "order": 87,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Expo 与 EAS 构建连接",
+            "subtitle": "自动检测本地 eas.json / app.json 健康度，支持 Expo API 与本机 eas CLI 双通道同步。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "配置 EXPO_TOKEN 或登录本机 eas CLI 后即可同步 Builds、Update 渠道与 Submit 提审记录。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "检查 Expo 项目与最近构建",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 expo-eas 插件先自检本地 eas.json / app.json 配置健康度，再列出最近 Builds 构建与 EAS Update 渠道状态。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

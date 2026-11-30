@@ -1,0 +1,196 @@
+{
+  "manifestVersion": 1,
+  "id": "resend",
+  "name": "Resend 邮件与域名诊断",
+  "version": "1.0.0",
+  "description": "接入 Resend REST API，提供发信域名与 DKIM/SPF/DMARC 记录验证诊断、发信历史与退信/投递事件查询、API Keys 脱敏元信息，以及受控发送测试或通知邮件能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:resend"
+  ],
+  "tools": [
+    {
+      "name": "list_domains",
+      "description": "列出 Resend 发信域名状态；传入 domainId 时进一步检查该域名的 DKIM/SPF/DMARC DNS 记录验证明细。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "domainId": {
+            "type": "string",
+            "description": "可选：指定域名 ID，传入后返回每条 DKIM/SPF/DMARC DNS 记录校验结果与修复建议。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_emails",
+      "description": "查询近期 Resend 发信历史列表与投递状态（delivered/bounced/complained 等）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          },
+          "after": {
+            "type": "string",
+            "description": "可选：分页游标（拉取此 emailId 之后的记录）。"
+          },
+          "before": {
+            "type": "string",
+            "description": "可选：分页游标（拉取此 emailId 之前的记录）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_email",
+      "description": "读取单封 Resend 邮件的投递/退信事件详情（自动脱敏链接查询凭据并截断超长正文）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "emailId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Resend 邮件 ID。"
+          }
+        },
+        "required": [
+          "emailId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_api_keys",
+      "description": "列出 Resend 账户下的 API Keys 元信息（仅返回 ID、名称与创建时间，绝不回传密钥明文）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "send_email",
+      "description": "受控通过 Resend 发送测试邮件或告警通知（需至少提供 text 或 html 正文，单次最多 20 位收件人）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "可选：发件人地址（如 Reeve <noreply@example.com>）；留空时读取环境变量 RESEND_FROM_EMAIL。"
+          },
+          "to": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 3
+            },
+            "description": "收件人邮箱列表（1~20 个）。"
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "description": "邮件主题（禁止换行符）。"
+          },
+          "text": {
+            "type": "string",
+            "description": "纯文本正文（与 html 至少提供一个）。"
+          },
+          "html": {
+            "type": "string",
+            "description": "HTML 正文（与 text 至少提供一个）。"
+          },
+          "cc": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：抄送邮箱列表。"
+          },
+          "bcc": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：密送邮箱列表。"
+          },
+          "replyTo": {
+            "type": "string",
+            "description": "可选：回复地址。"
+          }
+        },
+        "required": [
+          "to",
+          "subject"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Resend 邮件",
+      "description": "检查发信域名 DKIM/SPF 验证状态、排查退信事件并快速发送测试邮件",
+      "icon": "icon.svg",
+      "order": 58,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Resend 邮件与域名诊断",
+            "subtitle": "配置 RESEND_API_KEY（可选 RESEND_FROM_EMAIL）即可检查域名验证与邮件投递日志。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持诊断 DKIM/SPF/DMARC 记录健康度、排查退信详情，并支持受控发送测试邮件。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "诊断发信域名与退信记录",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Resend 插件的 list_domains 与 list_emails 诊断当前发信域名验证状态与近期投递异常："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "resend-email-ops",
+      "description": "指导智能体通过 Resend 插件诊断 DKIM/SPF 域名验证、排查退信事件并受控发送测试邮件。",
+      "content": "# Resend 邮件投递诊断指南\n\n1. 排查邮件进垃圾箱或拒收时，先调用 `plugin_resend__list_domains` 找到目标域名 ID，再传入 `domainId` 逐项检查 DKIM / SPF / DMARC DNS 记录的 `status`。\n2. 排查特定用户的收信失败时，调用 `plugin_resend__list_emails` 定位 `bounced`/`complained`/`delivery_delayed` 状态邮件，并用 `plugin_resend__get_email` 查看具体投递事件。\n3. 审计凭据归属时可调用 `plugin_resend__list_api_keys` 查看 Key 名称与创建时间。\n4. 调用写操作 `plugin_resend__send_email` 前，务必先向用户确认发件人 `from`、收件人 `to`、主题与正文内容。"
+    }
+  ]
+}

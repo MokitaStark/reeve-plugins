@@ -1,0 +1,185 @@
+{
+  "manifestVersion": 1,
+  "id": "render",
+  "name": "Render 云服务连接",
+  "version": "1.0.0",
+  "description": "接入 Render REST API v1 与本地 render.yaml 蓝图配置，提供蓝图解析、云服务检索、部署历史监控、环境变量键名脱敏巡检以及受控触发重新部署能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:render",
+    "fs:project-read"
+  ],
+  "tools": [
+    {
+      "name": "inspect_blueprint",
+      "description": "解析项目根目录 render.yaml 服务蓝图（提取 name/type/env/runtime/region/branch）并检查 Render 令牌就绪态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_services",
+      "description": "列出 Render 账号下的云服务列表（GET /services），支持按服务类型、名称与条数过滤。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "web_service",
+              "private_service",
+              "background_worker",
+              "cron_job",
+              "static_site"
+            ],
+            "description": "可选：按 Render 服务类型过滤。"
+          },
+          "name": {
+            "type": "string",
+            "description": "可选：按服务名称精确或关键字过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_deploys",
+      "description": "列出指定 Render 服务的部署历史、状态与 Git 提交摘要（GET /services/{serviceId}/deploys）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Render Service ID（例如 srv-xxxx）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 15。"
+          }
+        },
+        "required": [
+          "serviceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_env_vars",
+      "description": "只读列出指定 Render 服务的环境变量键名列表（GET /services/{serviceId}/env-vars，严禁返回明文值，强制标记 redacted: true）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Render Service ID（例如 srv-xxxx）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 100。"
+          }
+        },
+        "required": [
+          "serviceId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "trigger_deploy",
+      "description": "受控触发指定 Render 服务的重新部署（POST /services/{serviceId}/deploys，可选 clearCache）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Render Service ID（例如 srv-xxxx）。"
+          },
+          "clearCache": {
+            "type": "string",
+            "enum": [
+              "clear",
+              "do_not_clear"
+            ],
+            "description": "可选：是否清理构建缓存（clear / do_not_clear）。"
+          }
+        },
+        "required": [
+          "serviceId"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "render-deploy-workflow",
+      "description": "指导智能体核对本地 render.yaml 蓝图、巡检 Render 服务与部署历史并执行受控重部署。",
+      "content": "# Render 云服务排查与发布规范\n\n1. **蓝图与服务定位**：先调用 `plugin_render__inspect_blueprint` 解析项目根目录 `render.yaml` 与令牌就绪态，再调用 `list_services` 检索目标云服务 ID、运行时、区域与分支。\n2. **部署与环境巡检**：使用 `list_deploys` 查看服务最近部署状态与提交摘要，排查 `build_failed` / `update_failed` 异常；核对环境变量时使用 `list_env_vars`（仅返回键名并标记 `redacted: true`，绝不输出明文密钥）。\n3. **受控写操作**：调用 `trigger_deploy` 前向用户明确确认目标 `serviceId` 及 `clearCache` 策略（`clear` 或 `do_not_clear`）。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Render 服务",
+      "description": "解析本地 render.yaml 蓝图并同步 Render 服务与部署概览",
+      "icon": "icon.svg",
+      "order": 55,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Render 云服务监控",
+            "subtitle": "自动探测本地 render.yaml 服务蓝图并同步云端 Services 与 Deploys 状态。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "请在环境变量中配置 RENDER_API_KEY（或 RENDER_TOKEN）后拉取云端服务概览。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "核对蓝图与云端服务",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 render 插件解析本地 render.yaml 蓝图并列出云端服务列表，核对区域、分支与运行状态。"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

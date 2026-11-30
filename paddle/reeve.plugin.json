@@ -1,0 +1,281 @@
+{
+  "manifestVersion": 1,
+  "id": "paddle",
+  "name": "Paddle Billing 支付与订阅",
+  "version": "1.0.0",
+  "description": "接入 Paddle Billing API v2（支持 Sandbox 与 Live 环境自动切换），提供商品与价格、客户、订阅、交易账单及 Notification 投递日志只读排查能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:paddle"
+  ],
+  "tools": [
+    {
+      "name": "list_products",
+      "description": "列出 Paddle Billing 商品（Products），支持按状态过滤并可联查其关联价格（Prices）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "description": "可选：按商品状态过滤。"
+          },
+          "includePrices": {
+            "type": "boolean",
+            "description": "是否携带 include=prices 返回关联价格摘要，默认 true。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每页条数（1-50），默认 20。"
+          },
+          "after": {
+            "type": "string",
+            "description": "可选：分页游标（上一次响应的 pagination.nextAfter）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_prices",
+      "description": "列出 Paddle Billing 价格条目（Prices），支持按商品 ID 或状态过滤金额、币种与计费周期。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "description": "可选：按商品 ID（如 pro_xxx）过滤。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "description": "可选：按价格状态过滤。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每页条数（1-50），默认 20。"
+          },
+          "after": {
+            "type": "string",
+            "description": "可选：分页游标。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_customers",
+      "description": "检索 Paddle Billing 客户（Customers），支持按邮箱精确查询或关键词搜索。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "可选：按客户邮箱过滤。"
+          },
+          "search": {
+            "type": "string",
+            "description": "可选：按姓名或邮箱关键字模糊搜索。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "description": "可选：按客户状态过滤。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每页条数（1-50），默认 20。"
+          },
+          "after": {
+            "type": "string",
+            "description": "可选：分页游标。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_subscriptions",
+      "description": "列出 Paddle Billing 订阅（Subscriptions），支持按客户 ID 或状态（active/past_due/paused/trialing/canceled）排查续费与试用状态。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "description": "可选：按客户 ID（如 ctm_xxx）过滤。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "canceled",
+              "past_due",
+              "paused",
+              "trialing"
+            ],
+            "description": "可选：按订阅状态过滤。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每页条数（1-50），默认 20。"
+          },
+          "after": {
+            "type": "string",
+            "description": "可选：分页游标。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_transactions",
+      "description": "列出 Paddle Billing 交易账单（Transactions），支持按客户 ID、订阅 ID 与状态排查支付与开票记录。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "description": "可选：按客户 ID（如 ctm_xxx）过滤。"
+          },
+          "subscriptionId": {
+            "type": "string",
+            "description": "可选：按订阅 ID（如 sub_xxx）过滤。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "ready",
+              "billed",
+              "paid",
+              "completed",
+              "canceled",
+              "past_due"
+            ],
+            "description": "可选：按交易状态过滤。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每页条数（1-50），默认 20。"
+          },
+          "after": {
+            "type": "string",
+            "description": "可选：分页游标。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_notifications",
+      "description": "列出 Paddle Billing Webhook Notification 投递日志，支持按投递状态（failed/needs_retry/delivered/not_attempted）与订阅配置 ID 排查回调故障。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "not_attempted",
+              "needs_retry",
+              "delivered",
+              "failed"
+            ],
+            "description": "可选：按投递状态过滤。"
+          },
+          "notificationSettingId": {
+            "type": "string",
+            "description": "可选：按通知目的地配置 ID（如 ntfset_xxx）过滤。"
+          },
+          "perPage": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "每页条数（1-50），默认 20。"
+          },
+          "after": {
+            "type": "string",
+            "description": "可选：分页游标。"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Paddle Billing",
+      "description": "查看 Sandbox/Live 运行环境、探测活跃商品与失败 Webhook 通知并快捷排查账单",
+      "icon": "icon.svg",
+      "order": 60,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Paddle Billing 支付与订阅",
+            "subtitle": "配置 PADDLE_API_KEY（支持自动识别 Sandbox/Live）即可只读排查商品、订阅与通知日志。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "全部工具为只读诊断，自动脱敏 pdl_* 密钥并仅返回最小化 Notification 投递元信息。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "排查失败通知与逾期订阅",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Paddle 插件的 list_notifications（status: failed）与 list_subscriptions（status: past_due）排查回调故障与异常订阅："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "paddle-billing-ops",
+      "description": "Paddle Billing v2 商品定价、客户订阅、交易与 Webhook 投递排查工作流。",
+      "content": "当用户排查 Paddle Billing 支付、订阅续费或 Webhook 投递异常时，请遵循以下只读诊断流程：\n1. 先确认返回结果中的 `environment`（`sandbox` 或 `live`）与用户排查环境一致，避免误查沙盒或生产数据。\n2. 核对目录与定价配置时，调用 `plugin_paddle__list_products`（默认携带关联价格）或 `plugin_paddle__list_prices` 检查 `unitPrice`、`billingCycle` 与状态。\n3. 定位客户扣款或续费失败时，先用 `plugin_paddle__list_customers` 通过邮箱找到 `customerId`，再依次调用 `plugin_paddle__list_subscriptions` 与 `plugin_paddle__list_transactions`（重点关注 `past_due`、`canceled` 状态及 `scheduledChange`）。\n4. 排查业务系统未收到回调事件时，调用 `plugin_paddle__list_notifications` 筛选 `status: \"failed\"` 与 `status: \"needs_retry\"`，核查 `timesAttempted`、`notificationSettingId` 与 `eventType`。"
+    }
+  ]
+}

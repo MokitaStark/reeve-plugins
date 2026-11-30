@@ -7,7 +7,9 @@ import {
   compileSurfaceToPluginUI,
   compileSurfaceToRenderUISpec,
   decodeFieldKey,
+  encodeFieldKey,
   inspectA2UIEnvStatus,
+  roundToStepPrecision,
   sanitizeA2UIMessage,
   sendA2UIActionToEndpoint,
 } from './compiler.mjs';
@@ -144,6 +146,7 @@ function syncStateFieldsIntoSurface(surfaceId, stateObj) {
   const surface = registry.getSurface(surfaceId);
   if (!surface) return;
   for (const [k, v] of Object.entries(stateObj)) {
+    if (v === undefined) continue;
     const decoded = decodeFieldKey(k);
     if (!decoded || decoded.surfaceId !== surface.surfaceId) continue;
     registry.updateDataModel(surface.surfaceId, decoded.pointer, v, false);
@@ -355,7 +358,7 @@ export const tools = {
       throw new Error(`文件超过 ${MAX_SURFACE_FILE_BYTES} 字节安全上限`);
     }
     const raw = await readFile(target.resolved, 'utf8');
-    const validation = validateA2UIMessages(raw);
+    const validation = validateA2UIMessages(raw, { strictCatalog: Boolean(args.strictCatalog) });
     return {
       ok: validation.ok,
       path: target.relative,
@@ -503,9 +506,15 @@ function renderPanelView(ctx = {}) {
         },
         {
           type: 'button',
-          label: '加载行程模板',
+          label: '保存至工作区',
           variant: 'quiet',
-          action: { type: 'dispatch', handler: 'load_template', payload: { templateId: 'travel-booking' } },
+          action: { type: 'dispatch', handler: 'save_active_surface', payload: { surfaceId: active.surfaceId } },
+        },
+        {
+          type: 'button',
+          label: '清空画布',
+          variant: 'quiet',
+          action: { type: 'dispatch', handler: 'clear_surfaces' },
         },
       ],
     });
@@ -562,6 +571,20 @@ function renderStudioView(ctx = {}) {
     },
   ];
 
+  if (surfaces.length > 1 && active) {
+    children.push({
+      type: 'select',
+      field: 'activeSurfaceId',
+      label: '切换当前 Surface',
+      value: active.surfaceId,
+      options: surfaces.map((s) => ({
+        label: `${s.surfaceId}（${s.version} · ${s.componentCount} 组件）`,
+        value: s.surfaceId,
+      })),
+      action: { type: 'dispatch', handler: 'select_surface' },
+    });
+  }
+
   if (active) {
     const jsonlPreview = exportSurfaceToJsonl(active, active.version || 'v0.9');
     const renderUiPreview = compileSurfaceToRenderUISpec(active);
@@ -570,8 +593,63 @@ function renderStudioView(ctx = {}) {
       title: `实时交互画布 · ${active.surfaceId}`,
       subtitle: `协议 ${active.version} · 根组件 ${active.rootId} · 共 ${active.components.size} 个组件`,
       gap: 8,
-      children: [compileSurfaceToPluginUI(active, { state })],
+      children: [
+        compileSurfaceToPluginUI(active, { state }),
+        { type: 'divider' },
+        {
+          type: 'row',
+          gap: 8,
+          wrap: true,
+          children: [
+            {
+              type: 'button',
+              label: '载入 JSONL 到编辑器',
+              variant: 'quiet',
+              action: { type: 'dispatch', handler: 'load_active_to_draft', payload: { surfaceId: active.surfaceId } },
+            },
+            {
+              type: 'button',
+              label: '保存到工作区',
+              variant: 'quiet',
+              action: { type: 'dispatch', handler: 'save_active_surface', payload: { surfaceId: active.surfaceId } },
+            },
+            {
+              type: 'button',
+              label: '移除当前 Surface',
+              variant: 'danger',
+              action: { type: 'dispatch', handler: 'delete_active_surface', payload: { surfaceId: active.surfaceId } },
+            },
+          ],
+        },
+      ],
     });
+
+    const lastAction = active.actionLog.length > 0 ? active.actionLog[active.actionLog.length - 1] : null;
+    if (lastAction) {
+      children.push({
+        type: 'card',
+        title: `最近交互事件：${lastAction.name}`,
+        subtitle: `来源组件 ${lastAction.sourceComponentId} · 共记录 ${active.actionLog.length} 条`,
+        gap: 6,
+        children: [
+          {
+            type: 'code',
+            language: 'json',
+            content: JSON.stringify(lastAction, null, 2),
+          },
+          {
+            type: 'button',
+            label: '将事件回传到对话',
+            variant: 'quiet',
+            action: {
+              type: 'insert_text',
+              text: `请响应 A2UI 用户交互事件：\n\`\`\`json\n${JSON.stringify(lastAction, null, 2)}\n\`\`\``,
+            },
+          },
+        ],
+      });
+    }
+
     children.push({
       type: 'collapsible',
       title: '导出协议 JSONL 与 render_ui 编译预览',
@@ -589,10 +667,11 @@ function renderStudioView(ctx = {}) {
     });
   }
 
+  const draftFeedback = state.draftFeedback && typeof state.draftFeedback === 'object' ? state.draftFeedback : null;
   children.push({
     type: 'card',
     title: '粘贴或调试 A2UI JSON / JSONL 消息流',
-    subtitle: '支持单条 JSON、JSON 数组或 JSONL 多行流，点击「应用并渲染」即可实时预览。',
+    subtitle: '支持单条 JSON、JSON 数组、JSONL 多行流或 Markdown 代码块，支持先静态校验再应用。',
     gap: 8,
     children: [
       {
@@ -603,6 +682,16 @@ function renderStudioView(ctx = {}) {
         value: String(state.draftJsonl || ''),
         height: 120,
       },
+      ...(draftFeedback?.message
+        ? [
+            {
+              type: 'box',
+              tone: draftFeedback.tone || 'warning',
+              padding: 8,
+              children: [{ type: 'text', text: String(draftFeedback.message), size: 'xs', tone: draftFeedback.tone || 'warning', wrap: true }],
+            },
+          ]
+        : []),
       {
         type: 'row',
         gap: 8,
@@ -613,6 +702,12 @@ function renderStudioView(ctx = {}) {
             label: '应用并渲染',
             variant: 'primary',
             action: { type: 'dispatch', handler: 'apply_draft' },
+          },
+          {
+            type: 'button',
+            label: '仅静态校验',
+            variant: 'default',
+            action: { type: 'dispatch', handler: 'validate_draft' },
           },
           {
             type: 'button',
@@ -639,7 +734,11 @@ function renderStudioView(ctx = {}) {
 async function handleSlotAction(slotId, handler, payload = {}, ctx = {}) {
   const nextState = ctx.state && typeof ctx.state === 'object' ? { ...ctx.state } : {};
   if (payload?.field) {
-    nextState[payload.field] = payload.value;
+    if (Object.hasOwn(payload, 'value')) {
+      nextState[payload.field] = payload.value;
+    } else if (Object.hasOwn(payload, 'checked')) {
+      nextState[payload.field] = Boolean(payload.checked);
+    }
   }
 
   const targetSurfaceId = String(payload?.surfaceId || nextState.activeSurfaceId || '').trim();
@@ -654,6 +753,7 @@ async function handleSlotAction(slotId, handler, payload = {}, ctx = {}) {
       const tplId = String(payload?.templateId || 'travel-booking').trim();
       const res = await tools.load_template({ templateId: tplId });
       nextState.activeSurfaceId = res.affectedSurfaces?.[0] || nextState.activeSurfaceId;
+      delete nextState.draftFeedback;
       const rendered = renderForSlot(nextState);
       return { ...rendered, state: rendered.state, toast: `已加载模板「${res.title}」` };
     }
@@ -667,7 +767,20 @@ async function handleSlotAction(slotId, handler, payload = {}, ctx = {}) {
 
     case 'a2ui_select_tab': {
       if (targetSurfaceId && Number.isInteger(payload?.tabIndex)) {
-        nextState[`a2uiTab::${targetSurfaceId}`] = payload.tabIndex;
+        const compId = String(payload?.componentId || '').trim();
+        const surface = registry.getSurface(targetSurfaceId);
+        let tabsCount = 0;
+        if (surface) {
+          for (const c of surface.components.values()) {
+            if (c.type === 'Tabs') tabsCount += 1;
+          }
+        }
+        if (compId) {
+          nextState[`a2uiTab::${targetSurfaceId}::${compId}`] = payload.tabIndex;
+        }
+        if (!compId || tabsCount <= 1) {
+          nextState[`a2uiTab::${targetSurfaceId}`] = payload.tabIndex;
+        }
       }
       const rendered = renderForSlot(nextState);
       return { ...rendered, state: rendered.state };
@@ -677,8 +790,18 @@ async function handleSlotAction(slotId, handler, payload = {}, ctx = {}) {
       const fieldKey = String(payload?.field || payload?.fieldKey || '').trim();
       const decoded = decodeFieldKey(fieldKey);
       if (decoded && registry.getSurface(decoded.surfaceId)) {
-        const val = payload?.field === fieldKey ? payload.value : nextState[fieldKey];
-        registry.updateDataModel(decoded.surfaceId, decoded.pointer, val, false);
+        let val = nextState[fieldKey];
+        if (payload?.field === fieldKey) {
+          if (Object.hasOwn(payload, 'value')) {
+            val = payload.value;
+          } else if (Object.hasOwn(payload, 'checked')) {
+            val = Boolean(payload.checked);
+          }
+        }
+        if (val !== undefined) {
+          nextState[fieldKey] = val;
+          registry.updateDataModel(decoded.surfaceId, decoded.pointer, val, false);
+        }
       }
       const rendered = renderForSlot(nextState);
       return { ...rendered, state: rendered.state };
@@ -689,13 +812,18 @@ async function handleSlotAction(slotId, handler, payload = {}, ctx = {}) {
       const pointer = normalizeJsonPointer(payload?.pointer || '/value');
       const surface = registry.getSurface(sid);
       if (surface) {
-        const minV = Number(payload?.min ?? 0);
-        const maxV = Number(payload?.max ?? 100);
+        const rawMin = Number(payload?.min ?? 0);
+        const rawMax = Number(payload?.max ?? 100);
+        const minV = Number.isFinite(rawMin) ? rawMin : 0;
+        const maxV = Number.isFinite(rawMax) && rawMax > minV ? rawMax : minV + 100;
         const delta = Number(payload?.delta ?? 1);
+        const step = Number(payload?.step ?? Math.abs(delta)) || 1;
         const cur = Number(getByJsonPointer(surface.dataModel, pointer) ?? minV);
-        const nextVal = Math.min(maxV, Math.max(minV, (Number.isFinite(cur) ? cur : minV) + delta));
+        const rawNext = (Number.isFinite(cur) ? cur : minV) + (Number.isFinite(delta) ? delta : 0);
+        const clamped = Math.min(maxV, Math.max(minV, rawNext));
+        const nextVal = roundToStepPrecision(clamped, step);
         registry.updateDataModel(sid, pointer, nextVal, false);
-        const fKey = `a2uiField::${encodeURIComponent(sid)}::${encodeURIComponent(pointer)}`;
+        const fKey = encodeFieldKey(sid, pointer);
         nextState[fKey] = nextVal;
       }
       const rendered = renderForSlot(nextState);
@@ -704,6 +832,10 @@ async function handleSlotAction(slotId, handler, payload = {}, ctx = {}) {
 
     case 'a2ui_user_action': {
       const sid = String(payload?.surfaceId || targetSurfaceId || '').trim();
+      if (!sid || !registry.getSurface(sid)) {
+        const rendered = renderForSlot(nextState);
+        return { ...rendered, state: rendered.state, toast: `未找到目标 Surface：${sid || '空'}` };
+      }
       const res = await executeUserAction(sid, {
         name: payload?.actionName,
         sourceComponentId: payload?.componentId,
@@ -721,26 +853,110 @@ async function handleSlotAction(slotId, handler, payload = {}, ctx = {}) {
       };
     }
 
-    case 'apply_draft': {
-      const rawDraft = String(payload?.field === 'draftJsonl' ? payload.value : nextState.draftJsonl || '').trim();
-      if (!rawDraft) {
-        return { state: nextState, toast: '请先输入 A2UI JSON/JSONL 消息流' };
+    case 'load_active_to_draft': {
+      const sid = String(payload?.surfaceId || targetSurfaceId || '').trim();
+      const surface = registry.getSurface(sid);
+      if (!surface) {
+        const rendered = renderForSlot(nextState);
+        return { ...rendered, state: rendered.state, toast: '当前没有可载入的活跃 Surface' };
       }
-      const res = registry.applyMessages(rawDraft);
-      if (res.affectedSurfaces?.length > 0) {
-        nextState.activeSurfaceId = res.affectedSurfaces[0];
+      nextState.draftJsonl = exportSurfaceToJsonl(surface, surface.version || 'v0.9');
+      nextState.draftFeedback = { tone: 'success', message: `已将 Surface「${surface.surfaceId}」导出载入到编辑器` };
+      const rendered = renderForSlot(nextState);
+      return { ...rendered, state: rendered.state, toast: `已载入 ${surface.surfaceId} 到编辑器` };
+    }
+
+    case 'save_active_surface': {
+      const sid = String(payload?.surfaceId || targetSurfaceId || '').trim();
+      if (!sid || !registry.getSurface(sid)) {
+        const rendered = renderForSlot(nextState);
+        return { ...rendered, state: rendered.state, toast: '未找到可保存的活跃 Surface' };
+      }
+      try {
+        const saved = await tools.save_surface_file({ surfaceId: sid }, ctx);
+        const rendered = renderForSlot(nextState);
+        return { ...rendered, state: rendered.state, toast: `已保存到 ${saved.path}` };
+      } catch (err) {
+        const rendered = renderForSlot(nextState);
+        return { ...rendered, state: rendered.state, toast: `保存失败：${err?.message || String(err)}` };
+      }
+    }
+
+    case 'delete_active_surface': {
+      const sid = String(payload?.surfaceId || targetSurfaceId || '').trim();
+      const deleted = sid ? registry.deleteSurface(sid) : false;
+      if (nextState.activeSurfaceId === sid) {
+        delete nextState.activeSurfaceId;
       }
       const rendered = renderForSlot(nextState);
       return {
         ...rendered,
         state: rendered.state,
-        toast: `已应用 ${res.appliedCount} 条消息（${res.detectedVersion}）`,
+        toast: deleted ? `已移除 Surface「${sid}」` : '目标 Surface 不存在',
       };
+    }
+
+    case 'validate_draft': {
+      const rawDraft = String(payload?.field === 'draftJsonl' ? payload.value : nextState.draftJsonl || '').trim();
+      if (!rawDraft) {
+        nextState.draftFeedback = { tone: 'warning', message: '请先输入待校验的 A2UI JSON / JSONL 消息流' };
+        const rendered = renderForSlot(nextState);
+        return { ...rendered, state: rendered.state, toast: '请先输入 A2UI 消息流' };
+      }
+      const check = validateA2UIMessages(rawDraft);
+      if (check.ok) {
+        const warnText = check.warnings.length > 0 ? `（告警 ${check.warnings.length} 条：${check.warnings[0]}）` : '';
+        nextState.draftFeedback = {
+          tone: check.warnings.length > 0 ? 'warning' : 'success',
+          message: `校验通过：${check.detectedVersion} · ${check.messageCount} 条消息 · ${check.surfacesPreview.length} 个 Surface${warnText}`,
+        };
+      } else {
+        nextState.draftFeedback = {
+          tone: 'danger',
+          message: `校验失败（${check.errors.length} 项）：${check.errors.slice(0, 3).join('；')}`,
+        };
+      }
+      const rendered = renderForSlot(nextState);
+      return {
+        ...rendered,
+        state: rendered.state,
+        toast: check.ok ? `校验通过（${check.messageCount} 条消息）` : `校验失败：${check.errors[0] || '格式错误'}`,
+      };
+    }
+
+    case 'apply_draft': {
+      const rawDraft = String(payload?.field === 'draftJsonl' ? payload.value : nextState.draftJsonl || '').trim();
+      if (!rawDraft) {
+        nextState.draftFeedback = { tone: 'warning', message: '请先输入 A2UI JSON / JSONL 消息流' };
+        const rendered = renderForSlot(nextState);
+        return { ...rendered, state: rendered.state, toast: '请先输入 A2UI JSON/JSONL 消息流' };
+      }
+      try {
+        const res = registry.applyMessages(rawDraft);
+        if (res.affectedSurfaces?.length > 0) {
+          nextState.activeSurfaceId = res.affectedSurfaces[0];
+        }
+        nextState.draftFeedback = res.warnings?.length
+          ? { tone: 'warning', message: `已应用 ${res.appliedCount} 条消息（${res.detectedVersion}），提示：${res.warnings[0]}` }
+          : { tone: 'success', message: `已应用 ${res.appliedCount} 条消息（${res.detectedVersion}）` };
+        const rendered = renderForSlot(nextState);
+        return {
+          ...rendered,
+          state: rendered.state,
+          toast: `已应用 ${res.appliedCount} 条消息（${res.detectedVersion}）`,
+        };
+      } catch (err) {
+        const msg = err?.message || String(err);
+        nextState.draftFeedback = { tone: 'danger', message: `应用失败：${msg}` };
+        const rendered = renderForSlot(nextState);
+        return { ...rendered, state: rendered.state, toast: `应用失败：${msg}` };
+      }
     }
 
     case 'clear_surfaces': {
       registry.clear();
       delete nextState.activeSurfaceId;
+      delete nextState.draftFeedback;
       const rendered = renderForSlot(nextState);
       return { ...rendered, state: rendered.state, toast: '已清空所有 A2UI Surface' };
     }

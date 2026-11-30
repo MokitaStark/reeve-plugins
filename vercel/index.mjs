@@ -1,3 +1,4 @@
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -14,10 +15,44 @@ export function redactSecretText(text) {
     .replace(/((?:token|api[_-]?key|secret|password)\s*[=:]\s*)[^\s'",;]+/gi, '$1***');
 }
 
-/** 读取项目工作区下的 .vercel/project.json（若存在）。 */
+function resolveSafeWorkspaceReadFile(rootPath, ...relSegments) {
+  const base = path.resolve(rootPath);
+  const realRoot = existsSync(base) ? realpathSync(base) : base;
+  const candidate = path.resolve(base, ...relSegments);
+  const rel = path.relative(base, candidate);
+  if (rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  let st;
+  try {
+    st = lstatSync(candidate);
+  } catch {
+    return null;
+  }
+  if (st.isSymbolicLink()) {
+    try {
+      const realTarget = realpathSync(candidate);
+      const relReal = path.relative(realRoot, realTarget);
+      if (relReal.startsWith('..') || path.isAbsolute(relReal)) return null;
+      return realTarget;
+    } catch {
+      return null;
+    }
+  }
+  if (!st.isFile()) return null;
+  try {
+    const realTarget = realpathSync(candidate);
+    const relReal = path.relative(realRoot, realTarget);
+    if (relReal.startsWith('..') || path.isAbsolute(relReal)) return null;
+    return realTarget;
+  } catch {
+    return null;
+  }
+}
+
+/** 读取项目工作区下的 .vercel/project.json（若存在且未通过符号链接越界）。 */
 export async function readLocalVercelConfig(rootPath) {
   if (!rootPath) return null;
-  const cfgPath = path.join(path.resolve(rootPath), '.vercel', 'project.json');
+  const cfgPath = resolveSafeWorkspaceReadFile(rootPath, '.vercel', 'project.json');
+  if (!cfgPath) return null;
   try {
     const raw = await readFile(cfgPath, 'utf8');
     const parsed = JSON.parse(raw);
@@ -31,11 +66,68 @@ export async function readLocalVercelConfig(rootPath) {
   }
 }
 
+/** 读取项目工作区下的 vercel.json 配置摘要（含 Cron Jobs 与路由规则，严格拦截越界符号链接）。 */
+export async function readLocalVercelJson(rootPath) {
+  if (!rootPath) return null;
+  const cfgPath = resolveSafeWorkspaceReadFile(rootPath, 'vercel.json');
+  if (!cfgPath) return null;
+  try {
+    const raw = await readFile(cfgPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    const crons = Array.isArray(parsed?.crons)
+      ? parsed.crons
+          .filter((c) => c && typeof c === 'object')
+          .map((c) => ({
+            path: String(c.path || ''),
+            schedule: String(c.schedule || ''),
+          }))
+      : [];
+    return {
+      framework: parsed?.framework || null,
+      buildCommand: parsed?.buildCommand || null,
+      outputDirectory: parsed?.outputDirectory || null,
+      installCommand: parsed?.installCommand || null,
+      regions: Array.isArray(parsed?.regions) ? parsed.regions : [],
+      crons,
+      rewritesCount: Array.isArray(parsed?.rewrites) ? parsed.rewrites.length : 0,
+      redirectsCount: Array.isArray(parsed?.redirects) ? parsed.redirects.length : 0,
+      headersCount: Array.isArray(parsed?.headers) ? parsed.headers.length : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
 const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
 
 function isLoopbackHost(hostname) {
   const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
   return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
+}
+
+function isBlockedMetadataOrLinkLocalHost(hostname) {
+  const h = String(hostname || '')
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0];
+  if (!h) return true;
+  if (
+    h === '169.254.169.254' ||
+    h === '100.100.100.200' ||
+    h === 'metadata.google.internal' ||
+    h === 'metadata.goog' ||
+    h === '0.0.0.0' ||
+    h === '::'
+  ) {
+    return true;
+  }
+  if (h.startsWith('169.254.') || h.startsWith('0.')) {
+    return true;
+  }
+  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) {
+    return true;
+  }
+  return false;
 }
 
 function assertSafeHttpBaseUrl(rawUrl, label = 'VERCEL_API_BASE_URL') {
@@ -49,8 +141,8 @@ function assertSafeHttpBaseUrl(rawUrl, label = 'VERCEL_API_BASE_URL') {
     throw new Error(`${label} 禁止包含 URL 凭据`);
   }
   const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host === '169.254.169.254' || host === 'metadata.google.internal') {
-    throw new Error(`${label} 禁止指向云厂商元数据地址`);
+  if (isBlockedMetadataOrLinkLocalHost(host)) {
+    throw new Error(`${label} 禁止指向云厂商元数据地址或保留地址`);
   }
   if (u.protocol === 'https:') {
     return u.toString().replace(/\/+$/, '');
@@ -161,7 +253,7 @@ async function vercelRequest(args, method, apiPath, options = {}) {
   const headers = {
     Authorization: `Bearer ${token}`,
     Accept: 'application/json',
-    'User-Agent': 'Reeve-Vercel-Plugin/1.0',
+    'User-Agent': 'Reeve-Vercel-Plugin/1.2',
   };
   let body;
   if (options.body !== undefined) {
@@ -183,11 +275,14 @@ async function vercelRequest(args, method, apiPath, options = {}) {
   }
   const text = await readBoundedText(res);
   let parsed = null;
-  if (text) {
+  if (text && text.trim()) {
     try {
       parsed = JSON.parse(text);
     } catch {
-      parsed = text;
+      if (res.ok) {
+        throw new Error(`Vercel API 返回了非 JSON 响应 (HTTP ${res.status})`);
+      }
+      parsed = null;
     }
   }
   if (!res.ok) {
@@ -429,6 +524,187 @@ export const tools = {
       redacted: true,
     };
   },
+
+  async inspect_domains(args = {}, ctx = {}) {
+    const scope = await resolveScope(args, ctx);
+    if (!scope.projectId) {
+      throw new Error('未指定 projectId 且项目目录中不存在 .vercel/project.json');
+    }
+    const data = await vercelRequest(
+      args,
+      'GET',
+      `/v9/projects/${encodeURIComponent(scope.projectId)}/domains`,
+      {
+        teamId: scope.teamId,
+        query: {
+          limit: Math.min(Math.max(Number(args.limit) || 20, 1), 100),
+        },
+      },
+    );
+    let domains = Array.isArray(data?.domains) ? data.domains : [];
+    const targetDomain = String(args.domain || '').trim().toLowerCase();
+    if (targetDomain) {
+      domains = domains.filter((d) => String(d.name || '').toLowerCase() === targetDomain);
+    }
+
+    const inspectConfig = args.checkDnsConfig !== false;
+    const diagnosed = await Promise.all(
+      domains.map(async (d, idx) => {
+        const entry = {
+          name: d.name,
+          verified: Boolean(d.verified),
+          redirect: d.redirect || null,
+          redirectStatusCode: d.redirectStatusCode || null,
+          gitBranch: d.gitBranch || null,
+          verification: Array.isArray(d.verification) ? d.verification : [],
+          dnsConfig: null,
+          dnsConfigError: null,
+        };
+        if (inspectConfig && idx < 5 && d.name) {
+          try {
+            const cfg = await vercelRequest(
+              args,
+              'GET',
+              `/v6/domains/${encodeURIComponent(d.name)}/config`,
+              { teamId: scope.teamId },
+            );
+            entry.dnsConfig = {
+              configuredBy: cfg?.configuredBy || null,
+              misconfigured: Boolean(cfg?.misconfigured),
+              acceptedChallenges: Array.isArray(cfg?.acceptedChallenges) ? cfg.acceptedChallenges : [],
+              cnames: Array.isArray(cfg?.cnames) ? cfg.cnames : [],
+              aValues: Array.isArray(cfg?.aValues) ? cfg.aValues : [],
+            };
+          } catch (err) {
+            entry.dnsConfigError = redactSecretText(err?.message || String(err));
+          }
+        }
+        return entry;
+      }),
+    );
+
+    const misconfiguredCount = diagnosed.filter((d) => d.dnsConfig?.misconfigured).length;
+    const unverifiedCount = diagnosed.filter((d) => !d.verified).length;
+    return {
+      projectId: scope.projectId,
+      count: diagnosed.length,
+      misconfiguredCount,
+      unverifiedCount,
+      domains: diagnosed,
+    };
+  },
+
+  async rollback_or_promote_deployment(args = {}, ctx = {}) {
+    const scope = await resolveScope(args, ctx);
+    if (!scope.projectId) {
+      throw new Error('未指定 projectId 且项目目录中不存在 .vercel/project.json');
+    }
+    const deploymentId = String(args.deploymentId || '').trim();
+    if (!deploymentId) throw new Error('deploymentId 不能为空');
+    const action = String(args.action || '').trim().toLowerCase();
+    if (action !== 'rollback' && action !== 'promote') {
+      throw new Error('action 必须为 rollback 或 promote');
+    }
+
+    const apiPath =
+      action === 'rollback'
+        ? `/v9/projects/${encodeURIComponent(scope.projectId)}/rollback/${encodeURIComponent(deploymentId)}`
+        : `/v10/projects/${encodeURIComponent(scope.projectId)}/promote/${encodeURIComponent(deploymentId)}`;
+
+    const query = {};
+    if (action === 'rollback' && args.description) {
+      query.description = String(args.description).slice(0, 200);
+    }
+
+    const res = await vercelRequest(args, 'POST', apiPath, {
+      teamId: scope.teamId,
+      query,
+    });
+
+    return {
+      ok: true,
+      action,
+      projectId: scope.projectId,
+      deploymentId,
+      status: res?.status || 'triggered',
+      jobId: res?.jobId || res?.id || null,
+    };
+  },
+
+  async list_edge_configs(args = {}, ctx = {}) {
+    const scope = await resolveScope(args, ctx);
+    const data = await vercelRequest(args, 'GET', '/v1/edge-config', {
+      teamId: scope.teamId,
+    });
+    const list = Array.isArray(data) ? data : Array.isArray(data?.edgeConfigs) ? data.edgeConfigs : [];
+    return {
+      teamId: scope.teamId || null,
+      count: list.length,
+      edgeConfigs: list.map((ec) => ({
+        id: ec.id,
+        slug: ec.slug,
+        itemCount: ec.itemCount ?? null,
+        sizeInBytes: ec.sizeInBytes ?? null,
+        digest: ec.digest || null,
+        updatedAt: ec.updatedAt || null,
+        createdAt: ec.createdAt || null,
+      })),
+    };
+  },
+
+  async inspect_project_config(args = {}, ctx = {}) {
+    const rootPath = projectRootFrom(ctx);
+    const scope = await resolveScope(args, ctx);
+    const localVercelJson = await readLocalVercelJson(rootPath);
+
+    let remoteProject = null;
+    let remoteError = null;
+    if (scope.projectId && resolveVercelToken()) {
+      try {
+        const p = await vercelRequest(
+          args,
+          'GET',
+          `/v9/projects/${encodeURIComponent(scope.projectId)}`,
+          { teamId: scope.teamId },
+        );
+        const remoteCrons = Array.isArray(p?.crons?.definitions)
+          ? p.crons.definitions.map((c) => ({
+              path: c.path || '',
+              schedule: c.schedule || '',
+              host: c.host || null,
+            }))
+          : [];
+        remoteProject = {
+          id: p.id,
+          name: p.name,
+          framework: p.framework || null,
+          nodeVersion: p.nodeVersion || null,
+          buildCommand: p.buildCommand || null,
+          outputDirectory: p.outputDirectory || null,
+          rootDirectory: p.rootDirectory || null,
+          serverlessFunctionRegion: p.serverlessFunctionRegion || null,
+          autoExposeSystemEnvs: Boolean(p.autoExposeSystemEnvs),
+          cronsEnabled: Boolean(p?.crons?.enabledAt) || remoteCrons.length > 0,
+          cronsDisabledAt: p?.crons?.disabledAt || null,
+          crons: remoteCrons,
+        };
+      } catch (err) {
+        remoteError = redactSecretText(err?.message || String(err));
+      }
+    }
+
+    return {
+      projectId: scope.projectId || null,
+      localProjectLinked: scope.localConfigFound,
+      localVercelJson,
+      remoteProject,
+      remoteError,
+      summary: {
+        localCronCount: localVercelJson?.crons?.length || 0,
+        remoteCronCount: remoteProject?.crons?.length || 0,
+      },
+    };
+  },
 };
 
 function deploymentStateTone(state) {
@@ -443,15 +719,27 @@ export const slots = {
   panel: {
     async render(ctx = {}) {
       const state = ctx?.state && typeof ctx.state === 'object' ? ctx.state : {};
-      const local = await readLocalVercelConfig(projectRootFrom(ctx));
+      const rootPath = projectRootFrom(ctx);
+      const [local, localJson] = await Promise.all([
+        readLocalVercelConfig(rootPath),
+        readLocalVercelJson(rootPath),
+      ]);
       const hasToken = Boolean(resolveVercelToken());
       const lastProbe = state.lastProbe && typeof state.lastProbe === 'object' ? state.lastProbe : null;
 
       let badgeText = '待配令牌';
       let badgeTone = 'warning';
       if (lastProbe?.ok) {
-        badgeText = lastProbe.errorCount > 0 ? `${lastProbe.errorCount} 异常` : '运行正常';
-        badgeTone = lastProbe.errorCount > 0 ? 'danger' : 'success';
+        if (lastProbe.errorCount > 0) {
+          badgeText = `${lastProbe.errorCount} 异常`;
+          badgeTone = 'danger';
+        } else if (lastProbe.misconfiguredDomainCount > 0) {
+          badgeText = `${lastProbe.misconfiguredDomainCount} 域名异常`;
+          badgeTone = 'warning';
+        } else {
+          badgeText = '运行正常';
+          badgeTone = 'success';
+        }
       } else if (lastProbe?.error) {
         badgeText = '同步异常';
         badgeTone = 'danger';
@@ -464,9 +752,12 @@ export const slots = {
       }
 
       const projectLabel = local?.projectName || local?.projectId || '未绑定项目';
+      const cronHint = localJson?.crons?.length ? ` · Cron×${localJson.crons.length}` : '';
       const projectMeta = local?.projectId
-        ? `.vercel/project.json${local.orgId ? ` · ${local.orgId}` : ''}`
-        : '未检测到 .vercel/project.json';
+        ? `.vercel/project.json${local.orgId ? ` · ${local.orgId}` : ''}${cronHint}`
+        : localJson
+          ? `vercel.json${cronHint}`
+          : '未检测到 .vercel/project.json';
 
       const deployments = Array.isArray(lastProbe?.deployments) ? lastProbe.deployments.slice(0, 6) : [];
       let listChildren;
@@ -606,11 +897,11 @@ export const slots = {
                 },
                 {
                   type: 'button',
-                  label: '查看生产域名与配置',
+                  label: '诊断域名 DNS/SSL 与 Cron 配置',
                   variant: 'quiet',
                   action: {
                     type: 'insert_text',
-                    text: '请调用 vercel 插件读取当前项目的框架配置、构建命令与绑定的生产域名列表。',
+                    text: '请调用 vercel 插件执行 inspect_domains、inspect_project_config 与 list_edge_configs，排查域名 DNS/SSL 配置异常、Cron Jobs 与 Edge Config 概况。',
                   },
                 },
               ],
@@ -630,9 +921,13 @@ export const slots = {
       let nextState;
       let toast;
       try {
-        const depsRes = await tools.list_deployments({ limit: 6, projectId: payload?.projectId }, ctx);
+        const [depsRes, domainsRes] = await Promise.all([
+          tools.list_deployments({ limit: 6, projectId: payload?.projectId }, ctx),
+          tools.inspect_domains({ projectId: payload?.projectId, checkDnsConfig: true }, ctx).catch(() => null),
+        ]);
         const list = Array.isArray(depsRes?.deployments) ? depsRes.deployments.slice(0, 6) : [];
         const errorCount = list.filter((d) => String(d.state || '').toUpperCase() === 'ERROR').length;
+        const misconfiguredDomainCount = domainsRes?.misconfiguredCount ?? 0;
 
         nextState = {
           ...prevState,
@@ -641,6 +936,8 @@ export const slots = {
             projectId: depsRes.projectId || null,
             count: depsRes.count ?? list.length,
             errorCount,
+            domainCount: domainsRes?.count ?? 0,
+            misconfiguredDomainCount,
             deployments: list,
             checkedAt: new Date().toISOString(),
           },
@@ -648,7 +945,9 @@ export const slots = {
         toast =
           errorCount > 0
             ? `已同步 ${list.length} 条部署，发现 ${errorCount} 条失败构建`
-            : `已同步 ${list.length} 条最新 Vercel 部署`;
+            : misconfiguredDomainCount > 0
+              ? `已同步 ${list.length} 条部署，发现 ${misconfiguredDomainCount} 个域名 DNS/SSL 异常`
+              : `已同步 ${list.length} 条最新 Vercel 部署`;
       } catch (err) {
         const safeError = redactSecretText(err?.message || String(err));
         nextState = {

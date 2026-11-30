@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="sunsetAmberRing" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="55%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#C2610C"/>
+    </linearGradient>
+    <linearGradient id="sunsetAmberSun" x1="8" y1="7" x2="16" y2="15" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+  </defs>
+  <circle cx="12" cy="12" r="9.2" fill="url(#sunsetAmberRing)" fill-opacity="0.16" stroke="url(#sunsetAmberRing)" stroke-width="1.7"/>
+  <path d="M7.6 13.4A4.4 4.4 0 0 1 16.4 13.4Z" fill="url(#sunsetAmberSun)"/>
+  <line x1="5.6" y1="14.2" x2="18.4" y2="14.2" stroke="#D97706" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="8.2" y1="17" x2="15.8" y2="17" stroke="#FB923C" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="12" cy="6.6" r="1.1" fill="#FBBF24"/>
+</svg>

@@ -1,0 +1,290 @@
+{
+  "manifestVersion": 1,
+  "id": "kafka",
+  "name": "Kafka 消息队列诊断",
+  "version": "1.0.0",
+  "description": "支持 Kafka REST Proxy HTTP API 与本地 kcat / kafka-topics / kafka-consumer-groups CLI 双模诊断：查询 Brokers 与 Topics 分区副本健康、分析 Consumer Groups 与消费滞后（Lag）并提供受控只读消息采样。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:kafka",
+    "process:kafka-cli"
+  ],
+  "tools": [
+    {
+      "name": "cluster_overview",
+      "description": "探测 Kafka 集群连通性、活跃连接模式（REST Proxy 或本地 CLI）以及 Brokers 与 Topic 汇总信息。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "cli"
+            ],
+            "description": "可选：强制指定连接模式，默认 auto（优先 REST Proxy，其次本地 CLI）。"
+          },
+          "brokers": {
+            "type": "string",
+            "description": "可选：CLI 模式下覆盖 KAFKA_BROKERS，格式如 127.0.0.1:9092。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_topics",
+      "description": "列出 Kafka 集群中的 Topics 及分区概况，支持按名称过滤与排除内部 __ 前缀主题。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "description": "可选：按 Topic 名称子串过滤（不区分大小写）。"
+          },
+          "includeInternal": {
+            "type": "boolean",
+            "description": "是否包含内部主题（以 __ 或 _confluent 开头），默认 false。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最大返回条数，默认 100。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "cli"
+            ]
+          },
+          "brokers": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "describe_topic",
+      "description": "查看指定 Topic 的分区分布、Leader、Replicas、ISR 同步副本集合与缺副本/无 Leader 告警。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Topic 名称。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "cli"
+            ]
+          },
+          "brokers": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_consumer_groups",
+      "description": "列出 Kafka Consumer Groups 及其运行状态，支持按名称子串过滤。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filter": {
+            "type": "string",
+            "description": "可选：按消费者组 ID 子串过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最大返回条数，默认 100。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "cli"
+            ]
+          },
+          "brokers": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "inspect_consumer_lag",
+      "description": "诊断指定 Consumer Group 在各 Topic/Partition 上的当前位点、日志末端位点与消费滞后量（Lag），自动定位高积压分区。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Consumer Group ID。"
+          },
+          "topic": {
+            "type": "string",
+            "description": "可选：仅查看指定 Topic 的分区 Lag。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "cli"
+            ]
+          },
+          "brokers": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "sample_messages",
+      "description": "安全只读采样指定 Topic 的少量消息（自动脱敏常见凭据与截断长载荷，支持 kcat 只读偏移读取或 REST Proxy 临时只读实例采样并自动销毁）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Topic 名称。"
+          },
+          "partition": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "可选：指定分区号（CLI 模式下可精确采样单个分区）。"
+          },
+          "offset": {
+            "type": "string",
+            "description": "可选：起始偏移（beginning / end / -10 / 非负整数），默认 -5（CLI）或 earliest（REST）。"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "最大采样条数，默认 5，上限 20。"
+          },
+          "maxPayloadChars": {
+            "type": "integer",
+            "minimum": 64,
+            "maximum": 4000,
+            "description": "单条消息值最大保留字符数，默认 512。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "rest",
+              "cli"
+            ]
+          },
+          "brokers": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "kafka-lag-diagnostics",
+      "description": "指导智能体有序诊断 Kafka 集群可用性、Topic 副本健康、消费组滞后（Lag）与安全只读消息采样。",
+      "content": "# Kafka 消费滞后与集群排障工作流\n\n1. **确认集群拓扑**：先调用 `plugin_kafka__cluster_overview` 核验当前连接模式（REST Proxy 或本地 CLI）与在线 Broker 列表。\n2. **核查主题副本健康**：对异常业务主题调用 `plugin_kafka__describe_topic`，重点检查是否存在 `offlinePartitions > 0`（无 Leader）或 `underReplicatedPartitions > 0`（ISR 缺副本）。\n3. **定位消费积压**：通过 `plugin_kafka__list_consumer_groups` 与 `plugin_kafka__inspect_consumer_lag` 汇总各分区 `lag`，区分单分区数据倾斜还是整组消费停滞。\n4. **受控只读采样**：需要排查毒丸消息或 Schema 异常时，调用 `plugin_kafka__sample_messages`（建议先采 3~5 条），插件会自动截断并脱敏凭据字段。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Kafka 诊断",
+      "description": "查看 Kafka REST Proxy / CLI 连接状态、Topics 概况与消费组 Lag 快捷诊断",
+      "icon": "icon.svg",
+      "order": 67,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Kafka 消息队列诊断",
+            "subtitle": "支持 REST Proxy HTTP API 与本地 kcat / kafka-* CLI 双模巡检",
+            "tone": "subtle",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "配置 KAFKA_REST_URL 或 KAFKA_BROKERS 后，可在面板一键探测集群 Brokers、Topics 与消费滞后状态。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "row",
+                "gap": 8,
+                "wrap": true,
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "探测集群与 Brokers",
+                    "variant": "primary",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_kafka__cluster_overview 与 plugin_kafka__list_topics 检查当前 Kafka 集群健康与主题概况。"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "排查消费组 Lag",
+                    "variant": "quiet",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请使用 Kafka 插件列出消费者组并检查主要消费组的分区 Lag 积压情况。"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

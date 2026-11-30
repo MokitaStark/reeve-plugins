@@ -2,8 +2,8 @@
   "manifestVersion": 1,
   "id": "cloudflare",
   "name": "Cloudflare 边缘连接",
-  "version": "1.1.0",
-  "description": "接入 Cloudflare API v4 与本地 wrangler.toml / wrangler.jsonc 配置，提供 Workers 脚本、Pages 部署、DNS 记录、KV 命名空间查询与 CDN 缓存清理能力。",
+  "version": "1.2.0",
+  "description": "接入 Cloudflare API v4 与本地 wrangler.toml / wrangler.jsonc 配置，提供 Workers 脚本与部署版本、Pages 部署、D1 数据库列表与只读 SQL 查询、R2 存储桶、Queues 队列、受控 KV 读写、DNS 记录管理与 CDN 缓存清理能力。",
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"
@@ -17,7 +17,7 @@
   "tools": [
     {
       "name": "account_overview",
-      "description": "识别本地 wrangler.toml / wrangler.jsonc 配置，验证 Cloudflare API Token 并列出可用账户。",
+      "description": "识别本地 wrangler.toml / wrangler.jsonc 配置（含 D1/R2/KV/Queues 绑定数量），验证 Cloudflare API Token 并列出可用账户。",
       "readOnly": true,
       "inputSchema": {
         "type": "object",
@@ -35,6 +35,31 @@
           "accountId": {
             "type": "string",
             "description": "可选：Cloudflare Account ID。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_worker_deployments",
+      "description": "列出指定 Workers 脚本的历史部署与灰度版本分布（省略 scriptName 时尝试从本地 wrangler 配置读取）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "scriptName": {
+            "type": "string",
+            "description": "可选：Worker 脚本名称，默认从本地 wrangler 配置推导。"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "可选：Cloudflare Account ID。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条数上限，默认 10。"
           }
         },
         "additionalProperties": false
@@ -79,6 +104,201 @@
       }
     },
     {
+      "name": "list_d1_databases",
+      "description": "列出 Cloudflare 账户下的 D1 SQLite 数据库及表数量/容量摘要。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "可选：Cloudflare Account ID。"
+          },
+          "name": {
+            "type": "string",
+            "description": "可选：按数据库名称过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "query_d1_readonly",
+      "description": "对指定 D1 数据库执行严格只读 SQL 查询（仅放行单条 SELECT / WITH / EXPLAIN / 白名单 PRAGMA，自动截断行数并对敏感列脱敏）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "databaseId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "D1 数据库 UUID。"
+          },
+          "sql": {
+            "type": "string",
+            "minLength": 1,
+            "description": "单条只读 SQL 语句。"
+          },
+          "params": {
+            "type": "array",
+            "items": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            },
+            "description": "可选：SQL 绑定参数列表。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "description": "最大返回行数，默认 50，上限 200。"
+          },
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "databaseId",
+          "sql"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_r2_buckets",
+      "description": "列出 Cloudflare 账户下的 R2 对象存储桶及区域与存储级别。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "nameContains": {
+            "type": "string",
+            "description": "可选：按存储桶名称关键字过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_queues",
+      "description": "列出 Cloudflare 账户下的 Queues 队列及生产者/消费者数量。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限，默认 50。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_kv_namespaces",
+      "description": "列出账户下的 Workers KV 命名空间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_kv_value",
+      "description": "只读读取指定 Workers KV 命名空间中单个键的值（自动对敏感键名与敏感凭据文本脱敏并限长截断）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "namespaceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "KV 命名空间 ID。"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要读取的键名。"
+          },
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespaceId",
+          "key"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "put_kv_value",
+      "description": "向指定 Workers KV 命名空间受控写入键值（支持设置过期秒数，返回值不回显明文值）。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "namespaceId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "KV 命名空间 ID。"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标键名。"
+          },
+          "value": {
+            "type": "string",
+            "description": "要写入的字符串值。"
+          },
+          "expirationTtl": {
+            "type": "integer",
+            "minimum": 60,
+            "description": "可选：键过期 TTL（秒，最小 60）。"
+          },
+          "accountId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "namespaceId",
+          "key",
+          "value"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "list_dns_records",
       "description": "查询指定 Cloudflare Zone 的 DNS 解析记录。",
       "readOnly": true,
@@ -106,16 +326,72 @@
       }
     },
     {
-      "name": "list_kv_namespaces",
-      "description": "列出账户下的 Workers KV 命名空间。",
-      "readOnly": true,
+      "name": "upsert_dns_record",
+      "description": "在指定 Cloudflare Zone 中创建或更新 DNS 解析记录（传入 recordId 为更新，省略为新建）。",
+      "readOnly": false,
       "inputSchema": {
         "type": "object",
         "properties": {
-          "accountId": {
-            "type": "string"
+          "zoneId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Cloudflare Zone ID。"
+          },
+          "recordId": {
+            "type": "string",
+            "description": "可选：已有 DNS 记录 ID（传入时执行 PUT 更新，省略时执行 POST 创建）。"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "A",
+              "AAAA",
+              "CNAME",
+              "TXT",
+              "MX",
+              "NS",
+              "SRV",
+              "CAA"
+            ],
+            "description": "DNS 记录类型。"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "完整域名或子域名。"
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1,
+            "description": "记录目标值（IP / 目标主机 / TXT 内容等）。"
+          },
+          "ttl": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400,
+            "description": "可选：TTL 秒数（1 表示自动，默认 1）。"
+          },
+          "proxied": {
+            "type": "boolean",
+            "description": "可选：是否开启 Cloudflare 橙云代理。"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "可选：MX/SRV 记录优先级。"
+          },
+          "comment": {
+            "type": "string",
+            "description": "可选：记录备注。"
           }
         },
+        "required": [
+          "zoneId",
+          "type",
+          "name",
+          "content"
+        ],
         "additionalProperties": false
       }
     },
@@ -153,8 +429,8 @@
   "skills": [
     {
       "name": "cloudflare-edge-workflow",
-      "description": "指导智能体在 Reeve 中排查 Cloudflare Workers / Pages 部署与 DNS 缓存状态。",
-      "content": "# Cloudflare 边缘协同指南\n\n1. **识别配置**：先调用 `plugin_cloudflare__account_overview` 检查本地 `wrangler.toml`/`wrangler.jsonc` 及 `CLOUDFLARE_API_TOKEN` 有效性。\n2. **只读排查**：使用 `list_workers`、`list_pages_projects`、`list_pages_deployments` 与 `list_dns_records` 定位异常。\n3. **谨慎清缓存**：执行 `purge_cache` 优先使用 `files` 精准清理，避免误清全站缓存。"
+      "description": "指导智能体在 Reeve 中排查 Cloudflare Workers / Pages / D1 / R2 / Queues / KV 与 DNS 边缘资源。",
+      "content": "# Cloudflare 边缘协同指南\n\n1. **识别配置**：先调用 `plugin_cloudflare__account_overview` 检查本地 `wrangler.toml`/`wrangler.jsonc`（含 D1/R2/KV/Queues 绑定线索）及 `CLOUDFLARE_API_TOKEN` 有效性。\n2. **全栈边缘只读排查**：按需组合 `list_workers`、`list_worker_deployments`、`list_pages_projects`、`list_pages_deployments`、`list_d1_databases`、`query_d1_readonly`、`list_r2_buckets`、`list_queues`、`list_kv_namespaces`、`get_kv_value` 与 `list_dns_records` 定位异常。\n3. **受控变更**：执行 `put_kv_value`、`upsert_dns_record`、`purge_cache` 前先核对目标环境与记录 ID；清缓存优先使用 `files` 精准清理，避免误清全站。"
     }
   ],
   "slots": [
@@ -162,7 +438,7 @@
       "id": "panel",
       "slot": "right_panel",
       "title": "Cloudflare",
-      "description": "识别 Wrangler 配置并同步 Workers 脚本与边缘账户概览",
+      "description": "识别 Wrangler 配置并同步 Workers / D1 / R2 / Queues 边缘概览",
       "icon": "icon.svg",
       "order": 20,
       "view": {
@@ -173,12 +449,12 @@
           {
             "type": "card",
             "title": "Cloudflare 边缘协同",
-            "subtitle": "自动检测 wrangler.toml / wrangler.jsonc，支持 Workers、Pages、DNS 与 KV 查询。",
+            "subtitle": "自动检测 wrangler.toml / wrangler.jsonc，支持 Workers、Pages、D1、R2、Queues、KV 与 DNS 管理。",
             "gap": 8,
             "children": [
               {
                 "type": "text",
-                "text": "请配置环境变量 CLOUDFLARE_API_TOKEN 后使用边缘资源查询与缓存清理功能。",
+                "text": "请配置环境变量 CLOUDFLARE_API_TOKEN 后使用边缘资源查询与受控运维能力。",
                 "size": "sm",
                 "tone": "muted"
               },
@@ -188,7 +464,7 @@
                 "variant": "primary",
                 "action": {
                   "type": "insert_text",
-                  "text": "请调用 cloudflare 插件检查当前项目的 Wrangler 配置、账户状态以及 Workers / Pages 最新部署情况。"
+                  "text": "请调用 cloudflare 插件检查当前项目的 Wrangler 配置、Workers 版本部署、D1 / R2 / Queues 资源以及 Pages 状态。"
                 }
               }
             ]

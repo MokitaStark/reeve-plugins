@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
@@ -55,6 +55,41 @@ export function validateContainerRef(container) {
   return value;
 }
 
+function pathExistsOrSymlink(targetPath) {
+  try {
+    lstatSync(targetPath);
+    return true;
+  } catch (err) {
+    if (err?.code === 'ENOENT') return false;
+    throw err;
+  }
+}
+
+function assertNotOutsideOrDanglingSymlinkSync(targetPath, realRoot, errorMsg) {
+  let st = null;
+  try {
+    st = lstatSync(targetPath);
+  } catch (err) {
+    if (err?.code === 'ENOENT') return;
+    throw err;
+  }
+  if (st.isSymbolicLink()) {
+    let realTarget;
+    try {
+      realTarget = realpathSync(targetPath);
+    } catch (err) {
+      if (err?.code === 'ENOENT') {
+        throw new Error(errorMsg);
+      }
+      throw err;
+    }
+    const relTarget = path.relative(realRoot, realTarget);
+    if (relTarget.startsWith('..') || path.isAbsolute(relTarget)) {
+      throw new Error(errorMsg);
+    }
+  }
+}
+
 /** 校验并解析项目工作区内的相对文件路径，禁止路径穿越与符号链接逃逸。 */
 export function resolveWorkspaceFile(projectRoot, relativePath) {
   if (!projectRoot) {
@@ -65,6 +100,9 @@ export function resolveWorkspaceFile(projectRoot, relativePath) {
   if (!rel) {
     throw new Error('请提供有效的相对文件路径');
   }
+  if (rel.includes('\0')) {
+    throw new Error('文件路径禁止包含空字节');
+  }
   if (path.isAbsolute(rel)) {
     throw new Error('文件路径必须位于项目工作区内，请使用相对路径');
   }
@@ -74,13 +112,25 @@ export function resolveWorkspaceFile(projectRoot, relativePath) {
   }
   const realRoot = existsSync(rootAbs) ? realpathSync(rootAbs) : rootAbs;
   let probe = target;
-  while (probe && probe !== path.dirname(probe) && !existsSync(probe)) {
+  while (probe && probe !== path.dirname(probe) && !pathExistsOrSymlink(probe)) {
     probe = path.dirname(probe);
   }
-  const realProbe = existsSync(probe) ? realpathSync(probe) : probe;
-  if (realProbe !== realRoot && !realProbe.startsWith(realRoot + path.sep)) {
-    throw new Error('不允许通过符号链接访问项目工作区之外的路径');
+  if (pathExistsOrSymlink(probe)) {
+    assertNotOutsideOrDanglingSymlinkSync(
+      probe,
+      realRoot,
+      '不允许通过符号链接访问项目工作区之外的路径',
+    );
+    const realProbe = realpathSync(probe);
+    if (realProbe !== realRoot && !realProbe.startsWith(realRoot + path.sep)) {
+      throw new Error('不允许通过符号链接访问项目工作区之外的路径');
+    }
   }
+  assertNotOutsideOrDanglingSymlinkSync(
+    target,
+    realRoot,
+    '不允许通过符号链接访问项目工作区之外的路径',
+  );
   return target;
 }
 
@@ -281,30 +331,56 @@ function defaultSocketCandidates(homeDir = os.homedir()) {
   return list;
 }
 
-/** 读取项目级持久化连接配置（.reeve/docker.json）。 */
+/** 读取项目级持久化连接配置（.reeve/docker.json，校验工作区与符号链接边界）。 */
 export async function loadProjectDockerConfig(projectRoot) {
   if (!projectRoot) return null;
-  const configPath = path.join(projectRoot, '.reeve', 'docker.json');
   try {
+    const configPath = resolveWorkspaceFile(projectRoot, '.reeve/docker.json');
     const raw = await readFile(configPath, 'utf8');
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
       return parsed;
     }
   } catch {
-    // 配置文件不存在或无效时返回 null
+    // 配置文件不存在、越界或无效时返回 null
   }
   return null;
 }
 
-/** 保存项目级 Docker 连接配置到 .reeve/docker.json。 */
+/** 保存项目级 Docker 连接配置到 .reeve/docker.json（拦截悬空与越界符号链接）。 */
 export async function saveProjectDockerConfig(projectRoot, config) {
   if (!projectRoot) {
     throw new Error('缺少项目根目录，无法保存项目 Docker 配置');
   }
-  const dir = path.join(projectRoot, '.reeve');
+  const dir = resolveWorkspaceFile(projectRoot, '.reeve');
+  const filePath = resolveWorkspaceFile(projectRoot, '.reeve/docker.json');
+  const rootAbs = path.resolve(projectRoot);
+  const realRoot = existsSync(rootAbs) ? await realpath(rootAbs) : rootAbs;
   await mkdir(dir, { recursive: true });
-  const filePath = path.join(dir, 'docker.json');
+  const realDir = await realpath(dir);
+  const relDir = path.relative(realRoot, realDir);
+  if (relDir.startsWith('..') || path.isAbsolute(relDir)) {
+    throw new Error('目标目录符号链接越界，拒绝保存项目 Docker 配置');
+  }
+  const safePath = path.join(realDir, 'docker.json');
+  let st = null;
+  try {
+    st = lstatSync(safePath);
+  } catch (err) {
+    if (err?.code !== 'ENOENT') throw err;
+  }
+  if (st?.isSymbolicLink()) {
+    let realTarget;
+    try {
+      realTarget = await realpath(safePath);
+    } catch {
+      throw new Error('目标文件为悬空符号链接，拒绝保存项目 Docker 配置');
+    }
+    const relTarget = path.relative(realRoot, realTarget);
+    if (relTarget.startsWith('..') || path.isAbsolute(relTarget)) {
+      throw new Error('目标文件符号链接越界，拒绝保存项目 Docker 配置');
+    }
+  }
   const sanitized = {
     endpoint: config.endpoint || undefined,
     context: config.context || undefined,
@@ -312,7 +388,7 @@ export async function saveProjectDockerConfig(projectRoot, config) {
     tlsVerify: config.tlsVerify,
     updatedAt: new Date().toISOString(),
   };
-  await writeFile(filePath, JSON.stringify(sanitized, null, 2) + '\n', 'utf8');
+  await writeFile(safePath, JSON.stringify(sanitized, null, 2) + '\n', 'utf8');
   return filePath;
 }
 

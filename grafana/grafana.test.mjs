@@ -127,4 +127,39 @@ describe('Reeve Grafana 与 Prometheus 连接器', () => {
     expect(okProbe.state.lastProbe.alerts[0].name).toBe('HighErrorRate');
     expect(JSON.stringify(okProbe)).not.toContain('glsa_secret_grafana');
   });
+
+  it('拦截 SSRF 元数据/保留地址与 200 非 JSON 响应，并兼容 204 空响应', async () => {
+    process.env.GRAFANA_TOKEN = 'glsa_secret_grafana';
+    for (const badUrl of [
+      'https://169.254.170.2',
+      'https://100.100.100.200',
+      'https://0.0.0.0',
+      'https://[fe80::1]',
+      'https://[::ffff:169.254.169.254]',
+    ]) {
+      process.env.GRAFANA_URL = badUrl;
+      await expect(tools.list_dashboards({})).rejects.toThrow('元数据地址');
+    }
+
+    let mode = 'html';
+    const srv = http.createServer((_req, res) => {
+      if (mode === '204') {
+        res.writeHead(204).end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>Grafana Login</html>');
+    });
+    const baseUrl = await new Promise((resolve) => {
+      srv.listen(0, '127.0.0.1', () => {
+        servers.push(srv);
+        resolve(`http://127.0.0.1:${srv.address().port}`);
+      });
+    });
+    process.env.GRAFANA_URL = baseUrl;
+    await expect(tools.list_dashboards({})).rejects.toThrow('非 JSON');
+
+    mode = '204';
+    const empty = await tools.list_dashboards({});
+    expect(empty.dashboards).toEqual([]);
+  });
 });

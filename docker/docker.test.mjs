@@ -1,17 +1,19 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { createHash } from 'node:crypto';
 import http from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
   demuxDockerStream,
   discoverDockerContexts,
+  loadProjectDockerConfig,
   parseEndpoint,
   redactEnvList,
   redactText,
   resolveDockerTarget,
   resolveWorkspaceFile,
+  saveProjectDockerConfig,
 } from './client.mjs';
 import { activate, deactivate, slots, tools } from './index.mjs';
 
@@ -524,5 +526,22 @@ describe('Reeve Docker 插件集成流程（真实 Unix Socket Mock）', () => {
     expect(failedProbe.state.lastProbe.ok).toBe(false);
     expect(failedProbe.badgeText).toBe('未连接');
     expect(failedProbe.toast).toContain('Docker 未连接');
+  });
+
+  it('拦截 .reeve/docker.json 悬空符号链接写入与越界符号链接读取', async () => {
+    const ws = mkdtempSync(path.join(os.tmpdir(), 'reeve-docker-sym-ws-'));
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'reeve-docker-sym-out-'));
+    try {
+      mkdirSync(path.join(ws, '.reeve'), { recursive: true });
+      const danglingTarget = path.join(outside, 'nonexistent-docker.json');
+      symlinkSync(danglingTarget, path.join(ws, '.reeve', 'docker.json'));
+
+      await expect(saveProjectDockerConfig(ws, { endpoint: 'unix:///var/run/docker.sock' })).rejects.toThrow('符号链接');
+      expect(existsSync(danglingTarget)).toBe(false);
+      expect(await loadProjectDockerConfig(ws)).toBeNull();
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });

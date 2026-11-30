@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M19.5 15.5a8.5 8.5 0 1 1-4-11.2" />
-  <circle cx="18.5" cy="5.5" r="2" fill="currentColor" fill-opacity="0.22" />
-  <polyline points="4.5 13 8.2 13 10.2 8.5 13.2 16.5 15.3 12 19.5 12" />
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="sentryPurple" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A78BFA"/>
+      <stop offset="100%" stop-color="#6C5FC7"/>
+    </linearGradient>
+  </defs>
+  <path d="M13.2 4.6L20.5 17.2C20.9 17.9 20.4 18.8 19.6 18.8H16.2" stroke="url(#sentryPurple)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M10.8 4.6L8.2 9.1A9.8 9.8 0 0 1 13.8 18.8H10.6A6.8 6.8 0 0 0 6.5 12.2L4.2 16.2C3.8 16.9 4.3 18.8 5.4 18.8H7.2" stroke="#8B5CF6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 4.2L14.2 8.1" stroke="#A78BFA" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="12" cy="4.4" r="1.2" fill="#A78BFA"/>
 </svg>

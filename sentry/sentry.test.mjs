@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { activate, deactivate, slots, tools } from './index.mjs';
 
@@ -127,6 +128,62 @@ describe('Reeve Sentry 错误监控插件', () => {
       expect(probed.state.lastProbe.ok).toBe(true);
     } finally {
       delete process.env.SENTRY_ORG;
+    }
+  });
+
+  it('拦截 SSRF 保留地址、200 非 JSON 响应并忽略越界符号链接配置', async () => {
+    process.env.SENTRY_AUTH_TOKEN = 'sentry_tok';
+    for (const badUrl of [
+      'https://169.254.170.2/api/0',
+      'https://100.100.100.200/api/0',
+      'https://[fe80::1]/api/0',
+      'https://[::ffff:169.254.169.254]/api/0',
+    ]) {
+      process.env.SENTRY_BASE_URL = badUrl;
+      await expect(tools.list_projects({})).rejects.toThrow('元数据地址');
+    }
+
+    const htmlSrv = http.createServer((req, res) => {
+      if (req.url?.includes('/empty')) {
+        res.writeHead(204).end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>Login</html>');
+    });
+    const htmlBase = await new Promise((resolve) => {
+      htmlSrv.listen(0, '127.0.0.1', () => {
+        servers.push(htmlSrv);
+        resolve(`http://127.0.0.1:${htmlSrv.address().port}`);
+      });
+    });
+    process.env.SENTRY_BASE_URL = htmlBase;
+    await expect(tools.list_projects({})).rejects.toThrow('非 JSON');
+
+    // 验证指向工作区外的 .sentryclirc 符号链接不会被读取泄露
+    const ws = mkdtempSync(path.join(os.tmpdir(), 'reeve-sentry-ws-'));
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'reeve-sentry-out-'));
+    try {
+      const secretRc = path.join(outside, 'secret.rc');
+      writeFileSync(secretRc, '[defaults]\norg=leaked-org\nproject=leaked-proj\n', 'utf8');
+      symlinkSync(secretRc, path.join(ws, '.sentryclirc'));
+      let requestedPath = '';
+      const okSrv = http.createServer((req, res) => {
+        requestedPath = req.url || '';
+        res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify([]));
+      });
+      const okBase = await new Promise((resolve) => {
+        okSrv.listen(0, '127.0.0.1', () => {
+          servers.push(okSrv);
+          resolve(`http://127.0.0.1:${okSrv.address().port}`);
+        });
+      });
+      process.env.SENTRY_BASE_URL = okBase;
+      const res = await tools.list_projects({}, { project: { rootPath: ws } });
+      expect(res.org).toBeNull();
+      expect(requestedPath).toBe('/projects/');
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
     }
   });
 });

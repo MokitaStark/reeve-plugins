@@ -139,4 +139,30 @@ describe('Reeve Notion 知识库连接器', () => {
     expect(okProbe.state.lastProbe.items[0].title).toBe('架构设计');
     expect(JSON.stringify(okProbe)).not.toContain('secret_notion');
   });
+
+  it('拦截 SSRF 元数据/保留地址并在 200 返回非 JSON 时明确报错', async () => {
+    process.env.NOTION_TOKEN = 'secret_notion';
+    for (const badUrl of [
+      'https://169.254.170.2/v1',
+      'https://100.100.100.200/v1',
+      'https://0.0.0.0/v1',
+      'https://[fe80::1]/v1',
+      'https://[::ffff:169.254.169.254]/v1',
+    ]) {
+      process.env.NOTION_API_BASE_URL = badUrl;
+      await expect(tools.search({ query: 'test' })).rejects.toThrow('元数据地址');
+    }
+
+    const htmlSrv = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>Proxy</html>');
+    });
+    const htmlBase = await new Promise((resolve) => {
+      htmlSrv.listen(0, '127.0.0.1', () => {
+        servers.push(htmlSrv);
+        resolve(`http://127.0.0.1:${htmlSrv.address().port}`);
+      });
+    });
+    process.env.NOTION_API_BASE_URL = htmlBase;
+    await expect(tools.search({ query: 'test' })).rejects.toThrow('非 JSON');
+  });
 });

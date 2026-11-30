@@ -1,0 +1,270 @@
+{
+  "manifestVersion": 1,
+  "id": "clerk",
+  "name": "Clerk 身份认证连接",
+  "version": "1.0.0",
+  "description": "接入 Clerk Backend API v1，提供用户检索与详情、组织与成员列表、Session 会话状态排查，以及受控吊销 Session 与发起组织邀请能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:clerk"
+  ],
+  "tools": [
+    {
+      "name": "list_users",
+      "description": "检索或分页列出 Clerk 用户摘要（含主邮箱、禁用/锁定状态、MFA 与最近登录时间）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "可选：按姓名、用户名、邮箱或手机号关键词搜索。"
+          },
+          "emailAddress": {
+            "type": "string",
+            "description": "可选：按精确邮箱地址过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "分页偏移量，默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_user",
+      "description": "读取单个 Clerk 用户的完整资料、邮箱验证态、外部登录源与安全状态（自动剔除敏感密钥字段）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Clerk 用户 ID（如 user_xxx）。"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_organizations",
+      "description": "列出或搜索 Clerk 组织列表及成员规模统计。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "可选：按组织名称或 slug 检索。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "分页偏移量，默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_organization_members",
+      "description": "列出指定 Clerk 组织的成员列表、角色标识与加入时间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Clerk 组织 ID（如 org_xxx）。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "分页偏移量，默认 0。"
+          }
+        },
+        "required": [
+          "organizationId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_sessions",
+      "description": "排查 Clerk 会话列表（支持按 userId、clientId 与状态筛选，绝不返回会话明文 Token）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "可选：按指定用户 ID 筛选会话。"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "可选：按指定客户端 ID 筛选会话。"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "abandoned",
+              "active",
+              "ended",
+              "expired",
+              "removed",
+              "replaced",
+              "revoked"
+            ],
+            "description": "可选：按会话状态筛选。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回条数上限（1~100），默认 20。"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "分页偏移量，默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "revoke_session",
+      "description": "受控吊销指定的 Clerk 活跃 Session，强制对应终端退出登录。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "待吊销的 Clerk Session ID（如 sess_xxx）。"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "create_organization_invitation",
+      "description": "受控向指定邮箱发送 Clerk 组织邀请并分配目标角色。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Clerk 组织 ID（如 org_xxx）。"
+          },
+          "emailAddress": {
+            "type": "string",
+            "minLength": 3,
+            "description": "受邀人邮箱地址。"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "description": "分配的组织角色（如 org:member、org:admin），默认 org:member。"
+          },
+          "inviterUserId": {
+            "type": "string",
+            "description": "可选：发起邀请的管理员用户 ID（user_xxx）。"
+          },
+          "redirectUrl": {
+            "type": "string",
+            "description": "可选：接受邀请后的安全 HTTPS 跳转地址。"
+          }
+        },
+        "required": [
+          "organizationId",
+          "emailAddress"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Clerk 认证",
+      "description": "检查 Clerk Secret Key 环境态、诊断用户与组织连通性并快捷排查 Session",
+      "icon": "icon.svg",
+      "order": 56,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Clerk 身份认证连接",
+            "subtitle": "配置环境变量 CLERK_SECRET_KEY 即可排查用户、组织成员与活跃 Session。",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持自动区分 Test/Live 密钥环境，所有写操作（吊销 Session、发送组织邀请）均带明确非只读门禁。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "button",
+                "label": "排查用户与活跃会话",
+                "variant": "primary",
+                "action": {
+                  "type": "insert_text",
+                  "text": "请调用 Clerk 插件的 list_users 与 list_sessions 检查近期用户状态与活跃会话："
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "clerk-auth-ops",
+      "description": "指导智能体使用 Clerk 插件排查用户登录异常、组织权限归属与受控吊销风险会话。",
+      "content": "# Clerk 身份认证排查指南\n\n1. 排查账号登录失败或权限异常时，先调用 `plugin_clerk__list_users` 或 `plugin_clerk__get_user` 核对 `banned`、`locked`、邮箱验证与 MFA 状态。\n2. 排查多租户权限问题时，依次调用 `plugin_clerk__list_organizations` 与 `plugin_clerk__list_organization_members` 确认成员 `role`。\n3. 排查会话异常或疑似盗号时，调用 `plugin_clerk__list_sessions`（传入 `userId` 与 `status: \"active\"`）列出当前活跃终端。\n4. 涉及写操作 `plugin_clerk__revoke_session`（吊销会话）或 `plugin_clerk__create_organization_invitation`（发送邀请）前，务必先向用户确认目标 ID、邮箱与角色。"
+    }
+  ]
+}

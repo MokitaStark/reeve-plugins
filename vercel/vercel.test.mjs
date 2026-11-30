@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { activate, deactivate, readLocalVercelConfig, slots, tools } from './index.mjs';
+import { activate, deactivate, readLocalVercelConfig, readLocalVercelJson, slots, tools } from './index.mjs';
 
 const servers = [];
 const tempDirs = [];
@@ -49,9 +49,56 @@ function startMockVercelServer() {
             nodeVersion: '20.x',
             buildCommand: 'bun run build',
             outputDirectory: '.next',
+            serverlessFunctionRegion: 'sin1',
+            autoExposeSystemEnvs: true,
             alias: [{ domain: 'reeve.example.com' }],
+            crons: {
+              enabledAt: 1730000000000,
+              definitions: [{ path: '/api/cron/sync', schedule: '0 * * * *', host: 'reeve.example.com' }],
+            },
           }),
         );
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/v9/projects/prj_123/domains') {
+        res.end(
+          JSON.stringify({
+            domains: [
+              { name: 'reeve.example.com', verified: true, gitBranch: null },
+              { name: 'staging.example.com', verified: false, gitBranch: 'staging', verification: [{ type: 'TXT', domain: '_vercel.staging.example.com', value: 'vc-verify' }] },
+            ],
+          }),
+        );
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/v6/domains/reeve.example.com/config') {
+        res.end(JSON.stringify({ configuredBy: 'CNAME', misconfigured: false, acceptedChallenges: ['http-01'], cnames: ['cname.vercel-dns.com'], aValues: [] }));
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/v6/domains/staging.example.com/config') {
+        res.end(JSON.stringify({ configuredBy: null, misconfigured: true, acceptedChallenges: ['dns-01'], cnames: [], aValues: ['76.76.21.21'] }));
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/v1/edge-config') {
+        res.end(
+          JSON.stringify([
+            { id: 'ecfg_1', slug: 'feature-flags', itemCount: 12, sizeInBytes: 1024, digest: 'sha256_abc' },
+          ]),
+        );
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/v9/projects/prj_123/rollback/dpl_prev_0') {
+        res.writeHead(204).end();
+        return;
+      }
+
+      if (req.method === 'POST' && url.pathname === '/v10/projects/prj_123/promote/dpl_ok_3') {
+        res.writeHead(201).end(JSON.stringify({ jobId: 'job_promote_1', status: 'PENDING' }));
         return;
       }
 
@@ -162,13 +209,15 @@ afterEach(async () => {
 });
 
 describe('Reeve Vercel 部署连接器', () => {
-  it('清单声明的工具与插件导出完全一致', () => {
+  it('清单声明的工具与插件导出完全一致，且版本号升级为 1.2.0', () => {
     const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
     expect(manifest.id).toBe('vercel');
+    expect(manifest.version).toBe('1.2.0');
+    expect(manifest.slots[0].order).toBe(19);
     expect(Object.keys(tools).sort()).toEqual(manifest.tools.map((t) => t.name).sort());
   });
 
-  it('自动读取本地 .vercel/project.json 配置', async () => {
+  it('自动读取本地 .vercel/project.json 与 vercel.json（含 Cron Jobs）配置', async () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'reeve-vercel-'));
     tempDirs.push(dir);
     mkdirSync(path.join(dir, '.vercel'), { recursive: true });
@@ -176,11 +225,22 @@ describe('Reeve Vercel 部署连接器', () => {
       path.join(dir, '.vercel', 'project.json'),
       JSON.stringify({ projectId: 'prj_123', orgId: 'team_abc' }),
     );
+    writeFileSync(
+      path.join(dir, 'vercel.json'),
+      JSON.stringify({
+        framework: 'nextjs',
+        crons: [{ path: '/api/cron/sync', schedule: '0 * * * *' }],
+        rewrites: [{ source: '/docs', destination: '/docs/index.html' }],
+      }),
+    );
     const cfg = await readLocalVercelConfig(dir);
     expect(cfg).toEqual({ projectId: 'prj_123', orgId: 'team_abc', projectName: '' });
+    const vJson = await readLocalVercelJson(dir);
+    expect(vJson.crons).toEqual([{ path: '/api/cron/sync', schedule: '0 * * * *' }]);
+    expect(vJson.rewritesCount).toBe(1);
   });
 
-  it('完整查询项目、部署、脱敏日志与环境变量并支持重部署（忽略工具参数 apiBaseUrl）', async () => {
+  it('完整查询项目、域名 DNS/SSL 诊断、Edge Config、Cron 配置、部署日志并支持 Rollback/Promote 与重部署', async () => {
     const apiBaseUrl = await startMockVercelServer();
     process.env.VERCEL_TOKEN = 'vercel_test_token';
     process.env.VERCEL_API_BASE_URL = apiBaseUrl;
@@ -191,6 +251,10 @@ describe('Reeve Vercel 部署连接器', () => {
     writeFileSync(
       path.join(dir, '.vercel', 'project.json'),
       JSON.stringify({ projectId: 'prj_123', orgId: 'team_abc' }),
+    );
+    writeFileSync(
+      path.join(dir, 'vercel.json'),
+      JSON.stringify({ crons: [{ path: '/api/cron/sync', schedule: '0 * * * *' }] }),
     );
 
     const ctx = { project: { rootPath: dir } };
@@ -204,6 +268,36 @@ describe('Reeve Vercel 部署连接器', () => {
     expect(projRes.id).toBe('prj_123');
     expect(projRes.localConfigFound).toBe(true);
     expect(projRes.alias).toEqual(['reeve.example.com']);
+
+    const configRes = await tools.inspect_project_config({}, ctx);
+    expect(configRes.summary.localCronCount).toBe(1);
+    expect(configRes.summary.remoteCronCount).toBe(1);
+    expect(configRes.remoteProject.serverlessFunctionRegion).toBe('sin1');
+
+    const domainsRes = await tools.inspect_domains({}, ctx);
+    expect(domainsRes.count).toBe(2);
+    expect(domainsRes.misconfiguredCount).toBe(1);
+    expect(domainsRes.unverifiedCount).toBe(1);
+    expect(domainsRes.domains[0].dnsConfig.configuredBy).toBe('CNAME');
+
+    const edgeRes = await tools.list_edge_configs({}, ctx);
+    expect(edgeRes.count).toBe(1);
+    expect(edgeRes.edgeConfigs[0].slug).toBe('feature-flags');
+
+    const rollbackRes = await tools.rollback_or_promote_deployment(
+      { action: 'rollback', deploymentId: 'dpl_prev_0', description: 'hotfix rollback' },
+      ctx,
+    );
+    expect(rollbackRes.ok).toBe(true);
+    expect(rollbackRes.action).toBe('rollback');
+    expect(rollbackRes.status).toBe('triggered');
+
+    const promoteRes = await tools.rollback_or_promote_deployment(
+      { action: 'promote', deploymentId: 'dpl_ok_3' },
+      ctx,
+    );
+    expect(promoteRes.ok).toBe(true);
+    expect(promoteRes.jobId).toBe('job_promote_1');
 
     const depsRes = await tools.list_deployments({ state: 'ERROR' }, ctx);
     expect(depsRes.deployments[0].uid).toBe('dpl_err_1');
@@ -248,7 +342,7 @@ describe('Reeve Vercel 部署连接器', () => {
     expect(iconSvg).not.toMatch(/<script|foreignObject|\son[a-z]+=/i);
 
     const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
-    expect(manifest.version).toBe('1.1.0');
+    expect(manifest.version).toBe('1.2.0');
     expect(manifest.icon).toBe('icon.svg');
     expect(manifest.slots[0].id).toBe('panel');
     expect(manifest.slots[0].slot).toBe('right_panel');
@@ -279,8 +373,51 @@ describe('Reeve Vercel 部署连接器', () => {
     const probed = await slots.panel.action('probe', {}, { project: { rootPath: dir }, state: {} });
     expect(probed.state.lastProbe.ok).toBe(true);
     expect(probed.state.lastProbe.errorCount).toBe(1);
+    expect(probed.state.lastProbe.misconfiguredDomainCount).toBe(1);
     expect(probed.badgeText).toBe('1 异常');
     expect(JSON.stringify(probed.view)).toContain('dpl_err_1');
     expect(JSON.stringify(probed)).not.toContain('vercel_test_token');
+  });
+
+  it('拦截 SSRF 元数据/保留地址、200 非 JSON 响应、越界符号链接配置且无 stdout 污染', async () => {
+    process.env.VERCEL_TOKEN = 'vercel_test_token';
+    for (const badUrl of [
+      'https://169.254.170.2',
+      'https://100.100.100.200',
+      'https://[fe80::1]',
+      'https://[::ffff:169.254.169.254]',
+    ]) {
+      process.env.VERCEL_API_BASE_URL = badUrl;
+      await expect(tools.list_projects({})).rejects.toThrow('元数据地址');
+    }
+
+    const htmlSrv = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>Vercel Login</html>');
+    });
+    const htmlBase = await new Promise((resolve) => {
+      htmlSrv.listen(0, '127.0.0.1', () => {
+        servers.push(htmlSrv);
+        resolve(`http://127.0.0.1:${htmlSrv.address().port}`);
+      });
+    });
+    process.env.VERCEL_API_BASE_URL = htmlBase;
+    await expect(tools.list_projects({})).rejects.toThrow('非 JSON');
+
+    const ws = mkdtempSync(path.join(os.tmpdir(), 'reeve-vercel-ws-'));
+    const outside = mkdtempSync(path.join(os.tmpdir(), 'reeve-vercel-out-'));
+    tempDirs.push(ws, outside);
+    mkdirSync(path.join(ws, '.vercel'), { recursive: true });
+    const secretCfg = path.join(outside, 'project.json');
+    writeFileSync(secretCfg, JSON.stringify({ projectId: 'prj_leaked', orgId: 'team_leaked' }), 'utf8');
+    symlinkSync(secretCfg, path.join(ws, '.vercel', 'project.json'));
+    const secretVercelJson = path.join(outside, 'vercel.json');
+    writeFileSync(secretVercelJson, JSON.stringify({ crons: [{ path: '/secret', schedule: '* * * * *' }] }), 'utf8');
+    symlinkSync(secretVercelJson, path.join(ws, 'vercel.json'));
+    expect(await readLocalVercelConfig(ws)).toBeNull();
+    expect(await readLocalVercelJson(ws)).toBeNull();
+
+    const src = readFileSync(path.join(import.meta.dir, 'index.mjs'), 'utf8');
+    expect(src).not.toContain('console.log(');
+    expect(src).not.toContain('process.stdout.write');
   });
 });

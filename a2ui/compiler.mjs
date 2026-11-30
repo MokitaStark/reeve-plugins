@@ -13,7 +13,41 @@ const MAX_PLUGIN_UI_DEPTH = 10;
 const MAX_PLUGIN_UI_NODES = 180;
 const MAX_LIST_ITEMS = 25;
 const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
+const MAX_VALIDATION_REGEXP_LEN = 256;
 const FIELD_KEY_PREFIX = 'a2uiField::';
+
+export function resolveBoundPointer(comp, pointerSpec, itemScope, fallbackSuffix) {
+  const boundPath = extractBoundPath(pointerSpec);
+  if (boundPath) {
+    if (boundPath.startsWith('/')) {
+      return normalizeJsonPointer(boundPath);
+    }
+    if (itemScope && typeof itemScope.__basePath === 'string') {
+      return normalizeJsonPointer(`${itemScope.__basePath.replace(/\/+$/, '')}/${boundPath.replace(/^\/+/, '')}`);
+    }
+    return normalizeJsonPointer(`/${boundPath}`);
+  }
+  return normalizeJsonPointer(`/__unbound/${comp.id}_${fallbackSuffix}`);
+}
+
+export function roundToStepPrecision(value, step) {
+  const stepStr = String(step || 1);
+  const dotIdx = stepStr.indexOf('.');
+  const decimals = dotIdx >= 0 ? Math.min(6, stepStr.length - dotIdx - 1) : 0;
+  return decimals > 0 ? Number(value.toFixed(decimals)) : Math.round(value * 1e6) / 1e6;
+}
+
+function checkValidationRegexp(patternRaw, valueStr) {
+  if (!valueStr) return null;
+  const pattern = typeof patternRaw === 'string' ? patternRaw.trim() : '';
+  if (!pattern || pattern.length > MAX_VALIDATION_REGEXP_LEN) return null;
+  try {
+    const re = new RegExp(pattern);
+    return re.test(valueStr) ? null : `格式未匹配规则：${pattern}`;
+  } catch {
+    return null;
+  }
+}
 
 export function encodeFieldKey(surfaceId, pointer) {
   const sid = encodeURIComponent(String(surfaceId || 'default'));
@@ -99,18 +133,8 @@ function resolveComponentText(surface, compId, itemScope) {
 }
 
 function buildFieldStateKey(surface, comp, pointerSpec, itemScope, fallbackSuffix) {
-  const boundPath = extractBoundPath(pointerSpec);
-  if (boundPath) {
-    if (boundPath.startsWith('/')) {
-      return encodeFieldKey(surface.surfaceId, boundPath);
-    }
-    if (itemScope && typeof itemScope.__basePath === 'string') {
-      const joined = `${itemScope.__basePath.replace(/\/+$/, '')}/${boundPath.replace(/^\/+/, '')}`;
-      return encodeFieldKey(surface.surfaceId, joined);
-    }
-    return encodeFieldKey(surface.surfaceId, `/${boundPath}`);
-  }
-  return encodeFieldKey(surface.surfaceId, `/__unbound/${comp.id}_${fallbackSuffix}`);
+  const pointer = resolveBoundPointer(comp, pointerSpec, itemScope, fallbackSuffix);
+  return encodeFieldKey(surface.surfaceId, pointer);
 }
 
 function readEffectiveValue(state, fieldKey, spec, dataModel, itemScope, fallback) {
@@ -270,7 +294,14 @@ export function compileSurfaceToPluginUI(surface, options = {}) {
         if (rawTabs.length === 0) {
           return { type: 'empty', key: keyBase, title: 'Tabs 暂无分页' };
         }
-        const rawActive = Number(state[tabKey] ?? 0);
+        const compTabKey = `a2uiTab::${surface.surfaceId}::${comp.id}`;
+        const defaultTabRaw = resolveBoundValue(props.activeTab, dataModel, itemScope);
+        const stateTabRaw = Object.hasOwn(state, compTabKey)
+          ? state[compTabKey]
+          : Object.hasOwn(state, tabKey)
+            ? state[tabKey]
+            : defaultTabRaw;
+        const rawActive = Number(stateTabRaw ?? 0);
         const activeIdx = Number.isInteger(rawActive) && rawActive >= 0 && rawActive < rawTabs.length ? rawActive : 0;
         const buttons = rawTabs.map((tab, idx) => {
           const title = resolveBoundValue(tab.title ?? tab.label, dataModel, itemScope) || `分页 ${idx + 1}`;
@@ -282,7 +313,7 @@ export function compileSurfaceToPluginUI(surface, options = {}) {
             action: {
               type: 'dispatch',
               handler: 'a2ui_select_tab',
-              payload: { surfaceId: surface.surfaceId, tabIndex: idx },
+              payload: { surfaceId: surface.surfaceId, componentId: comp.id, tabIndex: idx },
             },
           };
         });
@@ -305,6 +336,7 @@ export function compileSurfaceToPluginUI(surface, options = {}) {
       case 'Modal': {
         const entryTitle = props.entryPointChild ? resolveComponentText(surface, props.entryPointChild, itemScope) : '';
         const title = resolveBoundValue(props.title, dataModel, itemScope) || entryTitle || '详情面板';
+        const isOpen = Boolean(resolveBoundValue(props.open, dataModel, itemScope));
         const contentNode = props.contentChild
           ? compileById(props.contentChild, depth + 1, itemScope, scopeKey)
           : null;
@@ -312,7 +344,7 @@ export function compileSurfaceToPluginUI(surface, options = {}) {
           type: 'collapsible',
           key: keyBase,
           title: String(title),
-          checked: Boolean(props.open),
+          checked: isOpen,
           children: contentNode ? [contentNode] : [{ type: 'empty', title: '无弹窗正文' }],
         };
       }
@@ -368,30 +400,42 @@ export function compileSurfaceToPluginUI(surface, options = {}) {
         const val = String(readEffectiveValue(state, fieldKey, spec, dataModel, itemScope, '') ?? '');
         const isLong =
           props.textFieldType === 'longText' || props.textFieldType === 'multiline' || props.variant === 'longText';
-        if (isLong) {
+        const validationErr = checkValidationRegexp(props.validationRegexp, val);
+        const inputNode = isLong
+          ? {
+              type: 'textarea',
+              key: validationErr ? `${keyBase}-ta` : keyBase,
+              field: fieldKey,
+              label,
+              placeholder,
+              value: val,
+              height: 84,
+            }
+          : {
+              type: 'input',
+              key: validationErr ? `${keyBase}-in` : keyBase,
+              field: fieldKey,
+              label,
+              placeholder,
+              value: val,
+              action: {
+                type: 'dispatch',
+                handler: 'a2ui_sync_field',
+                payload: { surfaceId: surface.surfaceId, fieldKey },
+              },
+            };
+        if (validationErr) {
           return {
-            type: 'textarea',
+            type: 'column',
             key: keyBase,
-            field: fieldKey,
-            label,
-            placeholder,
-            value: val,
-            height: 84,
+            gap: 2,
+            children: [
+              inputNode,
+              { type: 'text', text: validationErr, size: 'xs', tone: 'warning', wrap: true },
+            ],
           };
         }
-        return {
-          type: 'input',
-          key: keyBase,
-          field: fieldKey,
-          label,
-          placeholder,
-          value: val,
-          action: {
-            type: 'dispatch',
-            handler: 'a2ui_sync_field',
-            payload: { surfaceId: surface.surfaceId, fieldKey },
-          },
-        };
+        return inputNode;
       }
 
       case 'DateTimeInput': {
@@ -463,14 +507,17 @@ export function compileSurfaceToPluginUI(surface, options = {}) {
 
       case 'Slider': {
         const label = String(resolveBoundValue(props.label, dataModel, itemScope) || comp.id);
-        const minV = Number(props.minValue ?? props.min ?? 0);
-        const maxV = Number(props.maxValue ?? props.max ?? 100);
-        const stepV = Math.max(0.1, Number(props.step ?? 1) || 1);
-        const fieldKey = buildFieldStateKey(surface, comp, props.value, itemScope, 'slider');
+        const rawMin = Number(resolveBoundValue(props.minValue ?? props.min, dataModel, itemScope));
+        const rawMax = Number(resolveBoundValue(props.maxValue ?? props.max, dataModel, itemScope));
+        const minV = Number.isFinite(rawMin) ? rawMin : 0;
+        const maxV = Number.isFinite(rawMax) && rawMax > minV ? rawMax : minV + 100;
+        const rawStep = Number(resolveBoundValue(props.step, dataModel, itemScope));
+        const stepV = Number.isFinite(rawStep) && rawStep > 0 ? Math.max(0.01, rawStep) : 1;
+        const pointer = resolveBoundPointer(comp, props.value, itemScope, 'slider');
+        const fieldKey = encodeFieldKey(surface.surfaceId, pointer);
         const rawNum = Number(readEffectiveValue(state, fieldKey, props.value, dataModel, itemScope, minV));
         const curNum = Number.isFinite(rawNum) ? Math.min(maxV, Math.max(minV, rawNum)) : minV;
         const ratio = maxV > minV ? (curNum - minV) / (maxV - minV) : 0;
-        const pointer = extractBoundPath(props.value) || `/__unbound/${comp.id}_slider`;
         return {
           type: 'column',
           key: keyBase,
@@ -495,7 +542,7 @@ export function compileSurfaceToPluginUI(surface, options = {}) {
                   action: {
                     type: 'dispatch',
                     handler: 'a2ui_slider_step',
-                    payload: { surfaceId: surface.surfaceId, pointer, delta: -stepV, min: minV, max: maxV },
+                    payload: { surfaceId: surface.surfaceId, pointer, delta: -stepV, min: minV, max: maxV, step: stepV },
                   },
                 },
                 {
@@ -505,7 +552,7 @@ export function compileSurfaceToPluginUI(surface, options = {}) {
                   action: {
                     type: 'dispatch',
                     handler: 'a2ui_slider_step',
-                    payload: { surfaceId: surface.surfaceId, pointer, delta: stepV, min: minV, max: maxV },
+                    payload: { surfaceId: surface.surfaceId, pointer, delta: stepV, min: minV, max: maxV, step: stepV },
                   },
                 },
               ],
@@ -520,12 +567,13 @@ export function compileSurfaceToPluginUI(surface, options = {}) {
         const label = String(explicitLabel || childLabel || comp.id);
         const act = props.action && typeof props.action === 'object' ? props.action : {};
         const actionName = String(act.name || comp.id);
-        const isPrimary = Boolean(props.primary) || props.variant === 'primary';
+        const variantStr = String(resolveBoundValue(props.variant, dataModel, itemScope) || '').toLowerCase();
+        const isPrimary = Boolean(resolveBoundValue(props.primary, dataModel, itemScope)) || variantStr === 'primary';
         return {
           type: 'button',
           key: keyBase,
           label,
-          variant: isPrimary ? 'primary' : props.variant === 'danger' ? 'danger' : 'default',
+          variant: isPrimary ? 'primary' : variantStr === 'danger' ? 'danger' : variantStr === 'quiet' ? 'quiet' : 'default',
           action: {
             type: 'dispatch',
             handler: 'a2ui_user_action',
@@ -568,6 +616,27 @@ export function compileSurfaceToPluginUI(surface, options = {}) {
   return compileById(rootComp.id, 0, null, 'root') || { type: 'empty', title: '无法渲染根组件' };
 }
 
+function resolveButtonContextSpec(contextSpec, dataModel, itemScope) {
+  const out = {};
+  if (Array.isArray(contextSpec)) {
+    for (const entry of contextSpec) {
+      if (!entry || typeof entry !== 'object') continue;
+      const key = String(entry.key || '').trim();
+      if (!key || key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+      out[key] = resolveBoundValue(entry.value ?? entry, dataModel, itemScope);
+    }
+    return out;
+  }
+  if (contextSpec && typeof contextSpec === 'object') {
+    for (const [k, v] of Object.entries(contextSpec)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+      const resolved = resolveBoundValue(v, dataModel, itemScope);
+      out[k] = resolved !== undefined ? resolved : v;
+    }
+  }
+  return out;
+}
+
 /** 将 A2UI Surface 智能编译为 Reeve 内置 render_ui 工具兼容的 GenUISpec。 */
 export function compileSurfaceToRenderUISpec(surface, options = {}) {
   if (!surface) {
@@ -575,255 +644,359 @@ export function compileSurfaceToRenderUISpec(surface, options = {}) {
   }
   const titleOverride = typeof options.title === 'string' ? options.title.trim() : '';
   const dataModel = surface.dataModel || {};
-  const blocks = [];
-  const formFields = [];
   const topActions = [];
   let inferredTitle = titleOverride;
   let inferredSubtitle = '';
 
-  const flushForm = () => {
-    if (formFields.length === 0) return;
-    blocks.push({
-      type: 'form',
-      title: '交互参数',
-      fields: formFields.splice(0, formFields.length),
-    });
-  };
+  const compileSubtreeToBlocks = (startIds, { itemScope = null, blockDepth = 0, captureHeader = false } = {}) => {
+    const blocks = [];
+    const formFields = [];
+    const activeVisited = new Set();
 
-  const visited = new Set();
+    const flushForm = () => {
+      if (formFields.length === 0) return;
+      blocks.push({
+        type: 'form',
+        title: '交互参数',
+        fields: formFields.splice(0, formFields.length),
+      });
+    };
 
-  const walkToBlocks = (compId, itemScope = null, depth = 0) => {
-    if (!compId || depth > 8 || visited.has(`${compId}:${itemScope?.__index ?? ''}`)) return;
-    const comp = surface.components.get(compId);
-    if (!comp) return;
-    visited.add(`${compId}:${itemScope?.__index ?? ''}`);
-    const props = comp.props || {};
-
-    switch (comp.type) {
-      case 'Column':
-      case 'Row':
-      case 'Card': {
-        if (comp.type === 'Card' && props.title && !inferredTitle) {
-          inferredTitle = String(resolveBoundValue(props.title, dataModel, itemScope) || '');
-        }
-        const ids = [];
-        if (typeof props.child === 'string') ids.push(props.child);
-        if (Array.isArray(props.children)) ids.push(...props.children);
-        else if (Array.isArray(props.children?.explicitList)) ids.push(...props.children.explicitList);
-        for (const cid of ids) walkToBlocks(cid, itemScope, depth + 1);
-        break;
-      }
-
-      case 'Text': {
-        const raw = resolveBoundValue(props.text, dataModel, itemScope);
-        const text = String(raw ?? '').trim();
-        if (!text) break;
-        const hint = String(props.usageHint || '').toLowerCase();
-        if (!inferredTitle && (hint === 'h1' || hint === 'h2')) {
-          inferredTitle = text;
-        } else if (!inferredSubtitle && hint === 'caption') {
-          inferredSubtitle = text;
-        } else {
-          flushForm();
-          blocks.push({ type: 'markdown', content: text });
-        }
-        break;
-      }
-
-      case 'TextField':
-      case 'DateTimeInput': {
-        const label = String(resolveBoundValue(props.label, dataModel, itemScope) || comp.id);
-        const spec = comp.type === 'DateTimeInput' ? props.value : props.text ?? props.value;
-        const val = resolveBoundValue(spec, dataModel, itemScope);
-        const isLong = props.textFieldType === 'longText' || props.textFieldType === 'multiline';
-        formFields.push({
-          name: comp.id,
-          label,
-          type: isLong ? 'textarea' : 'text',
-          value: val == null ? '' : String(val),
-          ...(props.placeholder ? { placeholder: String(props.placeholder) } : {}),
-        });
-        break;
-      }
-
-      case 'CheckBox': {
-        const label = String(resolveBoundValue(props.label, dataModel, itemScope) || comp.id);
-        const spec = props.value !== undefined ? props.value : props.checked;
-        formFields.push({
-          name: comp.id,
-          label,
-          type: 'toggle',
-          value: Boolean(resolveBoundValue(spec, dataModel, itemScope)),
-        });
-        break;
-      }
-
-      case 'ChoicePicker':
-      case 'MultipleChoice': {
-        const label = String(resolveBoundValue(props.label, dataModel, itemScope) || comp.id);
-        const opts = normalizeOptions(props.options, dataModel, itemScope);
-        if (opts.length > 0) {
-          const spec = props.value !== undefined ? props.value : props.selections;
-          const rawVal = resolveBoundValue(spec, dataModel, itemScope);
-          const val = Array.isArray(rawVal) ? String(rawVal[0] ?? '') : String(rawVal ?? opts[0].value);
-          formFields.push({
-            name: comp.id,
-            label,
-            type: 'select',
-            value: val,
-            options: opts,
-          });
-        }
-        break;
-      }
-
-      case 'Slider': {
-        const label = String(resolveBoundValue(props.label, dataModel, itemScope) || comp.id);
-        const minV = Number(props.minValue ?? props.min ?? 0);
-        const maxV = Number(props.maxValue ?? props.max ?? 100);
-        const stepV = Math.max(0.1, Number(props.step ?? 1) || 1);
-        const val = Number(resolveBoundValue(props.value, dataModel, itemScope) ?? minV);
-        formFields.push({
-          name: comp.id,
-          label,
-          type: 'slider',
-          min: minV,
-          max: maxV > minV ? maxV : minV + 100,
-          step: stepV,
-          value: Number.isFinite(val) ? val : minV,
-        });
-        break;
-      }
-
-      case 'List':
-      case 'ListView': {
-        flushForm();
-        if (comp.template && comp.template.path) {
-          const arr = getByJsonPointer(dataModel, normalizeJsonPointer(comp.template.path), itemScope);
-          if (Array.isArray(arr) && arr.length > 0 && arr.every((x) => x && typeof x === 'object' && !Array.isArray(x))) {
-            const keys = [...new Set(arr.flatMap((row) => Object.keys(row)))].slice(0, 12);
-            if (keys.length > 0) {
-              blocks.push({
-                type: 'table',
-                title: comp.id,
-                columns: keys.map((k) => ({ key: k, label: k })),
-                rows: arr.slice(0, 50).map((row) => {
-                  const out = {};
-                  for (const k of keys) out[k] = row[k] == null ? '' : String(row[k]);
-                  return out;
-                }),
-              });
-              break;
+    const walk = (compId, scope, depth) => {
+      if (!compId || depth > 8) return;
+      const scopeTag = scope?.__basePath ?? (scope?.__index !== undefined ? String(scope.__index) : 'root');
+      const visitKey = `${compId}@${scopeTag}`;
+      if (activeVisited.has(visitKey)) return;
+      const comp = surface.components.get(compId);
+      if (!comp) return;
+      activeVisited.add(visitKey);
+      try {
+        const props = comp.props || {};
+        switch (comp.type) {
+          case 'Column':
+          case 'Row':
+          case 'Card': {
+            if (captureHeader && comp.type === 'Card' && props.title && !inferredTitle) {
+              inferredTitle = String(resolveBoundValue(props.title, dataModel, scope) || '');
             }
+            if (captureHeader && comp.type === 'Card' && props.subtitle && !inferredSubtitle) {
+              inferredSubtitle = String(resolveBoundValue(props.subtitle, dataModel, scope) || '');
+            }
+            const ids = [];
+            if (typeof props.child === 'string') ids.push(props.child);
+            if (Array.isArray(props.children)) ids.push(...props.children);
+            else if (Array.isArray(props.children?.explicitList)) ids.push(...props.children.explicitList);
+            for (const cid of ids) walk(cid, scope, depth + 1);
+            break;
           }
-          if (Array.isArray(arr) && arr.length > 0) {
-            blocks.push({
-              type: 'markdown',
-              content: arr.slice(0, 30).map((x) => `- ${String(x)}`).join('\n'),
-            });
-          }
-        } else if (Array.isArray(props.children)) {
-          for (const cid of props.children) walkToBlocks(cid, itemScope, depth + 1);
-        }
-        break;
-      }
 
-      case 'Tabs': {
-        flushForm();
-        const rawTabs = Array.isArray(props.tabItems) ? props.tabItems : Array.isArray(props.tabs) ? props.tabs : [];
-        const compiledTabs = [];
-        for (let i = 0; i < rawTabs.length; i++) {
-          const t = rawTabs[i];
-          const label = String(resolveBoundValue(t.title ?? t.label, dataModel, itemScope) || `分页 ${i + 1}`);
-          const subBlocks = [];
-          const subForm = [];
-          if (typeof t.child === 'string') {
-            const childComp = surface.components.get(t.child);
-            if (childComp?.type === 'ListView' && childComp.template?.path) {
-              const arr = getByJsonPointer(dataModel, normalizeJsonPointer(childComp.template.path), null);
-              if (Array.isArray(arr) && arr.length > 0 && typeof arr[0] === 'object') {
-                const keys = Object.keys(arr[0]).slice(0, 8);
-                subBlocks.push({
-                  type: 'table',
-                  columns: keys.map((k) => ({ key: k, label: k })),
-                  rows: arr.slice(0, 30).map((r) =>
-                    Object.fromEntries(keys.map((k) => [k, r[k] == null ? '' : String(r[k])])),
-                  ),
+          case 'Text': {
+            const raw = resolveBoundValue(props.text, dataModel, scope);
+            const text = String(raw ?? '').trim();
+            if (!text) break;
+            const hint = String(props.usageHint || props.variant || '').toLowerCase();
+            if (captureHeader && !inferredTitle && (hint === 'h1' || hint === 'h2')) {
+              inferredTitle = text;
+            } else if (captureHeader && !inferredSubtitle && hint === 'caption') {
+              inferredSubtitle = text;
+            } else {
+              flushForm();
+              const formatted =
+                hint === 'h1' || hint === 'h2' || hint === 'h3' ? `### ${text}` : text;
+              blocks.push({ type: 'markdown', content: formatted });
+            }
+            break;
+          }
+
+          case 'Image': {
+            const urlVal = String(resolveBoundValue(props.url, dataModel, scope) || '').trim();
+            const altVal = String(resolveBoundValue(props.alt ?? props.description, dataModel, scope) || '').trim();
+            if (isSafeHttpUrl(urlVal)) {
+              flushForm();
+              blocks.push({
+                type: 'image',
+                items: [
+                  {
+                    url: urlVal,
+                    ...(altVal ? { title: altVal, caption: altVal } : {}),
+                  },
+                ],
+              });
+            }
+            break;
+          }
+
+          case 'Video':
+          case 'AudioPlayer': {
+            const urlVal = String(resolveBoundValue(props.url, dataModel, scope) || '').trim();
+            const desc = String(resolveBoundValue(props.description ?? props.alt, dataModel, scope) || '').trim();
+            if (urlVal || desc) {
+              flushForm();
+              const label = comp.type === 'Video' ? '视频资源' : '音频资源';
+              blocks.push({
+                type: 'callout',
+                tone: 'info',
+                title: desc || label,
+                content: isSafeHttpUrl(urlVal) ? `${label}地址：${urlVal}` : urlVal || '未提供可访问链接',
+              });
+            }
+            break;
+          }
+
+          case 'TextField':
+          case 'DateTimeInput': {
+            const label = String(resolveBoundValue(props.label, dataModel, scope) || comp.id);
+            const spec = comp.type === 'DateTimeInput' ? props.value : props.text ?? props.value;
+            const val = resolveBoundValue(spec, dataModel, scope);
+            const placeholderVal = resolveBoundValue(props.placeholder, dataModel, scope);
+            const isLong =
+              props.textFieldType === 'longText' ||
+              props.textFieldType === 'multiline' ||
+              props.variant === 'longText';
+            formFields.push({
+              name: comp.id,
+              label,
+              type: isLong ? 'textarea' : 'text',
+              value: val == null ? '' : String(val),
+              ...(placeholderVal ? { placeholder: String(placeholderVal) } : {}),
+            });
+            break;
+          }
+
+          case 'CheckBox': {
+            const label = String(resolveBoundValue(props.label, dataModel, scope) || comp.id);
+            const spec = props.value !== undefined ? props.value : props.checked;
+            formFields.push({
+              name: comp.id,
+              label,
+              type: 'toggle',
+              value: Boolean(resolveBoundValue(spec, dataModel, scope)),
+            });
+            break;
+          }
+
+          case 'ChoicePicker':
+          case 'MultipleChoice': {
+            const label = String(resolveBoundValue(props.label, dataModel, scope) || comp.id);
+            const opts = normalizeOptions(props.options, dataModel, scope);
+            if (opts.length > 0) {
+              const spec = props.value !== undefined ? props.value : props.selections;
+              const rawVal = resolveBoundValue(spec, dataModel, scope);
+              const maxSel = Number(resolveBoundValue(props.maxAllowedSelections, dataModel, scope));
+              const isMulti =
+                props.variant === 'multipleSelection' ||
+                (Number.isFinite(maxSel) && maxSel > 1) ||
+                (Array.isArray(rawVal) && maxSel !== 1 && comp.type === 'MultipleChoice');
+              if (isMulti) {
+                const arrVal = Array.isArray(rawVal)
+                  ? rawVal.map((v) => String(v ?? '')).filter(Boolean)
+                  : rawVal
+                    ? [String(rawVal)]
+                    : [];
+                formFields.push({
+                  name: comp.id,
+                  label,
+                  type: 'multiselect',
+                  value: arrVal,
+                  options: opts,
+                });
+              } else {
+                const val = Array.isArray(rawVal) ? String(rawVal[0] ?? '') : String(rawVal ?? opts[0].value);
+                formFields.push({
+                  name: comp.id,
+                  label,
+                  type: 'select',
+                  value: val || opts[0].value,
+                  options: opts,
                 });
               }
             }
+            break;
           }
-          if (subBlocks.length === 0 && subForm.length === 0) {
-            subBlocks.push({
-              type: 'markdown',
-              content: `A2UI Tab 组件：\`${t.child || 'empty'}\``,
+
+          case 'Slider': {
+            const label = String(resolveBoundValue(props.label, dataModel, scope) || comp.id);
+            const rawMin = Number(resolveBoundValue(props.minValue ?? props.min, dataModel, scope));
+            const rawMax = Number(resolveBoundValue(props.maxValue ?? props.max, dataModel, scope));
+            const rawStep = Number(resolveBoundValue(props.step, dataModel, scope));
+            const minV = Number.isFinite(rawMin) ? rawMin : 0;
+            const maxV = Number.isFinite(rawMax) && rawMax > minV ? rawMax : minV + 100;
+            const stepV = Number.isFinite(rawStep) && rawStep > 0 ? Math.max(0.01, rawStep) : 1;
+            const val = Number(resolveBoundValue(props.value, dataModel, scope) ?? minV);
+            formFields.push({
+              name: comp.id,
+              label,
+              type: 'slider',
+              min: minV,
+              max: maxV,
+              step: stepV,
+              value: Number.isFinite(val) ? Math.min(maxV, Math.max(minV, val)) : minV,
             });
+            break;
           }
-          compiledTabs.push({
-            id: `tab-${i + 1}`,
-            label,
-            blocks: subBlocks,
-          });
-        }
-        if (compiledTabs.length > 0) {
-          blocks.push({ type: 'tabs', title: comp.id, tabs: compiledTabs });
-        }
-        break;
-      }
 
-      case 'Modal': {
-        flushForm();
-        const title = String(resolveBoundValue(props.title, dataModel, itemScope) || '详情');
-        const body = props.contentChild ? resolveComponentText(surface, props.contentChild, itemScope) : '';
-        blocks.push({
-          type: 'callout',
-          title,
-          tone: 'info',
-          content: body || `关联组件：${props.contentChild || comp.id}`,
-        });
-        break;
-      }
-
-      case 'Button': {
-        const childLabel = props.child ? resolveComponentText(surface, props.child, itemScope) : '';
-        const label = String(resolveBoundValue(props.label, dataModel, itemScope) || childLabel || comp.id);
-        const act = props.action && typeof props.action === 'object' ? props.action : {};
-        const actionName = String(act.name || comp.id);
-        const resolvedCtx = {};
-        if (act.context && typeof act.context === 'object' && !Array.isArray(act.context)) {
-          for (const [k, v] of Object.entries(act.context)) {
-            resolvedCtx[k] = resolveBoundValue(v, dataModel, itemScope);
+          case 'List':
+          case 'ListView': {
+            flushForm();
+            if (comp.template && comp.template.path) {
+              const arr = getByJsonPointer(dataModel, normalizeJsonPointer(comp.template.path), scope);
+              if (Array.isArray(arr) && arr.length > 0 && arr.every((x) => x && typeof x === 'object' && !Array.isArray(x))) {
+                const keys = [...new Set(arr.flatMap((row) => Object.keys(row)))].slice(0, 12);
+                if (keys.length > 0) {
+                  blocks.push({
+                    type: 'table',
+                    title: comp.id,
+                    columns: keys.map((k) => ({ key: k, label: k })),
+                    rows: arr.slice(0, 50).map((row) => {
+                      const out = {};
+                      for (const k of keys) out[k] = row[k] == null ? '' : String(row[k]);
+                      return out;
+                    }),
+                  });
+                  break;
+                }
+              }
+              if (Array.isArray(arr) && arr.length > 0) {
+                blocks.push({
+                  type: 'markdown',
+                  content: arr.slice(0, 30).map((x) => `- ${String(x)}`).join('\n'),
+                });
+              }
+            } else if (Array.isArray(props.children)) {
+              for (const cid of props.children) walk(cid, scope, depth + 1);
+            } else if (Array.isArray(props.children?.explicitList)) {
+              for (const cid of props.children.explicitList) walk(cid, scope, depth + 1);
+            }
+            break;
           }
-        }
-        if (topActions.length < 6) {
-          topActions.push({
-            label,
-            type: 'send_prompt',
-            variant: props.primary ? 'primary' : 'default',
-            prompt: `用户触发了 A2UI 交互动作「${actionName}」，上下文：${JSON.stringify({
-              surfaceId: surface.surfaceId,
-              name: actionName,
-              sourceComponentId: comp.id,
-              context: resolvedCtx,
-            })}`,
-          });
-        }
-        break;
-      }
 
-      default:
-        break;
+          case 'Tabs': {
+            flushForm();
+            const rawTabs = Array.isArray(props.tabItems) ? props.tabItems : Array.isArray(props.tabs) ? props.tabs : [];
+            // render_ui 嵌套深度上限为 3，位于子层时平铺分页内容避免触发深度校验拒绝
+            if (blockDepth >= 1) {
+              for (let i = 0; i < rawTabs.length; i++) {
+                const t = rawTabs[i];
+                const label = String(resolveBoundValue(t.title ?? t.label, dataModel, scope) || `分页 ${i + 1}`);
+                blocks.push({ type: 'markdown', content: `#### ${label}` });
+                if (typeof t.child === 'string') {
+                  walk(t.child, scope, depth + 1);
+                  flushForm();
+                }
+              }
+              break;
+            }
+            const compiledTabs = [];
+            for (let i = 0; i < rawTabs.length; i++) {
+              const t = rawTabs[i];
+              const label = String(resolveBoundValue(t.title ?? t.label, dataModel, scope) || `分页 ${i + 1}`);
+              const subBlocks =
+                typeof t.child === 'string' && surface.components.has(t.child)
+                  ? compileSubtreeToBlocks([t.child], { itemScope: scope, blockDepth: blockDepth + 1, captureHeader: false })
+                  : [];
+              if (subBlocks.length === 0) {
+                subBlocks.push({
+                  type: 'markdown',
+                  content: `A2UI Tab 组件：\`${t.child || 'empty'}\``,
+                });
+              }
+              compiledTabs.push({
+                id: `tab-${i + 1}`,
+                label,
+                blocks: subBlocks.slice(0, 12),
+              });
+            }
+            if (compiledTabs.length > 0) {
+              blocks.push({ type: 'tabs', title: comp.id, tabs: compiledTabs });
+            }
+            break;
+          }
+
+          case 'Modal': {
+            flushForm();
+            const entryTitle = props.entryPointChild ? resolveComponentText(surface, props.entryPointChild, scope) : '';
+            const title = String(resolveBoundValue(props.title, dataModel, scope) || entryTitle || '详情');
+            const defaultOpen = Boolean(resolveBoundValue(props.open, dataModel, scope));
+            const subBlocks =
+              blockDepth < 1 && typeof props.contentChild === 'string' && surface.components.has(props.contentChild)
+                ? compileSubtreeToBlocks([props.contentChild], { itemScope: scope, blockDepth: blockDepth + 1, captureHeader: false })
+                : [];
+            if (subBlocks.length > 0) {
+              if (subBlocks.length === 1 && subBlocks[0].type === 'markdown' && !defaultOpen) {
+                blocks.push({
+                  type: 'callout',
+                  title,
+                  tone: 'info',
+                  content: subBlocks[0].content,
+                });
+              } else {
+                blocks.push({
+                  type: 'accordion',
+                  items: [
+                    {
+                      id: comp.id,
+                      title,
+                      defaultOpen,
+                      blocks: subBlocks.slice(0, 8),
+                    },
+                  ],
+                });
+              }
+            } else {
+              const body = props.contentChild ? resolveComponentText(surface, props.contentChild, scope) : '';
+              blocks.push({
+                type: 'callout',
+                title,
+                tone: 'info',
+                content: body || `关联组件：${props.contentChild || comp.id}`,
+              });
+            }
+            break;
+          }
+
+          case 'Button': {
+            const childLabel = props.child ? resolveComponentText(surface, props.child, scope) : '';
+            const label = String(resolveBoundValue(props.label, dataModel, scope) || childLabel || comp.id);
+            const act = props.action && typeof props.action === 'object' ? props.action : {};
+            const actionName = String(act.name || comp.id);
+            const resolvedCtx = resolveButtonContextSpec(act.context, dataModel, scope);
+            const variantStr = String(resolveBoundValue(props.variant, dataModel, scope) || '').toLowerCase();
+            const isPrimary = Boolean(resolveBoundValue(props.primary, dataModel, scope)) || variantStr === 'primary';
+            if (topActions.length < 6) {
+              topActions.push({
+                label,
+                type: 'send_prompt',
+                variant: isPrimary ? 'primary' : variantStr === 'danger' ? 'danger' : variantStr === 'quiet' ? 'quiet' : 'default',
+                prompt: `用户触发了 A2UI 交互动作「${actionName}」，上下文：${JSON.stringify({
+                  surfaceId: surface.surfaceId,
+                  name: actionName,
+                  sourceComponentId: comp.id,
+                  context: resolvedCtx,
+                })}`,
+              });
+            }
+            break;
+          }
+
+          default:
+            break;
+        }
+      } finally {
+        activeVisited.delete(visitKey);
+      }
+    };
+
+    for (const sid of startIds) {
+      walk(sid, itemScope, 0);
     }
+    flushForm();
+    return blocks;
   };
 
-  if (surface.components.has(surface.rootId)) {
-    walkToBlocks(surface.rootId);
-  } else {
-    for (const cid of surface.components.keys()) {
-      walkToBlocks(cid);
-    }
-  }
-  flushForm();
+  const entryIds = surface.components.has(surface.rootId)
+    ? [surface.rootId]
+    : [...surface.components.keys()];
+  const blocks = compileSubtreeToBlocks(entryIds, { itemScope: null, blockDepth: 0, captureHeader: true });
 
   if (blocks.length === 0) {
     const kvItems = Object.entries(dataModel)
@@ -861,6 +1034,14 @@ function isLoopbackHost(hostname) {
   return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
 }
 
+export function sanitizeAuthHeaderName(raw) {
+  const cleaned = String(raw || 'Authorization').trim() || 'Authorization';
+  if (!/^[A-Za-z0-9-]+$/.test(cleaned) || cleaned.length > 64) {
+    throw new Error('A2UI_AUTH_HEADER 仅允许 ASCII 字母、数字与连字符');
+  }
+  return cleaned;
+}
+
 export function assertSafeHttpBaseUrl(rawUrl, label = 'A2UI_ENDPOINT_URL') {
   let u;
   try {
@@ -873,14 +1054,23 @@ export function assertSafeHttpBaseUrl(rawUrl, label = 'A2UI_ENDPOINT_URL') {
   }
   const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (
+    !host ||
+    host === '0.0.0.0' ||
+    host === '::' ||
+    host === '::ffff:0.0.0.0' ||
+    host === '::ffff:0:0' ||
     host === 'metadata.google.internal' ||
     host === 'metadata' ||
+    host === '100.100.100.200' ||
+    host === '::ffff:100.100.100.200' ||
+    host === '::ffff:6464:64c8' ||
     host === 'fd00:ec2::254' ||
+    host.startsWith('fe80:') ||
     host.startsWith('169.254.') ||
     host.startsWith('::ffff:169.254.') ||
     host.startsWith('::ffff:a9fe:')
   ) {
-    throw new Error(`${label} 禁止指向云厂商元数据或链路本地地址`);
+    throw new Error(`${label} 禁止指向未指定地址、云厂商元数据或链路本地地址`);
   }
   if (u.protocol === 'https:') {
     return u.toString();
@@ -897,16 +1087,28 @@ export function sanitizeA2UIMessage(raw) {
   if (apiKey.length >= 4) {
     msg = msg.split(apiKey).join('***');
   }
+  const customHeader = String(process.env.A2UI_AUTH_HEADER || '').trim();
+  if (customHeader && /^[A-Za-z0-9-]+$/.test(customHeader)) {
+    const escaped = customHeader.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    msg = msg.replace(new RegExp(`\\b${escaped}\\s*[:=]\\s*[^\\s"',;)]+`, 'gi'), `${customHeader}: ***`);
+  }
   return msg
     .replace(/\bBearer\s+\S+/gi, 'Bearer ***')
     .replace(/\bAuthorization\s*[:=]\s*[^\s"',;)]+/gi, 'Authorization: ***')
-    .replace(/\bX-API-Key\s*[:=]\s*[^\s"',;)]+/gi, 'X-API-Key: ***');
+    .replace(/\bX-API-Key\s*[:=]\s*[^\s"',;)]+/gi, 'X-API-Key: ***')
+    .replace(/([?&](?:api_?key|token|secret|auth)=)[^&\s"']+/gi, '$1***');
 }
 
 export function inspectA2UIEnvStatus() {
   const rawEndpoint = String(process.env.A2UI_ENDPOINT_URL || '').trim();
   const hasApiKey = Boolean(String(process.env.A2UI_API_KEY || '').trim());
-  const authHeader = String(process.env.A2UI_AUTH_HEADER || 'Authorization').trim() || 'Authorization';
+  let authHeader = 'Authorization';
+  let authHeaderValid = true;
+  try {
+    authHeader = sanitizeAuthHeaderName(process.env.A2UI_AUTH_HEADER);
+  } catch {
+    authHeaderValid = false;
+  }
   let safeEndpointHost = '';
   let endpointValid = false;
   if (rawEndpoint) {
@@ -924,6 +1126,7 @@ export function inspectA2UIEnvStatus() {
     endpointHost: safeEndpointHost,
     hasApiKey,
     authHeader,
+    authHeaderValid,
   };
 }
 
@@ -964,18 +1167,22 @@ export async function sendA2UIActionToEndpoint(actionPayload, timeoutMs = 15000)
   }
   const safeUrl = assertSafeHttpBaseUrl(rawEndpoint);
   const apiKey = String(process.env.A2UI_API_KEY || '').trim();
-  const authHeader = String(process.env.A2UI_AUTH_HEADER || 'Authorization').trim() || 'Authorization';
+  const authHeader = sanitizeAuthHeaderName(process.env.A2UI_AUTH_HEADER);
 
   const headers = {
     'Content-Type': 'application/json',
     Accept: 'application/a2ui+json, application/x-ndjson, text/event-stream, application/json',
   };
   if (apiKey) {
+    if (/[\r\n]/.test(apiKey)) {
+      throw new Error('A2UI_API_KEY 包含非法换行字符');
+    }
     headers[authHeader] = authHeader.toLowerCase() === 'authorization' ? `Bearer ${apiKey}` : apiKey;
   }
 
+  const clampedTimeout = Math.min(Math.max(1000, Number(timeoutMs) || 15000), 60000);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), Math.min(Math.max(1000, timeoutMs), 60000));
+  const timer = setTimeout(() => controller.abort(), clampedTimeout);
   try {
     const res = await fetch(safeUrl, {
       method: 'POST',
@@ -1001,6 +1208,9 @@ export async function sendA2UIActionToEndpoint(actionPayload, timeoutMs = 15000)
       rawCount: parsed.messages.length,
     };
   } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw new Error(`远端 A2UI 请求超时（>${clampedTimeout}ms）`);
+    }
     throw new Error(sanitizeA2UIMessage(err?.message || String(err)));
   } finally {
     clearTimeout(timer);

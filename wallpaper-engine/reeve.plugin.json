@@ -62,7 +62,7 @@
           },
           "workshopDir": {
             "type": "string",
-            "description": "可选：自定义 Wallpaper Engine 创意工坊目录（默认自动探测 431960）。"
+            "description": "可选：自定义 Wallpaper Engine 创意工坊目录（默认自动探测 431960 及 Steam 副盘库）。"
           },
           "timeoutMs": {
             "type": "integer",
@@ -73,6 +73,51 @@
           "openOnly": {
             "type": "boolean",
             "description": "仅唤起 Steam 订阅页，不等待下载。"
+          },
+          "backgroundOpacity": {
+            "type": "number",
+            "minimum": 0.08,
+            "maximum": 100,
+            "description": "可选：背景可见度（0.1~1.0 或 10~100）。"
+          },
+          "backgroundBlur": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 48,
+            "description": "可选：背景模糊强度（桌面端夹紧至 0~30px）。"
+          },
+          "windowEffect": {
+            "type": "string",
+            "enum": [
+              "glass",
+              "transparent",
+              "none",
+              "opaque"
+            ],
+            "description": "可选：窗口材质模式（glass / transparent / none；opaque 作为 none 兼容别名）。"
+          },
+          "windowGlassStrength": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 100,
+            "description": "可选：液态玻璃通透强度（0.1~1.0 或 10~100）。"
+          },
+          "wallpaperTone": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ],
+            "description": "可选：动态画布深浅基调（auto / light / dark）。"
+          },
+          "backgroundMediaMode": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "random"
+            ],
+            "description": "可选：壁纸库切换方式（fixed 固定 / random 随机轮播）。"
           }
         },
         "additionalProperties": false
@@ -143,7 +188,7 @@
     },
     {
       "name": "apply_wallpaper_skin",
-      "description": "应用动态皮肤到 Reeve 桌面偏好配置（支持直接传入预设 ID 自动生成并应用，或传入本地视频/GIF 文件路径），并可调节不透明度、模糊度与液态玻璃材质。",
+      "description": "应用动态皮肤到 Reeve 桌面偏好配置（专属「动态画布」wallpaper 主题，支持按预设自动生成或传入本地视频/GIF/图片路径），并联动可见度、模糊度、液态玻璃材质、画布深浅基调与随机轮播。",
       "readOnly": false,
       "inputSchema": {
         "type": "object",
@@ -161,34 +206,68 @@
           },
           "mediaPath": {
             "type": "string",
-            "description": "本地动态壁纸文件绝对路径或工作区相对路径（支持 mp4/mov/webm/gif/apng/png/jpg/webp）。"
+            "description": "本地动态壁纸文件绝对路径或工作区相对路径（支持 mp4/mov/m4v/webm/avi/mkv/gif/apng/png/jpg/webp）。"
+          },
+          "filename": {
+            "type": "string",
+            "description": "可选：按预设生成时的自定义文件名。"
+          },
+          "bgHex": {
+            "type": "string",
+            "description": "可选：自定义背景色 #RRGGBB 或 #RGB。"
+          },
+          "primaryHex": {
+            "type": "string",
+            "description": "可选：自定义主光效色 #RRGGBB 或 #RGB。"
+          },
+          "secondaryHex": {
+            "type": "string",
+            "description": "可选：自定义次光效色 #RRGGBB 或 #RGB。"
           },
           "backgroundOpacity": {
             "type": "number",
             "minimum": 0.08,
-            "maximum": 1,
-            "description": "背景不透明度（0.08 ~ 1.0）。"
+            "maximum": 100,
+            "description": "背景可见度（0.1 ~ 1.0 小数或 10 ~ 100 百分数，写盘统一换算为桌面端 10~100 刻度）。"
           },
           "backgroundBlur": {
             "type": "number",
             "minimum": 0,
             "maximum": 48,
-            "description": "背景模糊强度（0 ~ 48）。"
+            "description": "背景模糊强度（桌面端夹紧至 0 ~ 30px）。"
           },
           "windowEffect": {
             "type": "string",
             "enum": [
-              "opaque",
               "glass",
-              "transparent"
+              "transparent",
+              "none",
+              "opaque"
             ],
-            "description": "窗口材质模式，推荐 glass。"
+            "description": "窗口材质模式（推荐 glass；支持 transparent 与 none，opaque 自动归一化为 none）。"
           },
           "windowGlassStrength": {
             "type": "number",
             "minimum": 0.1,
-            "maximum": 1,
-            "description": "液态玻璃通透强度（0.1 ~ 1.0）。"
+            "maximum": 100,
+            "description": "液态玻璃通透强度（0.1 ~ 1.0 小数或 10 ~ 100 百分数）。"
+          },
+          "wallpaperTone": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "light",
+              "dark"
+            ],
+            "description": "画布深浅基调（auto 自动 / light 浅色背景高可读 / dark 暗色背景高可读）。"
+          },
+          "backgroundMediaMode": {
+            "type": "string",
+            "enum": [
+              "fixed",
+              "random"
+            ],
+            "description": "壁纸库切换方式（fixed 固定展示 / random 随机轮播）。"
           }
         },
         "additionalProperties": false
@@ -196,7 +275,7 @@
     },
     {
       "name": "restore_default_skin",
-      "description": "清除当前动态背景壁纸并恢复应用前的桌面偏好设置。",
+      "description": "清除当前动态背景壁纸并仅还原应用前的桌面外观/壁纸字段，不覆盖用户后续修改的字体、快捷键等其他偏好。",
       "readOnly": false,
       "inputSchema": {
         "type": "object",
@@ -209,7 +288,7 @@
     {
       "name": "wallpaper-engine-skin",
       "description": "指导智能体为用户定制、生成、扫描或切换 Reeve 的 Wallpaper Engine 动态皮肤。",
-      "content": "# Wallpaper Engine 动态皮肤使用指南\n\n1. 调用 `plugin_wallpaper_engine__list_presets` 查看 5 套内置动态皮肤预设。\n2. 若用户本机装有 Steam Wallpaper Engine，可调用 `plugin_wallpaper_engine__scan_workshop` 扫描创意工坊视频壁纸。\n3. 调用 `plugin_wallpaper_engine__apply_wallpaper_skin` 即可一键生成或应用动态壁纸并联动液态玻璃参数。\n4. 配套的 5 套双模式主题配色位于 `.reeve/plugins/wallpaper-engine-theme/reeve.plugin.json`，可在「设置 → 外观 → 主题插件」导入以获得最佳视觉融合效果。"
+      "content": "# Wallpaper Engine 动态皮肤使用指南\n\n1. 调用 `plugin_wallpaper_engine__list_presets` 查看 5 套内置零依赖动态皮肤预设（`aurora` / `cyberpunk` / `nebula` / `matrix` / `sunset`）与 `$REEVE_HOME/wallpapers` 持久化目录。\n2. 若用户本机装有 Steam Wallpaper Engine，可调用只读 `plugin_wallpaper_engine__scan_workshop` 自动探测本机及 Steam 副盘库（`libraryfolders.vdf`）中的 431960 视频壁纸，或直接调用 `plugin_wallpaper_engine__download_workshop_wallpaper` 通过工坊链接/ID 订阅并应用。\n3. 调用 `plugin_wallpaper_engine__apply_wallpaper_skin` 一键生成或应用动态壁纸：自动切换桌面端专属互斥 `wallpaper`（动态画布）主题，按 Go 桌面端协议写入结构化 `backgroundMediaItems`（`{ path, tone }`）、`windowEffect`（`glass` / `transparent` / `none`）、`wallpaperTone`（`auto` / `light` / `dark`）、`backgroundMediaMode`（`fixed` / `random`）及 0~100 刻度的可见度与玻璃通透度。\n4. 需要还原默认皮肤时调用 `plugin_wallpaper_engine__restore_default_skin`，仅恢复外观/壁纸字段并保留用户其他桌面偏好设置。"
     }
   ],
   "slots": [
@@ -245,7 +324,7 @@
       "title": "快捷换肤",
       "description": "一键切换动态皮肤预设与玻璃模糊参数",
       "icon": "icon.svg",
-      "order": 32,
+      "order": 51,
       "view": {
         "type": "empty",
         "title": "快捷换肤面板",

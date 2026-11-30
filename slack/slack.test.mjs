@@ -111,4 +111,30 @@ describe('Reeve Slack 消息协同连接器', () => {
     expect(okProbe.state.lastProbe.channels[0].name).toBe('dev-ops');
     expect(JSON.stringify(okProbe)).not.toContain('xoxb-test');
   });
+
+  it('拦截 SSRF 元数据/保留地址并在 200 返回非 JSON 时明确报错', async () => {
+    process.env.SLACK_BOT_TOKEN = 'xoxb-test';
+    for (const badUrl of [
+      'https://169.254.170.2/api',
+      'https://100.100.100.200/api',
+      'https://0.0.0.0/api',
+      'https://[fe80::1]/api',
+      'https://[::ffff:169.254.169.254]/api',
+    ]) {
+      process.env.SLACK_API_BASE_URL = badUrl;
+      await expect(tools.list_channels({})).rejects.toThrow('元数据地址');
+    }
+
+    const htmlSrv = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>Proxy Login</html>');
+    });
+    const htmlBase = await new Promise((resolve) => {
+      htmlSrv.listen(0, '127.0.0.1', () => {
+        servers.push(htmlSrv);
+        resolve(`http://127.0.0.1:${htmlSrv.address().port}`);
+      });
+    });
+    process.env.SLACK_API_BASE_URL = htmlBase;
+    await expect(tools.list_channels({})).rejects.toThrow('非 JSON');
+  });
 });

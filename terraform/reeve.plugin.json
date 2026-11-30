@@ -1,0 +1,234 @@
+{
+  "manifestVersion": 1,
+  "id": "terraform",
+  "name": "Terraform / OpenTofu IaC 审计",
+  "version": "1.0.0",
+  "description": "封装本机 terraform / tofu CLI 并内置零依赖本地 .tf / .tfvars 静态扫描器（自动脱敏敏感变量），提供工作区与版本检查、State 资源清单、只读 validate 与 plan 漂移检测以及 Provider/模块依赖审计。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "fs:project-read",
+    "process:terraform"
+  ],
+  "tools": [
+    {
+      "name": "version_and_workspace",
+      "description": "检测本机 terraform / tofu CLI 版本、当前工作区与全部 Workspace 列表；若未安装 CLI 则优雅降级并返回本地 .tf 配置统计。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：相对于项目根目录的 Terraform 子目录，默认项目根目录。"
+          },
+          "binary": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "terraform",
+              "tofu"
+            ],
+            "description": "可选：指定 CLI 可执行文件，默认 auto（优先 terraform，不存在时回退 tofu）。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "scan_hcl_config",
+      "description": "纯本地零依赖静态扫描目录内 .tf 与 .tfvars/.tfvars.json 文件：提取 Backend、Resources、Data Sources、Variables、Outputs 及脱敏变量审计告警（绝不暴露明文密钥）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：相对项目根目录的子目录路径，默认为项目根目录。"
+          },
+          "maxFiles": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "最大扫描文件数，默认 200。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "audit_providers_modules",
+      "description": "纯本地零依赖审计 required_providers 版本约束、.terraform.lock.hcl 锁定状态与 module 引用来源（检测未锁版本与漂移风险）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：相对项目根目录的子目录路径，默认为项目根目录。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_state_resources",
+      "description": "通过 terraform/tofu state list 列出当前 State 管理的资源地址清单（不导出敏感属性明文），支持按资源类型或名称过滤。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：相对项目根目录的子目录路径。"
+          },
+          "filter": {
+            "type": "string",
+            "description": "可选：按资源地址子串过滤（如 aws_s3_bucket）。"
+          },
+          "binary": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "terraform",
+              "tofu"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "validate_config",
+      "description": "运行只读 terraform/tofu validate -json 校验配置语法、类型与引用一致性，结构化返回诊断错误与警告。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：相对项目根目录的子目录路径。"
+          },
+          "binary": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "terraform",
+              "tofu"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "plan_drift",
+      "description": "运行只读无锁 terraform/tofu plan（-input=false -no-color -lock=false -detailed-exitcode）检测配置漂移与拟变更计划（输出自动脱敏，绝不执行 apply）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "subDir": {
+            "type": "string",
+            "description": "可选：相对项目根目录的子目录路径。"
+          },
+          "refreshOnly": {
+            "type": "boolean",
+            "description": "是否仅刷新状态检测云端漂移（-refresh-only），默认 false。"
+          },
+          "varFiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：相对项目根目录的 .tfvars 文件路径列表（严格工作区内校验）。"
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：限定检测的资源地址列表（如 module.vpc）。"
+          },
+          "binary": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "terraform",
+              "tofu"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "terraform-iac-audit",
+      "description": "指导智能体有序完成 Terraform/OpenTofu 静态安全审计、依赖锁校验与只读漂移诊断。",
+      "content": "# Terraform / OpenTofu IaC 审计工作流\n\n1. **零依赖静态体检先行**：优先调用 `plugin_terraform__scan_hcl_config` 与 `plugin_terraform__audit_providers_modules`，排查未标记 `sensitive = true` 的敏感变量、`.tfvars` 明文密钥风险、缺失 `.terraform.lock.hcl` 与未锁定版本的 Provider/Module。\n2. **核验运行态与工作区**：调用 `plugin_terraform__version_and_workspace` 确认当前活跃 Workspace，避免误判环境。\n3. **只读验证与漂移检测**：调用 `plugin_terraform__validate_config` 与 `plugin_terraform__plan_drift`（可开启 `refreshOnly: true` 专查云端手工改动漂移），配合 `plugin_terraform__list_state_resources` 盘点托管资源。\n4. **严禁直接输出明文凭据**：严禁直接 `read_file` 将 `.tfvars` 或 `terraform.tfstate` 原文贴入对话，统一使用本插件的脱敏工具输出。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Terraform IaC",
+      "description": "零依赖扫描本地 .tf / .tfvars 配置风险、Provider/模块依赖与工作区漂移状态",
+      "icon": "icon.svg",
+      "order": 70,
+      "view": {
+        "type": "column",
+        "gap": 10,
+        "padding": 12,
+        "children": [
+          {
+            "type": "card",
+            "title": "Terraform / OpenTofu IaC 审计",
+            "subtitle": "零依赖本地静态扫描（敏感变量自动脱敏）+ 只读 Plan 漂移检测",
+            "tone": "subtle",
+            "gap": 8,
+            "children": [
+              {
+                "type": "text",
+                "text": "支持离线审计 .tf / .tfvars 与 Provider/模块锁，无需安装 CLI 也可完成静态巡检；安装 terraform 或 tofu 后支持只读 validate 与漂移检测。",
+                "size": "sm",
+                "tone": "muted"
+              },
+              {
+                "type": "row",
+                "gap": 8,
+                "wrap": true,
+                "children": [
+                  {
+                    "type": "button",
+                    "label": "静态审计 HCL 配置",
+                    "variant": "primary",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_terraform__scan_hcl_config 与 plugin_terraform__audit_providers_modules 对当前项目的 Terraform 配置做一次脱敏安全与依赖审计。"
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "label": "只读 Plan 漂移检测",
+                    "variant": "quiet",
+                    "action": {
+                      "type": "insert_text",
+                      "text": "请调用 plugin_terraform__version_and_workspace 与 plugin_terraform__plan_drift 检查当前工作区是否存在基础设施配置漂移。"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

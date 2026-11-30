@@ -2,8 +2,8 @@
   "manifestVersion": 1,
   "id": "figma",
   "name": "Figma 设计稿连接",
-  "version": "1.1.0",
-  "description": "接入 Figma REST API，支持解析设计稿链接与节点结构、提取颜色/字体/间距等 Design Tokens、导出组件切图链接与读取/发表设计评论。",
+  "version": "1.2.0",
+  "description": "接入 Figma REST API，支持解析设计稿链接与节点结构、导出规范化 Design Tokens 至 .reeve/design-tokens.json、下载 Frame 高清基线图至 .reeve/design-baselines/、导出组件切图链接与读取/发表设计评论。",
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"
@@ -11,7 +11,9 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:figma"
+    "network:figma",
+    "fs:project-read",
+    "fs:project-write"
   ],
   "tools": [
     {
@@ -174,6 +176,91 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "name": "export_design_tokens",
+      "description": "从 Figma 文件的 Local Variables、Styles 与设计节点提取颜色、字体、间距、圆角与阴影，生成符合 Reeve 规范的 .reeve/design-tokens.json。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileKeyOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma 文件 key 或 figma.com 链接。"
+          },
+          "nodeIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：指定节点 ID 列表；省略时自动读取链接 node-id，若均无则扫描文件 Styles 与顶层页面。"
+          },
+          "name": {
+            "type": "string",
+            "description": "可选：自定义 DesignTokensDocument.name。"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "merge",
+              "overwrite"
+            ],
+            "description": "写入模式：merge（按 token name 合并保留本地条目，默认）或 overwrite（全量覆盖）。"
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "节点遍历深度（1~5），默认 4。"
+          },
+          "outputPath": {
+            "type": "string",
+            "description": "可选：项目工作区内输出 JSON 路径，默认 .reeve/design-tokens.json。"
+          }
+        },
+        "required": [
+          "fileKeyOrUrl"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "download_node_baseline",
+      "description": "从 Figma 导出指定节点的 PNG 渲染图并校验保存至项目 .reeve/design-baselines/ 目录，供 Reeve 视觉 Diff 对比器使用。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "fileKeyOrUrl": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Figma 文件 key 或包含 node-id 的 figma.com 链接。"
+          },
+          "nodeId": {
+            "type": "string",
+            "description": "可选：单个目标节点 ID（如 12:34 或 12-34）；省略时从链接 node-id 读取。"
+          },
+          "filename": {
+            "type": "string",
+            "description": "可选：保存文件名（默认 <fileKey>-<nodeId>.png，仅允许安全文件名）。"
+          },
+          "scale": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 4,
+            "description": "PNG 导出倍率（0.5~4），默认 2。"
+          },
+          "outputDir": {
+            "type": "string",
+            "description": "可选：工作区内保存目录，默认 .reeve/design-baselines。"
+          }
+        },
+        "required": [
+          "fileKeyOrUrl"
+        ],
+        "additionalProperties": false
+      }
     }
   ],
   "slots": [
@@ -219,8 +306,8 @@
   "skills": [
     {
       "name": "figma-design-workflow",
-      "description": "指导智能体解析 Figma 设计稿结构、提取 Design Tokens 与切图资源来高保真实现 UI。",
-      "content": "# Figma 设计还原指南\n\n1. 当用户提供 `figma.com` 链接时，优先调用 `plugin_figma__get_node_design`（链接自带 `node-id` 时会自动提取该局部组件/页面；若无节点 ID 先调用 `get_file_summary` 浏览页面层级）。\n2. 依据提取出的颜色、字号字重、Auto-Layout 间距（`itemSpacing`、`padding`）与圆角来编写样式，而非凭猜测写死数值。\n3. 需要矢量图标或位图切图时调用 `export_node_images`（SVG/PNG）。\n4. 需在设计稿反馈验收意见时，先经用户确认再调用 `post_comment`。"
+      "description": "指导智能体解析 Figma 设计稿结构、导出标准 Design Tokens 与基线截图并高保真实现 UI。",
+      "content": "# Figma 设计还原指南\n\n1. 当用户提供 `figma.com` 链接时，优先调用 `plugin_figma__get_node_design`（链接自带 `node-id` 时会自动提取该局部组件/页面；若无节点 ID 先调用 `get_file_summary` 浏览页面层级）。\n2. 需要将设计稿规范持久化为项目 Design DNA 时，调用 `export_design_tokens` 生成或合并 `.reeve/design-tokens.json`（优先读取 Figma Local Variables，权限受限自动降级 Styles + 节点扫描）。\n3. 需要做改前/改后像素级视觉还原对比时，调用 `download_node_baseline` 将目标 Frame 高清 PNG 保存至 `.reeve/design-baselines/` 供视觉 Diff 对比器加载。\n4. 依据提取出的颜色、字号字重、Auto-Layout 间距（`itemSpacing`、`padding`）与圆角来编写样式，而非凭猜测写死数值。\n5. 需要矢量图标或位图切图时调用 `export_node_images`（SVG/PNG）。\n6. 需在设计稿反馈验收意见时，先经用户确认再调用 `post_comment`。"
     }
   ]
 }

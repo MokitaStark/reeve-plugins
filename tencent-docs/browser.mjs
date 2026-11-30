@@ -106,12 +106,31 @@ export function resolveTencentDocsBrowserUrl(fileIdOrUrl) {
   throw new Error('浏览器登录模式仅支持传入 https://docs.qq.com/... 链接或 D 开头页面 ID');
 }
 
+function assertNotSymlinkPath(targetPath, label) {
+  let st = null;
+  try {
+    st = fs.lstatSync(targetPath);
+  } catch (err) {
+    if (err?.code === 'ENOENT') return;
+    throw err;
+  }
+  if (st.isSymbolicLink()) {
+    throw new Error(`${label}禁止使用符号链接路径`);
+  }
+}
+
 function getSessionMetaPath() {
   return path.join(getBrowserProfileDir(), SESSION_META_FILE);
 }
 
 function readSessionMeta() {
   const metaPath = getSessionMetaPath();
+  try {
+    assertNotSymlinkPath(path.dirname(metaPath), '浏览器会话目录');
+    assertNotSymlinkPath(metaPath, '浏览器会话元数据文件');
+  } catch {
+    return null;
+  }
   if (!fs.existsSync(metaPath)) {
     return null;
   }
@@ -125,9 +144,16 @@ function readSessionMeta() {
 
 function writeSessionMeta(patch) {
   const profileDir = getBrowserProfileDir();
+  const metaPath = getSessionMetaPath();
+  assertNotSymlinkPath(profileDir, '浏览器会话目录');
+  assertNotSymlinkPath(metaPath, '浏览器会话元数据文件');
   fs.mkdirSync(profileDir, { recursive: true, mode: 0o700 });
+  assertNotSymlinkPath(profileDir, '浏览器会话目录');
+  const realProfileDir = fs.realpathSync(profileDir);
+  const safeMetaPath = path.join(realProfileDir, SESSION_META_FILE);
+  assertNotSymlinkPath(safeMetaPath, '浏览器会话元数据文件');
   try {
-    fs.chmodSync(profileDir, 0o700);
+    fs.chmodSync(realProfileDir, 0o700);
   } catch {
     // 忽略平台权限差异
   }
@@ -137,7 +163,7 @@ function writeSessionMeta(patch) {
     ...patch,
     updatedAt: new Date().toISOString(),
   };
-  fs.writeFileSync(getSessionMetaPath(), `${JSON.stringify(next, null, 2)}\n`, {
+  fs.writeFileSync(safeMetaPath, `${JSON.stringify(next, null, 2)}\n`, {
     encoding: 'utf8',
     mode: 0o600,
   });

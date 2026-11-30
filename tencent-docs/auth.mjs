@@ -17,6 +17,27 @@ function isLoopbackHost(hostname) {
   return host === '127.0.0.1' || host === 'localhost' || host === '::1';
 }
 
+function isBlockedMetadataOrLinkLocalHost(hostname) {
+  const h = String(hostname || '')
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0];
+  if (!h) return true;
+  if (
+    h === '169.254.169.254' ||
+    h === '100.100.100.200' ||
+    h === 'metadata.google.internal' ||
+    h === 'metadata.goog' ||
+    h === '0.0.0.0' ||
+    h === '::'
+  ) {
+    return true;
+  }
+  if (h.startsWith('169.254.') || h.startsWith('0.')) return true;
+  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) return true;
+  return false;
+}
+
 function assertSafeEndpointUrl(raw, label) {
   let u;
   try {
@@ -27,8 +48,12 @@ function assertSafeEndpointUrl(raw, label) {
   if (u.username || u.password) {
     throw new Error(`${label} 不允许携带用户信息`);
   }
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (isBlockedMetadataOrLinkLocalHost(host)) {
+    throw new Error(`${label} 禁止指向云厂商元数据地址或保留地址`);
+  }
   if (u.protocol === 'https:') return u.toString().replace(/\/+$/, '');
-  if (u.protocol === 'http:' && isLoopbackHost(u.hostname)) return u.toString().replace(/\/+$/, '');
+  if (u.protocol === 'http:' && isLoopbackHost(host)) return u.toString().replace(/\/+$/, '');
   throw new Error(`${label} 仅允许 https:// 地址（本机调试允许回环 http://）`);
 }
 
@@ -73,8 +98,27 @@ export function getCredentialsFilePath() {
   return path.join(os.homedir(), '.reeve', 'credentials', 'tencent-docs.json');
 }
 
+function assertNotSymlinkPath(targetPath, label) {
+  let st = null;
+  try {
+    st = fs.lstatSync(targetPath);
+  } catch (err) {
+    if (err?.code === 'ENOENT') return;
+    throw err;
+  }
+  if (st.isSymbolicLink()) {
+    throw new Error(`${label}禁止使用符号链接路径`);
+  }
+}
+
 function readSavedCredentialsRaw() {
   const filePath = getCredentialsFilePath();
+  try {
+    assertNotSymlinkPath(path.dirname(filePath), '凭据目录');
+    assertNotSymlinkPath(filePath, '凭据文件');
+  } catch {
+    return null;
+  }
   if (!fs.existsSync(filePath)) {
     return null;
   }
@@ -90,14 +134,20 @@ function readSavedCredentialsRaw() {
 function writeSavedCredentials(data) {
   const filePath = getCredentialsFilePath();
   const dir = path.dirname(filePath);
+  assertNotSymlinkPath(dir, '凭据目录');
+  assertNotSymlinkPath(filePath, '凭据文件');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  assertNotSymlinkPath(dir, '凭据目录');
+  const realDir = fs.realpathSync(dir);
+  const safeFilePath = path.join(realDir, path.basename(filePath));
+  assertNotSymlinkPath(safeFilePath, '凭据文件');
   try {
-    fs.chmodSync(dir, 0o700);
+    fs.chmodSync(realDir, 0o700);
   } catch {
     // 某些文件系统不支持 chmod 时忽略
   }
 
-  const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
+  const tmpPath = `${safeFilePath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
   const payload = `${JSON.stringify(data, null, 2)}\n`;
   fs.writeFileSync(tmpPath, payload, { encoding: 'utf8', mode: 0o600 });
   try {
@@ -105,9 +155,9 @@ function writeSavedCredentials(data) {
   } catch {
     // 忽略平台权限差异
   }
-  fs.renameSync(tmpPath, filePath);
+  fs.renameSync(tmpPath, safeFilePath);
   try {
-    fs.chmodSync(filePath, 0o600);
+    fs.chmodSync(safeFilePath, 0o600);
   } catch {
     // 忽略平台权限差异
   }
@@ -116,6 +166,8 @@ function writeSavedCredentials(data) {
 function removeSavedCredentialsFile() {
   const filePath = getCredentialsFilePath();
   try {
+    assertNotSymlinkPath(path.dirname(filePath), '凭据目录');
+    assertNotSymlinkPath(filePath, '凭据文件');
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath);
     }

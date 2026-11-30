@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { constants as fsConstants, existsSync, realpathSync } from 'node:fs';
+import { constants as fsConstants, existsSync, lstatSync, realpathSync } from 'node:fs';
 import { access, mkdir, readdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,25 +29,69 @@ export function redactSecretText(text) {
   return out;
 }
 
-function resolveNearestRealpath(targetPath) {
+function pathExistsOrSymlink(targetPath) {
+  try {
+    lstatSync(targetPath);
+    return true;
+  } catch (err) {
+    if (err?.code === 'ENOENT') return false;
+    throw err;
+  }
+}
+
+function assertNotDanglingOrOutsideSymlink(targetPath, base) {
+  let st = null;
+  try {
+    st = lstatSync(targetPath);
+  } catch (err) {
+    if (err?.code === 'ENOENT') return;
+    throw err;
+  }
+  if (st.isSymbolicLink()) {
+    let realTarget;
+    try {
+      realTarget = realpathSync(targetPath);
+    } catch {
+      throw new Error('不允许通过悬空或越界符号链接访问项目工作区之外的路径');
+    }
+    const relTarget = path.relative(base, realTarget);
+    if (relTarget.startsWith('..') || path.isAbsolute(relTarget)) {
+      throw new Error('不允许通过符号链接访问项目工作区之外的路径');
+    }
+  }
+}
+
+function resolveNearestRealpath(targetPath, base) {
   let cursor = path.resolve(targetPath);
   const tail = [];
-  while (!existsSync(cursor)) {
+  while (!pathExistsOrSymlink(cursor)) {
     const parent = path.dirname(cursor);
     if (parent === cursor) break;
     tail.unshift(path.basename(cursor));
     cursor = parent;
   }
+  if (pathExistsOrSymlink(cursor)) {
+    assertNotDanglingOrOutsideSymlink(cursor, base);
+  }
   const realBase = existsSync(cursor) ? realpathSync(cursor) : cursor;
   return tail.length ? path.join(realBase, ...tail) : realBase;
 }
 
-/** 校验并解析项目工作区内的安全路径，拦截目录穿越与符号链接逃逸。 */
+/** 校验并解析项目工作区内的安全路径，拦截目录穿越、越界及悬空符号链接。 */
 export function resolveInsideWorkspace(rootPath, subPath = '.') {
   const rawBase = path.resolve(rootPath || '.');
   const base = existsSync(rawBase) ? realpathSync(rawBase) : rawBase;
   const raw = String(subPath || '.').trim() || '.';
-  const resolved = resolveNearestRealpath(path.resolve(base, raw));
+  if (raw.includes('\0')) {
+    throw new Error('路径禁止包含空字节');
+  }
+  const candidate = path.resolve(base, raw);
+  const relCand = path.relative(base, candidate);
+  if (relCand.startsWith('..') || path.isAbsolute(relCand)) {
+    throw new Error('不允许访问项目工作区之外的路径');
+  }
+  const resolved = resolveNearestRealpath(candidate, base);
+  assertNotDanglingOrOutsideSymlink(candidate, base);
   const rel = path.relative(base, resolved);
   if (rel.startsWith('..') || path.isAbsolute(rel)) {
     throw new Error('不允许访问项目工作区之外的路径');
@@ -130,9 +174,15 @@ export async function loadProjectGodotConfig(projectRoot) {
 /** 保存 `.reeve/godot.json`（仅持久化工程子目录，禁止将可执行文件路径写入仓库配置）。 */
 export async function saveProjectGodotConfig(projectRoot, config) {
   if (!projectRoot) throw new Error('缺少项目工作区路径');
-  const reeveDir = resolveInsideWorkspace(projectRoot, '.reeve').resolved;
+  const { base, resolved: reeveDir } = resolveInsideWorkspace(projectRoot, '.reeve');
   await mkdir(reeveDir, { recursive: true });
+  const realDir = await realpath(reeveDir);
+  const relDir = path.relative(base, realDir);
+  if (relDir.startsWith('..') || path.isAbsolute(relDir)) {
+    throw new Error('目标目录符号链接越界，拒绝保存 Godot 配置');
+  }
   const cfgPath = resolveInsideWorkspace(projectRoot, '.reeve/godot.json').resolved;
+  assertNotDanglingOrOutsideSymlink(cfgPath, base);
   const safeCfg = {
     projectSubDir: typeof config?.projectSubDir === 'string' ? config.projectSubDir : '',
   };

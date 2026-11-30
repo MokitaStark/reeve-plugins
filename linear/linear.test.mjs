@@ -99,4 +99,30 @@ describe('Reeve Linear 研发协同连接器', () => {
     expect(probed.state.lastProbe.ok).toBe(true);
     expect(probed.state.lastProbe.teamCount).toBe(1);
   });
+
+  it('拦截 SSRF 元数据/IPv6 映射地址，并在 200 返回非 JSON 时明确报错', async () => {
+    process.env.LINEAR_API_KEY = 'lin_api_test';
+    for (const badUrl of [
+      'https://169.254.170.2/graphql',
+      'https://100.100.100.200/graphql',
+      'https://0.0.0.0/graphql',
+      'https://[fe80::1]/graphql',
+      'https://[::ffff:169.254.169.254]/graphql',
+    ]) {
+      process.env.LINEAR_API_URL = badUrl;
+      await expect(tools.list_teams()).rejects.toThrow('元数据地址');
+    }
+
+    const htmlSrv = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html><body>SSO Login</body></html>');
+    });
+    const htmlUrl = await new Promise((resolve) => {
+      htmlSrv.listen(0, '127.0.0.1', () => {
+        servers.push(htmlSrv);
+        resolve(`http://127.0.0.1:${htmlSrv.address().port}/graphql`);
+      });
+    });
+    process.env.LINEAR_API_URL = htmlUrl;
+    await expect(tools.list_teams()).rejects.toThrow('非 JSON');
+  });
 });

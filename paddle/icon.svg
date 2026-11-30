@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="paddleGold" x1="5" y1="3" x2="19" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#EAB308"/>
+    </linearGradient>
+  </defs>
+  <path d="M7.2 4.2H13.4C16.7 4.2 19.2 6.5 19.2 9.6C19.2 12.7 16.7 15 13.4 15H10.6V19.2C10.6 19.9 10 20.4 9.3 20.4H7.2C6.5 20.4 6 19.9 6 19.2V5.4C6 4.7 6.5 4.2 7.2 4.2Z" fill="url(#paddleGold)" fill-opacity="0.28" stroke="#EAB308" stroke-width="1.8" stroke-linejoin="round"/>
+  <circle cx="13.2" cy="9.6" r="2.2" fill="#EAB308"/>
+  <circle cx="17.2" cy="18.2" r="2.1" fill="#0EA5E9" fill-opacity="0.26" stroke="#0EA5E9" stroke-width="1.6"/>
+</svg>

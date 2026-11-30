@@ -7,6 +7,31 @@ function isLoopbackHost(hostname) {
   return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
 }
 
+function isBlockedMetadataOrLinkLocalHost(hostname) {
+  const h = String(hostname || '')
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0];
+  if (!h) return true;
+  if (
+    h === '169.254.169.254' ||
+    h === '100.100.100.200' ||
+    h === 'metadata.google.internal' ||
+    h === 'metadata.goog' ||
+    h === '0.0.0.0' ||
+    h === '::'
+  ) {
+    return true;
+  }
+  if (h.startsWith('169.254.') || h.startsWith('0.')) {
+    return true;
+  }
+  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) {
+    return true;
+  }
+  return false;
+}
+
 function assertSafeHttpBaseUrl(rawUrl, label = 'S3_ENDPOINT') {
   let u;
   try {
@@ -18,8 +43,8 @@ function assertSafeHttpBaseUrl(rawUrl, label = 'S3_ENDPOINT') {
     throw new Error(`${label} 禁止包含 URL 凭据`);
   }
   const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (host === '169.254.169.254' || host === 'metadata.google.internal') {
-    throw new Error(`${label} 禁止指向云厂商元数据地址`);
+  if (isBlockedMetadataOrLinkLocalHost(host)) {
+    throw new Error(`${label} 禁止指向云厂商元数据地址或保留地址`);
   }
   if (u.protocol === 'https:') {
     return u.toString().replace(/\/+$/, '');

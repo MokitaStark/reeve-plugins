@@ -1,0 +1,227 @@
+{
+  "manifestVersion": 1,
+  "id": "meilisearch",
+  "name": "Meilisearch 连接",
+  "version": "1.0.0",
+  "description": "接入 Meilisearch REST API 的零依赖只读检索引擎插件：提供服务健康/版本/全局统计、索引列表与 Settings 自省、受控只读全文检索以及异步 Tasks 队列与错误排查能力。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:meilisearch"
+  ],
+  "tools": [
+    {
+      "name": "health_and_stats",
+      "description": "获取 Meilisearch 服务健康状态（/health）、引擎版本（/version）与全局数据库体积及各索引文档统计（/stats）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_indexes",
+      "description": "分页列出 Meilisearch 中的索引 UID、主键字段与创建/更新时间。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回索引数量上限，默认 30，最大 100。"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000,
+            "description": "分页偏移量，默认 0。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_index_settings",
+      "description": "自省指定索引的 Settings（可检索/过滤/排序字段、排名规则、停用词、同义词）与字段分布统计。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "indexUid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Meilisearch 索引 UID。"
+          }
+        },
+        "required": [
+          "indexUid"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "search_documents",
+      "description": "在指定索引执行只读全文/过滤/分面搜索，命中结果自动对敏感字段脱敏。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "indexUid": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Meilisearch 索引 UID。"
+          },
+          "q": {
+            "type": "string",
+            "description": "检索关键词（留空可配合 filter 浏览）。"
+          },
+          "filter": {
+            "type": "string",
+            "description": "可选：Meilisearch 过滤表达式（如 status = \"published\" AND price < 100）。"
+          },
+          "sort": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：排序规则数组（如 [\"createdAt:desc\"]）。"
+          },
+          "facets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：需要统计分面分布的字段列表。"
+          },
+          "attributesToRetrieve": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：限定返回的文档字段列表。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回命中条数，默认 20，最大 100。"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000,
+            "description": "分页偏移量，默认 0。"
+          }
+        },
+        "required": [
+          "indexUid"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_tasks",
+      "description": "查询 Meilisearch 异步任务队列（支持按状态、类型与索引过滤），用于排查索引构建堆积或失败原因。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "statuses": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "enqueued",
+                "processing",
+                "succeeded",
+                "failed",
+                "canceled"
+              ]
+            },
+            "description": "可选：按任务状态过滤。"
+          },
+          "types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：按任务类型过滤（如 documentAdditionOrUpdate、settingsUpdate）。"
+          },
+          "indexUids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "可选：按索引 UID 过滤。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "返回任务条数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_task",
+      "description": "按任务 UID 查询单条 Meilisearch 异步任务的完整耗时、参数摘要与错误详情。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskUid": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Meilisearch 异步任务 UID。"
+          }
+        },
+        "required": [
+          "taskUid"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "skills": [
+    {
+      "name": "meilisearch-inspect-workflow",
+      "description": "指导智能体排查 Meilisearch 健康度、索引 Settings 配置、搜索相关性与失败的异步 Tasks。",
+      "content": "# Meilisearch 检索与任务排查指南\n\n1. **全局状态检查**：先调用 `plugin_meilisearch__health_and_stats` 确认服务可用、是否处于 `isIndexing` 状态及各索引规模。\n2. **排查搜索与过滤异常**：若过滤或排序不生效，调用 `get_index_settings` 核对 `filterableAttributes`、`sortableAttributes` 与 `searchableAttributes` 配置。\n3. **异步任务排障**：当文档未及时生效或更新失败时，调用 `list_tasks`（传 `statuses: [\"failed\", \"processing\", \"enqueued\"]`）定位失败任务，再用 `get_task` 查看具体错误码。"
+    }
+  ],
+  "slots": [
+    {
+      "id": "panel",
+      "slot": "right_panel",
+      "title": "Meilisearch",
+      "description": "查看 Meilisearch 健康与版本统计、索引配置及异步任务队列状态",
+      "icon": "icon.svg",
+      "order": 63,
+      "view": {
+        "type": "card",
+        "title": "快捷协同指令",
+        "subtitle": "Meilisearch 索引设置自省、只读搜索与异步 Tasks 排障",
+        "children": [
+          {
+            "type": "button",
+            "label": "巡检 Meilisearch 状态与失败任务",
+            "variant": "quiet",
+            "action": {
+              "type": "insert_text",
+              "text": "请使用 plugin_meilisearch__health_and_stats、list_indexes 与 list_tasks 检查当前 Meilisearch 状态及失败/排队中的异步任务。"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { discoverUnrealEngines, parseBuildCs, parseTargetCs, parseUEIni, parseUELog, resolveInsideWorkspace } from './client.mjs';
+import { discoverUnrealEngines, parseBuildCs, parseTargetCs, parseUEIni, parseUELog, resolveInsideWorkspace, saveProjectUEConfig } from './client.mjs';
 import { activate, deactivate, slots, tools } from './index.mjs';
 
 const tempDirs = [];
@@ -276,5 +276,11 @@ class AEnemyActor : public AActor {
     tempDirs.push(outsideDir);
     symlinkSync(outsideDir, path.join(ueDir, 'EscapeLink'));
     expect(() => resolveInsideWorkspace(ueDir, 'EscapeLink/secret.log')).toThrow('工作区');
+
+    mkdirSync(path.join(ueDir, '.reeve'), { recursive: true });
+    const danglingTarget = path.join(outsideDir, 'nonexistent-unreal.json');
+    symlinkSync(danglingTarget, path.join(ueDir, '.reeve', 'unreal.json'));
+    await expect(saveProjectUEConfig(ueDir, { projectSubDir: 'game' })).rejects.toThrow('符号链接');
+    expect(existsSync(danglingTarget)).toBe(false);
   });
 });

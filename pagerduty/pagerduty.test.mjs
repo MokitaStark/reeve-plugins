@@ -125,4 +125,39 @@ describe('Reeve PagerDuty 事故响应连接器', () => {
     expect(okProbe.badgeText).toBe('1 起告警');
     expect(JSON.stringify(okProbe)).not.toContain('pd_secret_tok');
   });
+
+  it('拦截 SSRF 元数据/保留地址与 200 非 JSON 响应，并兼容 204 空响应', async () => {
+    process.env.PAGERDUTY_API_KEY = 'pd_secret_tok';
+    for (const badUrl of [
+      'https://169.254.170.2',
+      'https://100.100.100.200',
+      'https://0.0.0.0',
+      'https://[fe80::1]',
+      'https://[::ffff:169.254.169.254]',
+    ]) {
+      process.env.PAGERDUTY_API_BASE_URL = badUrl;
+      await expect(tools.list_incidents({})).rejects.toThrow('元数据地址');
+    }
+
+    let mode = 'html';
+    const srv = http.createServer((_req, res) => {
+      if (mode === '204') {
+        res.writeHead(204).end();
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>WAF</html>');
+    });
+    const baseUrl = await new Promise((resolve) => {
+      srv.listen(0, '127.0.0.1', () => {
+        servers.push(srv);
+        resolve(`http://127.0.0.1:${srv.address().port}`);
+      });
+    });
+    process.env.PAGERDUTY_API_BASE_URL = baseUrl;
+    await expect(tools.list_incidents({})).rejects.toThrow('非 JSON');
+
+    mode = '204';
+    const empty = await tools.list_incidents({});
+    expect(empty.incidents).toEqual([]);
+  });
 });

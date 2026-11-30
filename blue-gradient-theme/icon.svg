@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
+  <defs>
+    <linearGradient id="blueGradRing" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <linearGradient id="blueGradArc" x1="5" y1="6" x2="19" y2="18" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+  </defs>
+  <circle cx="12" cy="12" r="9.2" fill="url(#blueGradRing)" fill-opacity="0.18" stroke="url(#blueGradRing)" stroke-width="1.7"/>
+  <path d="M5.6 14.6C8.1 9.6 12.4 7.8 18.4 9.2" stroke="url(#blueGradArc)" stroke-width="2" stroke-linecap="round"/>
+  <path d="M7.2 17.2C10.2 13.6 13.8 12.6 18.2 13.8" stroke="#38BDF8" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="9" cy="8.2" r="1.5" fill="#38BDF8"/>
+  <circle cx="15.6" cy="16.4" r="1.2" fill="#2563EB"/>
+</svg>

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { activate, deactivate, slots, tools } from './index.mjs';
@@ -257,5 +257,44 @@ describe('Reeve HTTP 接口调试插件', () => {
     expect(blocked.state.lastProbe.ok).toBe(false);
     expect(blocked.badgeText).toBe('异常');
     expect(blocked.toast).toContain('HTTP 探测失败');
+  });
+
+  it('拦截 .reeve/http.json 悬空符号链接与符号链接目录写入、YAML 规范明确报错且无 stdout 污染', async () => {
+    const code = readFileSync(path.join(import.meta.dir, 'index.mjs'), 'utf8');
+    expect(code).not.toMatch(/\bconsole\.log\s*\(/);
+    expect(code).not.toMatch(/process\.stdout\.write/);
+
+    const outsideDir = makeTempDir('reeve-http-out-');
+    // 1. 悬空符号链接（指向尚不存在的外部文件）必须被 lstat 拦截
+    const wsDangling = makeTempDir('reeve-http-dangling-');
+    mkdirSync(path.join(wsDangling, '.reeve'), { recursive: true });
+    symlinkSync(path.join(outsideDir, 'not-created-yet.json'), path.join(wsDangling, '.reeve', 'http.json'));
+    const ctxDangling = { project: { id: 'p-dangling', rootPath: wsDangling } };
+    await activate(ctxDangling);
+    await expect(
+      tools.save_profile({ profile: 'local', baseUrl: 'http://127.0.0.1:8080', persist: true }, ctxDangling),
+    ).rejects.toThrow(/符号链接/);
+
+    // 2. .reeve 本身为符号链接目录必须被拦截
+    const wsLinkDir = makeTempDir('reeve-http-linkdir-');
+    symlinkSync(outsideDir, path.join(wsLinkDir, '.reeve'));
+    const ctxLinkDir = { project: { id: 'p-linkdir', rootPath: wsLinkDir } };
+    await expect(
+      tools.save_profile({ profile: 'local', baseUrl: 'http://127.0.0.1:8080', persist: true }, ctxLinkDir),
+    ).rejects.toThrow(/符号链接/);
+
+    // 3. 本地 OpenAPI 符号链接与 YAML 文件明确拦截提示，且面板不将 openapi.yaml 误判为可解析契约
+    const wsOa = makeTempDir('reeve-http-oa-');
+    const outsideSpec = path.join(outsideDir, 'secret-oa.json');
+    writeFileSync(outsideSpec, '{"openapi":"3.0.0","paths":{}}', 'utf8');
+    symlinkSync(outsideSpec, path.join(wsOa, 'link-openapi.json'));
+    writeFileSync(path.join(wsOa, 'openapi.yaml'), 'openapi: 3.0.3\npaths: {}\n', 'utf8');
+    const ctxOa = { project: { id: 'p-oa', rootPath: wsOa } };
+
+    await expect(tools.inspect_openapi({ source: 'link-openapi.json' }, ctxOa)).rejects.toThrow(/符号链接/);
+    await expect(tools.inspect_openapi({ source: 'openapi.yaml' }, ctxOa)).rejects.toThrow(/仅支持 OpenAPI JSON/);
+
+    const panelOa = await slots.panel.render({ ...ctxOa, state: {} });
+    expect(JSON.stringify(panelOa.view)).not.toContain('openapi.yaml');
   });
 });

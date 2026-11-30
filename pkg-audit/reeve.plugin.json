@@ -17,7 +17,7 @@
   "tools": [
     {
       "name": "scan_dependencies",
-      "description": "扫描项目工作区中的 package.json、go.mod、Cargo.toml 与 requirements.txt，汇总生态类型与依赖列表。",
+      "description": "有界递归扫描项目工作区（支持 Monorepo 子包）中的声明清单与锁文件（package.json、package-lock.json、bun.lock、go.mod、go.sum、Cargo.toml、Cargo.lock、pyproject.toml、requirements.txt），按生态汇总精准依赖版本。",
       "readOnly": true,
       "inputSchema": {
         "type": "object",
@@ -25,6 +25,16 @@
           "subDir": {
             "type": "string",
             "description": "可选：要扫描的子目录相对路径，默认为项目根目录。"
+          },
+          "recursive": {
+            "type": "boolean",
+            "description": "可选：是否递归发现 Monorepo 子包清单与锁文件，默认 true。"
+          },
+          "maxDepth": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "可选：递归扫描最大目录层级，默认 3。"
           }
         },
         "additionalProperties": false
@@ -32,7 +42,7 @@
     },
     {
       "name": "audit_vulnerabilities",
-      "description": "基于扫描到的固定版本依赖，查询 OSV.dev 公共漏洞数据库并汇总已知 CVE 风险。",
+      "description": "基于扫描到的精准依赖版本（优先锁文件）分片批量查询 OSV.dev 公共漏洞数据库并按严重度汇总已知 CVE 风险。",
       "readOnly": true,
       "inputSchema": {
         "type": "object",
@@ -40,6 +50,16 @@
           "subDir": {
             "type": "string",
             "description": "可选：子目录相对路径。"
+          },
+          "recursive": {
+            "type": "boolean",
+            "description": "可选：是否递归审计 Monorepo 子包依赖，默认 true。"
+          },
+          "maxDepth": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "可选：递归扫描最大目录层级，默认 3。"
           }
         },
         "additionalProperties": false
@@ -49,8 +69,8 @@
   "skills": [
     {
       "name": "pkg-audit-workflow",
-      "description": "指导智能体在发版或引入新库前完成依赖盘点与 CVE 漏洞检查。",
-      "content": "# 依赖与安全审计指南\n\n1. 先调用 `plugin_pkg_audit__scan_dependencies` 盘点项目所有语言生态的依赖清单。\n2. 再调用 `audit_vulnerabilities` 对照 OSV.dev 开放漏洞库排查高危 CVE 并建议升级版本。"
+      "description": "指导智能体在发版或引入新库前完成 Monorepo 依赖盘点、锁文件精准核验与 CVE 漏洞检查。",
+      "content": "# 依赖与安全审计指南\n\n1. 先调用只读 `plugin_pkg_audit__scan_dependencies` 递归盘点全仓或指定 `subDir` 的多语言声明清单与锁文件（同目录存在锁文件时自动以锁文件精确版本为准）。\n2. 再调用只读 `plugin_pkg_audit__audit_vulnerabilities` 分片批量查询 OSV.dev 开放漏洞库，按 `severityBreakdown` 严重度优先制定最小破坏升级方案。"
     }
   ],
   "slots": [
