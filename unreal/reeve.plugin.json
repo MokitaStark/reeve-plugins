@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "面向 Unreal Engine（UE4/UE5）工程的官方插件：识别 .uproject、Config/*.ini 与 .uplugin，解析 C++ .Build.cs/.Target.cs 模块依赖，发现本机引擎与 UBT/UAT 工具链，分析 Saved/Logs 并执行编译、Automation 测试与打包校验。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

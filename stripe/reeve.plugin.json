@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "接入 Stripe REST API，提供最近事件流、PaymentIntents、订阅状态与 Webhook 端点只读排查，以及受控退款能力。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

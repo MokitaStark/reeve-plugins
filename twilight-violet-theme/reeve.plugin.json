@@ -4,6 +4,9 @@
   "name": "暮光星紫",
   "version": "1.0.0",
   "kind": "theme",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "author": "Reeve Official",
   "description": "克制静谧的暮光薰衣紫渐变主题，兼顾夜间深邃星空紫与日间丁香浅雾质感。",
   "themes": [

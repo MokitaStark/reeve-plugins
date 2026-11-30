@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "接入 Cloudflare API v4 与本地 wrangler.toml / wrangler.jsonc 配置，提供 Workers 脚本、Pages 部署、DNS 记录、KV 命名空间查询与 CDN 缓存清理能力。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

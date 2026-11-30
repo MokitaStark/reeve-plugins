@@ -78,6 +78,14 @@ if (!fs.existsSync(registryPath)) {
           if (manifest.version !== item.version) {
             errors.push(`插件 ${item.id} manifest.version (${manifest.version}) 与 registry.json (${item.version}) 不一致`);
           }
+          const manifestReeveVer = manifest.engines && typeof manifest.engines.reeve === "string" ? manifest.engines.reeve.trim() : "";
+          const registryReeveVer = typeof item.reeveVersion === "string" ? item.reeveVersion.trim() : "";
+          if (!manifestReeveVer) {
+            errors.push(`插件 ${item.id} reeve.plugin.json 缺少 engines.reeve 支持版本声明`);
+          }
+          if (registryReeveVer && manifestReeveVer && registryReeveVer !== manifestReeveVer) {
+            errors.push(`插件 ${item.id} engines.reeve (${manifestReeveVer}) 与 registry.json reeveVersion (${registryReeveVer}) 不一致`);
+          }
         } catch (err) {
           errors.push(`插件 ${item.id} reeve.plugin.json 解析失败: ${err.message}`);
         }

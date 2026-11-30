@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "面向本地 Web 服务与线上页面的只读探针（自动探测本机 Chrome/Chromium 无头模式，无浏览器时平滑降级为 HTTP + HTML 诊断），支持采集页面标题、Console 报错与工作区截图保存。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

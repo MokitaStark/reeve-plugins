@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "接入 Microsoft Graph API 与 Teams Incoming Webhook / Power Automate Workflows，支持团队与频道查询、频道消息读取与发送，以及 Adaptive Card 卡片通知推送能力。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

@@ -4,6 +4,9 @@
   "name": "极光翠雾",
   "version": "1.0.0",
   "kind": "theme",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "author": "Reeve Official",
   "description": "柔和护眼的极光松青渐变主题，兼顾长时间编码与写作的清新呼吸感。",
   "themes": [

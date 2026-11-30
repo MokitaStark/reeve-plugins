@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "面向 Unity 工程的官方插件：识别 ProjectVersion/Packages/URP/HDRP 与 BuildSettings，解析 .unity 场景/.prefab 预制体/.asmdef 程序集，自动发现本机 Unity Editor，分析 Editor.log 编译报错并执行 EditMode/PlayMode 无头测试与批处理构建。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

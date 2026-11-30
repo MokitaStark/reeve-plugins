@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "接入 Google Workspace（Drive v3 / Docs v1 / Sheets v4），支持本地 OAuth 2.0 授权与 refresh_token 自动刷新，提供云盘搜索、Google Docs 正文 Markdown 读取与创建追加、以及 Google Sheets 范围读取与行追加能力。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

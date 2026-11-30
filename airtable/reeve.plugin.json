@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "接入 Airtable Web API（Personal Access Token），提供 Base 列表、数据表 Schema 自省、filterByFormula 条件检索以及记录创建与更新能力。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

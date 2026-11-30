@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "面向 Godot 3/4 工程的官方插件：解析 project.godot、export_presets.cfg 与 .tscn 场景节点/信号树，提供零依赖 res:// 引用与 class_name 静态校验，探测本机 Godot CLI 并支持无头脚本检查、GUT/GdUnit4 测试与导出构建。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

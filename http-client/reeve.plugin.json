@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "面向 REST 与 GraphQL 的接口调试插件：支持 GET/HEAD 只读探测、全方法 HTTP 请求、OpenAPI 文档摘要、环境预设（${ENV} 占位符）及请求/响应凭据脱敏。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

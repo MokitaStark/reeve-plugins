@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "接入 PostHog REST & Query API（支持 US/EU Cloud 与自部署实例），提供 Feature Flags 特性开关查询与切换、安全只读 HogQL 指标分析查询，以及 Insights 洞察报表列表。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

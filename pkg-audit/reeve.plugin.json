@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "跨语言项目依赖与安全审计插件：零依赖解析 package.json、go.mod、Cargo.toml 与 requirements.txt，并支持通过 OSV.dev 开放漏洞库批量检索已知 CVE 风险。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "接入语雀 OpenAPI v2（支持 yuque.com 与企业私有空间），提供个人与团队知识库浏览、文档目录、全文检索、Markdown 正文读取及新建/更新发布能力。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

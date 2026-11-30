@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "接入 Figma REST API，支持解析设计稿链接与节点结构、提取颜色/字体/间距等 Design Tokens、导出组件切图链接与读取/发表设计评论。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

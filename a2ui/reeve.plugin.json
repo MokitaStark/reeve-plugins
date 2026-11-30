@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "兼容 Google A2UI（v0.8 / v0.9 / v1.0）生成式界面协议：提供多版本 JSONL 解析校验、RFC 6901 数据模型绑定、Reeve 原生插件槽实时画布、render_ui 对话卡片编译及双向 userAction 事件闭环。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
@@ -86,7 +89,9 @@
             "description": "目标 Surface 标识符。"
           }
         },
-        "required": ["surfaceId"],
+        "required": [
+          "surfaceId"
+        ],
         "additionalProperties": false
       }
     },
@@ -114,7 +119,9 @@
             "description": "设为 true 时删除指定路径字段。"
           }
         },
-        "required": ["surfaceId"],
+        "required": [
+          "surfaceId"
+        ],
         "additionalProperties": false
       }
     },
@@ -131,7 +138,9 @@
             "description": "要移除的 Surface 标识符。"
           }
         },
-        "required": ["surfaceId"],
+        "required": [
+          "surfaceId"
+        ],
         "additionalProperties": false
       }
     },
@@ -152,7 +161,9 @@
             "description": "可选：覆盖编译后的卡片标题。"
           }
         },
-        "required": ["surfaceId"],
+        "required": [
+          "surfaceId"
+        ],
         "additionalProperties": false
       }
     },
@@ -170,11 +181,17 @@
           },
           "version": {
             "type": "string",
-            "enum": ["v0.8", "v0.9", "v1.0"],
+            "enum": [
+              "v0.8",
+              "v0.9",
+              "v1.0"
+            ],
             "description": "目标 A2UI 协议版本，默认沿用 Surface 原版本。"
           }
         },
-        "required": ["surfaceId"],
+        "required": [
+          "surfaceId"
+        ],
         "additionalProperties": false
       }
     },
@@ -208,7 +225,10 @@
             "description": "是否在配置了 A2UI_ENDPOINT_URL 时向远端转发，默认 true。"
           }
         },
-        "required": ["surfaceId", "name"],
+        "required": [
+          "surfaceId",
+          "name"
+        ],
         "additionalProperties": false
       }
     },
@@ -221,7 +241,11 @@
         "properties": {
           "templateId": {
             "type": "string",
-            "enum": ["travel-booking", "release-dashboard", "incident-triage"],
+            "enum": [
+              "travel-booking",
+              "release-dashboard",
+              "incident-triage"
+            ],
             "description": "内置模板 ID，默认 travel-booking。"
           }
         },
@@ -246,11 +270,17 @@
           },
           "version": {
             "type": "string",
-            "enum": ["v0.8", "v0.9", "v1.0"],
+            "enum": [
+              "v0.8",
+              "v0.9",
+              "v1.0"
+            ],
             "description": "导出协议版本。"
           }
         },
-        "required": ["surfaceId"],
+        "required": [
+          "surfaceId"
+        ],
         "additionalProperties": false
       }
     },
@@ -267,7 +297,9 @@
             "description": "工作区内相对文件路径。"
           }
         },
-        "required": ["filePath"],
+        "required": [
+          "filePath"
+        ],
         "additionalProperties": false
       }
     }

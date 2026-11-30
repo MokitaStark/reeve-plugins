@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "为 Reeve 桌面工作台提供 Wallpaper Engine 风格的动态壁纸与液态玻璃皮肤引擎：支持程序化生成高帧率循环动态壁纸（极光、赛博霓虹、深空星云、矩阵光雨、复古落日）、扫描本机 Steam Wallpaper Engine 创意工坊视频壁纸，并联动桌面透明模糊材质一键换肤。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.026"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
@@ -94,7 +97,13 @@
         "properties": {
           "preset": {
             "type": "string",
-            "enum": ["aurora", "cyberpunk", "nebula", "matrix", "sunset"],
+            "enum": [
+              "aurora",
+              "cyberpunk",
+              "nebula",
+              "matrix",
+              "sunset"
+            ],
             "description": "动态皮肤预设 ID。"
           },
           "filename": {
@@ -126,7 +135,9 @@
             "description": "生成高度（像素），默认 135。"
           }
         },
-        "required": ["preset"],
+        "required": [
+          "preset"
+        ],
         "additionalProperties": false
       }
     },
@@ -139,7 +150,13 @@
         "properties": {
           "preset": {
             "type": "string",
-            "enum": ["aurora", "cyberpunk", "nebula", "matrix", "sunset"],
+            "enum": [
+              "aurora",
+              "cyberpunk",
+              "nebula",
+              "matrix",
+              "sunset"
+            ],
             "description": "按预设生成并应用动态皮肤（与 mediaPath 二选一）。"
           },
           "mediaPath": {
@@ -160,7 +177,11 @@
           },
           "windowEffect": {
             "type": "string",
-            "enum": ["opaque", "glass", "transparent"],
+            "enum": [
+              "opaque",
+              "glass",
+              "transparent"
+            ],
             "description": "窗口材质模式，推荐 glass。"
           },
           "windowGlassStrength": {

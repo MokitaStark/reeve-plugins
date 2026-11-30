@@ -4,6 +4,9 @@
   "name": "绯樱晨露",
   "version": "1.0.0",
   "kind": "theme",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "author": "Reeve Official",
   "description": "柔和玫樱渐层主题，轻盈晨雾粉与低饱和暮玫瑰调让灵感空间更具情绪表达。",
   "themes": [

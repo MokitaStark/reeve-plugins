@@ -4,6 +4,9 @@
   "name": "碧海青澜",
   "version": "1.0.0",
   "kind": "theme",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "author": "Reeve Official",
   "description": "清冽海盐青调渐变主题，结合深海琉璃微光，呈现舒展透亮的专注空间。",
   "themes": [

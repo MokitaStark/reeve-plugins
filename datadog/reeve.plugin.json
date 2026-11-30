@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "接入 Datadog REST API v1/v2（支持多区域 DATADOG_SITE），提供鉴权校验、Monitors 告警状态排查、Logs v2 日志检索、Metrics 时序查询与 Incidents 只读诊断能力。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

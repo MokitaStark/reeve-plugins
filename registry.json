@@ -2,15 +2,21 @@
   "schemaVersion": 1,
   "name": "Reeve 官方插件市场",
   "description": "开箱即用的 Reeve 官方工具插件集合：内置专属矢量图标与原生声明式侧栏面板（Plugin Slots），零外部 npm 依赖、兼容 Bun 与 Node.js、严格执行只读门禁与凭据脱敏。",
-  "updatedAt": "2026-11-24",
+  "updatedAt": "2026-11-30",
   "plugins": [
     {
       "id": "docker",
       "name": "Docker 连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入本地或远程 Docker 守护进程（支持 Unix Socket、Docker Context、TCP/TLS 与 Named Pipe），提供连通性检查、容器启停与命令执行、日志流解复用、资源监控及 Compose 状态编排工具。",
       "category": "基础设施",
-      "tags": ["docker", "container", "compose", "devops"],
+      "tags": [
+        "docker",
+        "container",
+        "compose",
+        "devops"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./docker",
@@ -20,16 +26,24 @@
         "process:docker-compose",
         "fs:project-config"
       ],
-      "runtimeRequirements": ["Docker Engine / Docker Desktop（或远程 DOCKER_HOST）"],
+      "runtimeRequirements": [
+        "Docker Engine / Docker Desktop（或远程 DOCKER_HOST）"
+      ],
       "featured": true
     },
     {
       "id": "database",
       "name": "数据库连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 SQLite（内置零依赖）、PostgreSQL（原生 Wire 协议 / psql）与 MySQL 数据库，提供连接管理、表结构自省、只读安全查询与受控 SQL 执行能力。",
       "category": "数据存储",
-      "tags": ["sqlite", "postgres", "mysql", "sql"],
+      "tags": [
+        "sqlite",
+        "postgres",
+        "mysql",
+        "sql"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./database",
@@ -39,16 +53,24 @@
         "fs:project-config",
         "process:db-cli"
       ],
-      "runtimeRequirements": ["SQLite 内置开箱即用；PostgreSQL 原生协议内置；MySQL 需本机 mysql CLI"],
+      "runtimeRequirements": [
+        "SQLite 内置开箱即用；PostgreSQL 原生协议内置；MySQL 需本机 mysql CLI"
+      ],
       "featured": true
     },
     {
       "id": "http-client",
       "name": "HTTP 接口调试",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "面向 REST 与 GraphQL 的接口调试插件：支持 GET/HEAD 只读探测、全方法 HTTP 请求、OpenAPI 文档摘要、环境预设（${ENV} 占位符）及请求/响应凭据脱敏。",
       "category": "接口调试",
-      "tags": ["http", "rest", "graphql", "openapi"],
+      "tags": [
+        "http",
+        "rest",
+        "graphql",
+        "openapi"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./http-client",
@@ -57,16 +79,24 @@
         "fs:project-config",
         "fs:project-read"
       ],
-      "runtimeRequirements": ["仅需内置 fetch"],
+      "runtimeRequirements": [
+        "仅需内置 fetch"
+      ],
       "featured": true
     },
     {
       "id": "git-forge",
       "name": "GitHub / GitLab 协同",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "自动识别项目 Git 远端（GitHub / GitLab / 自建实例），提供远端仓库信息、Issue 与 PR/MR 查询、CI 流水线状态查看以及创建 PR 与评论协同能力。",
       "category": "研发协同",
-      "tags": ["github", "gitlab", "pr", "ci"],
+      "tags": [
+        "github",
+        "gitlab",
+        "pr",
+        "ci"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./git-forge",
@@ -75,16 +105,25 @@
         "process:git",
         "fs:project-read"
       ],
-      "runtimeRequirements": ["项目 Git 仓库；私有仓库建议配置 GITHUB_TOKEN / GH_TOKEN / GITLAB_TOKEN 或登录 gh CLI"],
+      "runtimeRequirements": [
+        "项目 Git 仓库；私有仓库建议配置 GITHUB_TOKEN / GH_TOKEN / GITLAB_TOKEN 或登录 gh CLI"
+      ],
       "featured": true
     },
     {
       "id": "ports",
       "name": "端口与网络探针",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "跨平台排查本机端口占用进程、TCP 服务连通性、TLS 证书有效期与 DNS 解析状态，全部工具均为只读诊断。",
       "category": "网络诊断",
-      "tags": ["ports", "tcp", "tls", "dns", "network"],
+      "tags": [
+        "ports",
+        "tcp",
+        "tls",
+        "dns",
+        "network"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./ports",
@@ -92,16 +131,25 @@
         "network:probe",
         "process:port-inspect"
       ],
-      "runtimeRequirements": ["开箱即用（自动适配 lsof / ss / netstat）"],
+      "runtimeRequirements": [
+        "开箱即用（自动适配 lsof / ss / netstat）"
+      ],
       "featured": false
     },
     {
       "id": "unity",
       "name": "Unity 引擎",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "面向 Unity 工程的官方插件：识别 ProjectVersion/Packages/URP/HDRP 与 BuildSettings，解析 .unity 场景/.prefab 预制体/.asmdef 程序集，自动发现本机 Unity Editor，分析 Editor.log 编译报错并执行 EditMode/PlayMode 无头测试与批处理构建。",
       "category": "游戏引擎",
-      "tags": ["unity", "csharp", "game-engine", "urp", "hdrp"],
+      "tags": [
+        "unity",
+        "csharp",
+        "game-engine",
+        "urp",
+        "hdrp"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./unity",
@@ -110,16 +158,26 @@
         "fs:project-config",
         "process:unity-editor"
       ],
-      "runtimeRequirements": ["Unity 工程目录（含 ProjectSettings/ProjectVersion.txt）；执行无头测试/构建需本机安装 Unity Editor"],
+      "runtimeRequirements": [
+        "Unity 工程目录（含 ProjectSettings/ProjectVersion.txt）；执行无头测试/构建需本机安装 Unity Editor"
+      ],
       "featured": true
     },
     {
       "id": "unreal",
       "name": "Unreal Engine（UE）",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "面向 Unreal Engine（UE4/UE5）工程的官方插件：识别 .uproject、Config/*.ini 与 .uplugin，解析 C++ .Build.cs/.Target.cs 模块依赖，发现本机引擎与 UBT/UAT 工具链，分析 Saved/Logs 并执行编译、Automation 测试与打包校验。",
       "category": "游戏引擎",
-      "tags": ["unreal", "ue5", "ue4", "cpp", "blueprint", "game-engine"],
+      "tags": [
+        "unreal",
+        "ue5",
+        "ue4",
+        "cpp",
+        "blueprint",
+        "game-engine"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./unreal",
@@ -129,16 +187,25 @@
         "process:unreal-editor",
         "process:ubt"
       ],
-      "runtimeRequirements": ["UE 工程目录（含 *.uproject）；编译/测试/打包需本机安装 Unreal Engine"],
+      "runtimeRequirements": [
+        "UE 工程目录（含 *.uproject）；编译/测试/打包需本机安装 Unreal Engine"
+      ],
       "featured": true
     },
     {
       "id": "godot",
       "name": "Godot 引擎",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "面向 Godot 3/4 工程的官方插件：解析 project.godot、export_presets.cfg 与 .tscn 场景节点/信号树，提供零依赖 res:// 引用与 class_name 静态校验，探测本机 Godot CLI 并支持无头脚本检查、GUT/GdUnit4 测试与导出构建。",
       "category": "游戏引擎",
-      "tags": ["godot", "gdscript", "csharp", "tscn", "game-engine"],
+      "tags": [
+        "godot",
+        "gdscript",
+        "csharp",
+        "tscn",
+        "game-engine"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./godot",
@@ -147,16 +214,25 @@
         "fs:project-config",
         "process:godot"
       ],
-      "runtimeRequirements": ["Godot 工程目录（含 project.godot）；无头校验/测试/导出需本机安装 Godot CLI"],
+      "runtimeRequirements": [
+        "Godot 工程目录（含 project.godot）；无头校验/测试/导出需本机安装 Godot CLI"
+      ],
       "featured": true
     },
     {
       "id": "vercel",
       "name": "Vercel 部署连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Vercel REST API 与本地 .vercel/project.json 配置，提供项目查询、部署状态监控、构建日志排查、环境变量元数据检查（自动脱敏）以及受控重部署能力。",
       "category": "云服务与部署",
-      "tags": ["vercel", "deploy", "nextjs", "preview", "devops"],
+      "tags": [
+        "vercel",
+        "deploy",
+        "nextjs",
+        "preview",
+        "devops"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./vercel",
@@ -164,16 +240,25 @@
         "network:vercel",
         "fs:project-read"
       ],
-      "runtimeRequirements": ["需配置环境变量 VERCEL_TOKEN"],
+      "runtimeRequirements": [
+        "需配置环境变量 VERCEL_TOKEN"
+      ],
       "featured": true
     },
     {
       "id": "supabase",
       "name": "Supabase 连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Supabase Management API 与数据面服务（PostgREST / Storage / Auth / Edge Functions），自动识别 supabase/config.toml 与 .env，提供表结构自省、只读安全 SQL 查询、边缘函数调试与存储/鉴权概览。",
       "category": "数据存储",
-      "tags": ["supabase", "postgres", "edge-functions", "storage", "auth"],
+      "tags": [
+        "supabase",
+        "postgres",
+        "edge-functions",
+        "storage",
+        "auth"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./supabase",
@@ -181,16 +266,26 @@
         "network:supabase",
         "fs:project-read"
       ],
-      "runtimeRequirements": ["需配置 SUPABASE_ACCESS_TOKEN 和/或 SUPABASE_SERVICE_ROLE_KEY"],
+      "runtimeRequirements": [
+        "需配置 SUPABASE_ACCESS_TOKEN 和/或 SUPABASE_SERVICE_ROLE_KEY"
+      ],
       "featured": true
     },
     {
       "id": "cloudflare",
       "name": "Cloudflare 边缘连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Cloudflare API v4 与本地 wrangler.toml / wrangler.jsonc 配置，提供 Workers 脚本、Pages 部署、DNS 记录、KV 命名空间查询与 CDN 缓存清理能力。",
       "category": "云服务与部署",
-      "tags": ["cloudflare", "workers", "pages", "dns", "kv", "cdn"],
+      "tags": [
+        "cloudflare",
+        "workers",
+        "pages",
+        "dns",
+        "kv",
+        "cdn"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./cloudflare",
@@ -198,16 +293,24 @@
         "network:cloudflare",
         "fs:project-read"
       ],
-      "runtimeRequirements": ["需配置环境变量 CLOUDFLARE_API_TOKEN"],
+      "runtimeRequirements": [
+        "需配置环境变量 CLOUDFLARE_API_TOKEN"
+      ],
       "featured": false
     },
     {
       "id": "sentry",
       "name": "Sentry 错误监控",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Sentry REST API（支持 sentry.io 与自建实例），提供项目列表、未解决 Issue 检索、最新异常堆栈提取、Release 查询与 Issue 状态更新能力。",
       "category": "可观测性",
-      "tags": ["sentry", "errors", "stacktrace", "monitoring"],
+      "tags": [
+        "sentry",
+        "errors",
+        "stacktrace",
+        "monitoring"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./sentry",
@@ -215,80 +318,124 @@
         "network:sentry",
         "fs:project-read"
       ],
-      "runtimeRequirements": ["需配置环境变量 SENTRY_AUTH_TOKEN"],
+      "runtimeRequirements": [
+        "需配置环境变量 SENTRY_AUTH_TOKEN"
+      ],
       "featured": true
     },
     {
       "id": "datadog",
       "name": "Datadog 可观测与日志",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Datadog REST API v1/v2（支持多区域 DATADOG_SITE），提供鉴权校验、Monitors 告警状态排查、Logs v2 日志检索、Metrics 时序查询与 Incidents 只读诊断能力。",
       "category": "可观测性",
-      "tags": ["datadog", "logs", "metrics", "monitors", "apm"],
+      "tags": [
+        "datadog",
+        "logs",
+        "metrics",
+        "monitors",
+        "apm"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./datadog",
       "permissions": [
         "network:datadog"
       ],
-      "runtimeRequirements": ["需配置 DATADOG_API_KEY 与 DATADOG_APP_KEY"],
+      "runtimeRequirements": [
+        "需配置 DATADOG_API_KEY 与 DATADOG_APP_KEY"
+      ],
       "featured": true
     },
     {
       "id": "grafana",
       "name": "Grafana 与 Prometheus",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Grafana（Cloud / 自建）与 Prometheus / Loki，提供看板与数据源列举、统一告警排查，以及支持 Grafana 数据源代理或直连端点的 PromQL 指标与 Loki LogQL 日志只读查询能力。",
       "category": "可观测性",
-      "tags": ["grafana", "prometheus", "loki", "promql", "alerts"],
+      "tags": [
+        "grafana",
+        "prometheus",
+        "loki",
+        "promql",
+        "alerts"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./grafana",
       "permissions": [
         "network:grafana"
       ],
-      "runtimeRequirements": ["需配置 GRAFANA_URL + GRAFANA_TOKEN（或 PROMETHEUS_URL / LOKI_URL）"],
+      "runtimeRequirements": [
+        "需配置 GRAFANA_URL + GRAFANA_TOKEN（或 PROMETHEUS_URL / LOKI_URL）"
+      ],
       "featured": false
     },
     {
       "id": "pagerduty",
       "name": "PagerDuty 事故响应",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 PagerDuty REST API v2，提供活跃 Incident 告警检索、事故详情与排障笔记读取、值班表查询，以及受控事故状态流转（Acknowledge / Resolve）与写回排障备注能力。",
       "category": "可观测性",
-      "tags": ["pagerduty", "incidents", "oncall", "sre", "alerts"],
+      "tags": [
+        "pagerduty",
+        "incidents",
+        "oncall",
+        "sre",
+        "alerts"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./pagerduty",
       "permissions": [
         "network:pagerduty"
       ],
-      "runtimeRequirements": ["需配置 PAGERDUTY_API_KEY（写操作另需 PAGERDUTY_FROM_EMAIL）"],
+      "runtimeRequirements": [
+        "需配置 PAGERDUTY_API_KEY（写操作另需 PAGERDUTY_FROM_EMAIL）"
+      ],
       "featured": false
     },
     {
       "id": "posthog",
       "name": "PostHog 产品分析与开关",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 PostHog REST & Query API（支持 US/EU Cloud 与自部署实例），提供 Feature Flags 特性开关查询与切换、安全只读 HogQL 指标分析查询，以及 Insights 洞察报表列表。",
       "category": "可观测性",
-      "tags": ["posthog", "feature-flags", "hogql", "analytics", "insights"],
+      "tags": [
+        "posthog",
+        "feature-flags",
+        "hogql",
+        "analytics",
+        "insights"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./posthog",
       "permissions": [
         "network:posthog"
       ],
-      "runtimeRequirements": ["需配置 POSTHOG_PERSONAL_API_KEY 与 POSTHOG_PROJECT_ID"],
+      "runtimeRequirements": [
+        "需配置 POSTHOG_PERSONAL_API_KEY 与 POSTHOG_PROJECT_ID"
+      ],
       "featured": false
     },
     {
       "id": "redis",
       "name": "Redis 缓存连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "零依赖原生 RESP2 协议 Redis 连接器（支持 redis:// 与 rediss://），提供服务状态探测、安全 SCAN 键扫描、多类型键值读取（敏感字段脱敏）与受控键删除能力。",
       "category": "数据存储",
-      "tags": ["redis", "cache", "queue", "resp2"],
+      "tags": [
+        "redis",
+        "cache",
+        "queue",
+        "resp2"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./redis",
@@ -296,48 +443,73 @@
         "network:redis",
         "fs:project-read"
       ],
-      "runtimeRequirements": ["开箱即用（默认连接 REDIS_URL 或 redis://127.0.0.1:6379）"],
+      "runtimeRequirements": [
+        "开箱即用（默认连接 REDIS_URL 或 redis://127.0.0.1:6379）"
+      ],
       "featured": false
     },
     {
       "id": "linear",
       "name": "Linear 研发协同",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Linear GraphQL API，提供团队与工作流状态查询、Issue 检索、详情与评论读取以及创建/更新 Issue 能力。",
       "category": "研发协同",
-      "tags": ["linear", "issues", "project-management", "graphql"],
+      "tags": [
+        "linear",
+        "issues",
+        "project-management",
+        "graphql"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./linear",
       "permissions": [
         "network:linear"
       ],
-      "runtimeRequirements": ["需配置环境变量 LINEAR_API_KEY"],
+      "runtimeRequirements": [
+        "需配置环境变量 LINEAR_API_KEY"
+      ],
       "featured": false
     },
     {
       "id": "notion",
       "name": "Notion 知识库连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Notion REST API，提供页面与数据库搜索、页面正文 Markdown 提取、数据库查询与段落追加能力。",
       "category": "研发协同",
-      "tags": ["notion", "docs", "wiki", "knowledge-base"],
+      "tags": [
+        "notion",
+        "docs",
+        "wiki",
+        "knowledge-base"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./notion",
       "permissions": [
         "network:notion"
       ],
-      "runtimeRequirements": ["需配置环境变量 NOTION_TOKEN"],
+      "runtimeRequirements": [
+        "需配置环境变量 NOTION_TOKEN"
+      ],
       "featured": false
     },
     {
       "id": "tencent-docs",
       "name": "腾讯文档连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入腾讯文档（支持开放平台 OAuth 2.0 自动刷新读写与本机 Chrome 微信/QQ 扫码登录只读打开链接），提供云盘目录浏览、检索、Doc 正文 Markdown 提取、异步导出与段落追加能力。",
       "category": "研发协同",
-      "tags": ["tencent-docs", "docs", "oauth", "cloud-drive", "markdown"],
+      "tags": [
+        "tencent-docs",
+        "docs",
+        "oauth",
+        "cloud-drive",
+        "markdown"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./tencent-docs",
@@ -355,73 +527,116 @@
       "id": "figma",
       "name": "Figma 设计稿连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Figma REST API，支持解析设计稿链接与节点结构、提取颜色/字体/间距等 Design Tokens、导出组件切图链接与读取/发表设计评论。",
       "category": "研发协同",
-      "tags": ["figma", "design", "ui", "tokens", "export"],
+      "tags": [
+        "figma",
+        "design",
+        "ui",
+        "tokens",
+        "export"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./figma",
       "permissions": [
         "network:figma"
       ],
-      "runtimeRequirements": ["需配置环境变量 FIGMA_TOKEN（Personal Access Token）"],
+      "runtimeRequirements": [
+        "需配置环境变量 FIGMA_TOKEN（Personal Access Token）"
+      ],
       "featured": true
     },
     {
       "id": "yuque",
       "name": "语雀知识库连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入语雀 OpenAPI v2（支持 yuque.com 与企业私有空间），提供个人与团队知识库浏览、文档目录、全文检索、Markdown 正文读取及新建/更新发布能力。",
       "category": "研发协同",
-      "tags": ["yuque", "docs", "wiki", "markdown", "knowledge-base"],
+      "tags": [
+        "yuque",
+        "docs",
+        "wiki",
+        "markdown",
+        "knowledge-base"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./yuque",
       "permissions": [
         "network:yuque"
       ],
-      "runtimeRequirements": ["需配置环境变量 YUQUE_TOKEN"],
+      "runtimeRequirements": [
+        "需配置环境变量 YUQUE_TOKEN"
+      ],
       "featured": false
     },
     {
       "id": "atlassian",
       "name": "Jira 与 Confluence 协同",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Atlassian Jira（REST v3/v2）与 Confluence（Cloud & Server/DC，支持 Basic Auth 与 PAT），提供 JQL 需求/缺陷检索、Jira 单据创建/评论/状态流转，以及 Confluence CQL 搜索与正文 Markdown 提取能力。",
       "category": "研发协同",
-      "tags": ["jira", "confluence", "atlassian", "jql", "cql"],
+      "tags": [
+        "jira",
+        "confluence",
+        "atlassian",
+        "jql",
+        "cql"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./atlassian",
       "permissions": [
         "network:atlassian"
       ],
-      "runtimeRequirements": ["需配置 ATLASSIAN_BASE_URL 与 ATLASSIAN_EMAIL / ATLASSIAN_API_TOKEN（或 ATLASSIAN_PAT）"],
+      "runtimeRequirements": [
+        "需配置 ATLASSIAN_BASE_URL 与 ATLASSIAN_EMAIL / ATLASSIAN_API_TOKEN（或 ATLASSIAN_PAT）"
+      ],
       "featured": false
     },
     {
       "id": "tapd",
       "name": "腾讯 TAPD 研发管理",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入腾讯 TAPD 开放平台 REST API（Basic Auth），提供项目迭代查询、需求（Story）与缺陷（Bug）检索、新建需求/缺陷，以及状态流转与评论写回能力。",
       "category": "研发协同",
-      "tags": ["tapd", "agile", "stories", "bugs", "iterations"],
+      "tags": [
+        "tapd",
+        "agile",
+        "stories",
+        "bugs",
+        "iterations"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./tapd",
       "permissions": [
         "network:tapd"
       ],
-      "runtimeRequirements": ["需配置 TAPD_API_USER、TAPD_API_PASSWORD 与 TAPD_WORKSPACE_ID"],
+      "runtimeRequirements": [
+        "需配置 TAPD_API_USER、TAPD_API_PASSWORD 与 TAPD_WORKSPACE_ID"
+      ],
       "featured": false
     },
     {
       "id": "google-drive",
       "name": "Google Drive / Docs / Sheets",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Google Workspace（Drive v3 / Docs v1 / Sheets v4），支持本地 OAuth 2.0 授权与 refresh_token 自动刷新，提供云盘搜索、Google Docs 正文 Markdown 读取与创建追加、以及 Google Sheets 范围读取与行追加能力。",
       "category": "研发协同",
-      "tags": ["google-drive", "google-docs", "google-sheets", "oauth", "workspace"],
+      "tags": [
+        "google-drive",
+        "google-docs",
+        "google-sheets",
+        "oauth",
+        "workspace"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./google-drive",
@@ -429,160 +644,247 @@
         "network:google",
         "fs:user-credentials"
       ],
-      "runtimeRequirements": ["支持 Google OAuth 2.0 本地回调自动刷新，或配置环境变量 GOOGLE_ACCESS_TOKEN"],
+      "runtimeRequirements": [
+        "支持 Google OAuth 2.0 本地回调自动刷新，或配置环境变量 GOOGLE_ACCESS_TOKEN"
+      ],
       "featured": true
     },
     {
       "id": "airtable",
       "name": "Airtable 多维表连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Airtable Web API（Personal Access Token），提供 Base 列表、数据表 Schema 自省、filterByFormula 条件检索以及记录创建与更新能力。",
       "category": "研发协同",
-      "tags": ["airtable", "database", "records", "schema"],
+      "tags": [
+        "airtable",
+        "database",
+        "records",
+        "schema"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./airtable",
       "permissions": [
         "network:airtable"
       ],
-      "runtimeRequirements": ["需配置环境变量 AIRTABLE_TOKEN"],
+      "runtimeRequirements": [
+        "需配置环境变量 AIRTABLE_TOKEN"
+      ],
       "featured": false
     },
     {
       "id": "slack",
       "name": "Slack 消息协同",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Slack Web API，提供频道列表查询、历史消息读取与消息/线程回复发送能力。",
       "category": "消息通知",
-      "tags": ["slack", "messaging", "chatops", "notifications"],
+      "tags": [
+        "slack",
+        "messaging",
+        "chatops",
+        "notifications"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./slack",
       "permissions": [
         "network:slack"
       ],
-      "runtimeRequirements": ["需配置环境变量 SLACK_BOT_TOKEN"],
+      "runtimeRequirements": [
+        "需配置环境变量 SLACK_BOT_TOKEN"
+      ],
       "featured": false
     },
     {
       "id": "discord",
       "name": "Discord 协同连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Discord Bot REST API v10 与群组 Webhook，提供服务器（Guild）与频道浏览、历史消息读取，以及支持富文本 Embed 卡片的频道/Webhook 消息通知能力。",
       "category": "消息通知",
-      "tags": ["discord", "bot", "webhook", "embed", "community"],
+      "tags": [
+        "discord",
+        "bot",
+        "webhook",
+        "embed",
+        "community"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./discord",
       "permissions": [
         "network:discord"
       ],
-      "runtimeRequirements": ["需配置 DISCORD_BOT_TOKEN 或 DISCORD_WEBHOOK_URL"],
+      "runtimeRequirements": [
+        "需配置 DISCORD_BOT_TOKEN 或 DISCORD_WEBHOOK_URL"
+      ],
       "featured": false
     },
     {
       "id": "microsoft-teams",
       "name": "Microsoft Teams 协同",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Microsoft Graph API 与 Teams Incoming Webhook / Power Automate Workflows，支持团队与频道查询、频道消息读取与发送，以及 Adaptive Card 卡片通知推送能力。",
       "category": "消息通知",
-      "tags": ["teams", "microsoft", "graph", "webhook", "adaptive-card"],
+      "tags": [
+        "teams",
+        "microsoft",
+        "graph",
+        "webhook",
+        "adaptive-card"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./microsoft-teams",
       "permissions": [
         "network:microsoft-teams"
       ],
-      "runtimeRequirements": ["需配置 TEAMS_GRAPH_TOKEN 或 TEAMS_WEBHOOK_URL"],
+      "runtimeRequirements": [
+        "需配置 TEAMS_GRAPH_TOKEN 或 TEAMS_WEBHOOK_URL"
+      ],
       "featured": false
     },
     {
       "id": "feishu",
       "name": "飞书协同连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入飞书开放平台与群机器人 Webhook（支持 HMAC-SHA256 签名校验），提供群聊消息读写、通知卡片发送，以及飞书云文档（Docx）、知识库节点（Wiki）与多维表格（Bitable）读写协同能力。",
       "category": "消息通知",
-      "tags": ["feishu", "lark", "webhook", "docx", "wiki", "bitable"],
+      "tags": [
+        "feishu",
+        "lark",
+        "webhook",
+        "docx",
+        "wiki",
+        "bitable"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./feishu",
       "permissions": [
         "network:feishu"
       ],
-      "runtimeRequirements": ["需配置 FEISHU_WEBHOOK_URL 或 FEISHU_APP_ID / FEISHU_APP_SECRET"],
+      "runtimeRequirements": [
+        "需配置 FEISHU_WEBHOOK_URL 或 FEISHU_APP_ID / FEISHU_APP_SECRET"
+      ],
       "featured": false
     },
     {
       "id": "wecom",
       "name": "企业微信协同连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入企业微信群机器人 Webhook 与企业自建应用 API，支持群聊文本/Markdown 通知推送、应用消息下发以及企业微信微文档（WeDoc）信息查询、正文提取与创建能力。",
       "category": "消息通知",
-      "tags": ["wecom", "wxwork", "webhook", "wedoc", "notifications"],
+      "tags": [
+        "wecom",
+        "wxwork",
+        "webhook",
+        "wedoc",
+        "notifications"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./wecom",
       "permissions": [
         "network:wecom"
       ],
-      "runtimeRequirements": ["需配置 WECOM_WEBHOOK_URL/KEY 或 WECOM_CORP_ID / WECOM_CORP_SECRET"],
+      "runtimeRequirements": [
+        "需配置 WECOM_WEBHOOK_URL/KEY 或 WECOM_CORP_ID / WECOM_CORP_SECRET"
+      ],
       "featured": false
     },
     {
       "id": "dingtalk",
       "name": "钉钉协同连接",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入钉钉加签群机器人 Webhook（HMAC-SHA256）与钉钉新版 OpenAPI v1.0，提供群消息通知、用户待办事项查询与创建以及企业内部机器人群发消息能力。",
       "category": "消息通知",
-      "tags": ["dingtalk", "webhook", "todo", "notifications"],
+      "tags": [
+        "dingtalk",
+        "webhook",
+        "todo",
+        "notifications"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./dingtalk",
       "permissions": [
         "network:dingtalk"
       ],
-      "runtimeRequirements": ["需配置 DINGTALK_WEBHOOK_URL（可选 SECRET）或 DINGTALK_APP_KEY / DINGTALK_APP_SECRET"],
+      "runtimeRequirements": [
+        "需配置 DINGTALK_WEBHOOK_URL（可选 SECRET）或 DINGTALK_APP_KEY / DINGTALK_APP_SECRET"
+      ],
       "featured": false
     },
     {
       "id": "s3-storage",
       "name": "S3 兼容对象存储",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "零依赖原生 AWS SigV4 签名实现，兼容 AWS S3、Cloudflare R2、MinIO 与阿里云 OSS，提供存储桶列表、对象检索、元数据检查、预签名 URL 生成与受控删除能力。",
       "category": "云服务与部署",
-      "tags": ["s3", "r2", "oss", "minio", "storage"],
+      "tags": [
+        "s3",
+        "r2",
+        "oss",
+        "minio",
+        "storage"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./s3-storage",
       "permissions": [
         "network:s3"
       ],
-      "runtimeRequirements": ["需配置 S3_ACCESS_KEY_ID 与 S3_SECRET_ACCESS_KEY"],
+      "runtimeRequirements": [
+        "需配置 S3_ACCESS_KEY_ID 与 S3_SECRET_ACCESS_KEY"
+      ],
       "featured": false
     },
     {
       "id": "stripe",
       "name": "Stripe 支付调试",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "接入 Stripe REST API，提供最近事件流、PaymentIntents、订阅状态与 Webhook 端点只读排查，以及受控退款能力。",
       "category": "业务与支付",
-      "tags": ["stripe", "payments", "webhooks", "saas"],
+      "tags": [
+        "stripe",
+        "payments",
+        "webhooks",
+        "saas"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./stripe",
       "permissions": [
         "network:stripe"
       ],
-      "runtimeRequirements": ["需配置环境变量 STRIPE_API_KEY"],
+      "runtimeRequirements": [
+        "需配置环境变量 STRIPE_API_KEY"
+      ],
       "featured": false
     },
     {
       "id": "kubernetes",
       "name": "Kubernetes 集群诊断",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "封装本机 kubectl 工具链，提供集群上下文查看、Pod 状态与重启排查、容器日志读取（自动脱敏）、Describe 详情、Warning 事件检索以及受控 Deployment 滚动重启能力。",
       "category": "基础设施",
-      "tags": ["kubernetes", "k8s", "kubectl", "devops", "pods"],
+      "tags": [
+        "kubernetes",
+        "k8s",
+        "kubectl",
+        "devops",
+        "pods"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./kubernetes",
@@ -590,16 +892,25 @@
         "process:kubectl",
         "fs:project-read"
       ],
-      "runtimeRequirements": ["需本机安装 kubectl 并配置有效 kubeconfig"],
+      "runtimeRequirements": [
+        "需本机安装 kubectl 并配置有效 kubeconfig"
+      ],
       "featured": false
     },
     {
       "id": "browser-probe",
       "name": "浏览器页面探针",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "面向本地 Web 服务与线上页面的只读探针（自动探测本机 Chrome/Chromium 无头模式，无浏览器时平滑降级为 HTTP + HTML 诊断），支持采集页面标题、Console 报错与工作区截图保存。",
       "category": "质量保障",
-      "tags": ["browser", "chrome", "e2e", "probe", "screenshot"],
+      "tags": [
+        "browser",
+        "chrome",
+        "e2e",
+        "probe",
+        "screenshot"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./browser-probe",
@@ -608,16 +919,25 @@
         "process:browser",
         "fs:project-write"
       ],
-      "runtimeRequirements": ["开箱即用（若需无头渲染与截图需本机安装 Chrome/Chromium）"],
+      "runtimeRequirements": [
+        "开箱即用（若需无头渲染与截图需本机安装 Chrome/Chromium）"
+      ],
       "featured": false
     },
     {
       "id": "pkg-audit",
       "name": "依赖与安全审计",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "跨语言项目依赖与安全审计插件：零依赖解析 package.json、go.mod、Cargo.toml 与 requirements.txt，并支持通过 OSV.dev 开放漏洞库批量检索已知 CVE 风险。",
       "category": "质量保障",
-      "tags": ["security", "cve", "osv", "dependencies", "audit"],
+      "tags": [
+        "security",
+        "cve",
+        "osv",
+        "dependencies",
+        "audit"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./pkg-audit",
@@ -625,16 +945,25 @@
         "fs:project-read",
         "network:osv"
       ],
-      "runtimeRequirements": ["开箱即用（无需 API Key）"],
+      "runtimeRequirements": [
+        "开箱即用（无需 API Key）"
+      ],
       "featured": false
     },
     {
       "id": "a2ui",
       "name": "Google A2UI 生成式 UI",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
       "description": "兼容 Google A2UI（v0.8 / v0.9 / v1.0）生成式界面协议：提供多版本 JSONL 解析校验、RFC 6901 数据模型绑定、Reeve 原生插件槽实时画布、render_ui 对话卡片编译及双向 userAction 事件闭环。",
       "category": "研发协同",
-      "tags": ["a2ui", "genui", "generative-ui", "google", "json-pointer"],
+      "tags": [
+        "a2ui",
+        "genui",
+        "generative-ui",
+        "google",
+        "json-pointer"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./a2ui",
@@ -643,16 +972,26 @@
         "fs:project-write",
         "network:a2ui"
       ],
-      "runtimeRequirements": ["开箱即用（纯本地即可使用；对接远端服务可选配置 A2UI_ENDPOINT_URL / A2UI_API_KEY）"],
+      "runtimeRequirements": [
+        "开箱即用（纯本地即可使用；对接远端服务可选配置 A2UI_ENDPOINT_URL / A2UI_API_KEY）"
+      ],
       "featured": true
     },
     {
       "id": "wallpaper-engine",
       "name": "Wallpaper Engine 动态皮肤",
       "version": "1.1.0",
+      "reeveVersion": ">=0.1.026",
       "description": "为 Reeve 桌面工作台提供 Wallpaper Engine 风格的动态壁纸与液态玻璃皮肤引擎：支持程序化生成高帧率循环动态壁纸（极光、赛博霓虹、深空星云、矩阵光雨、复古落日）、扫描本机 Steam Wallpaper Engine 创意工坊视频壁纸，并联动桌面透明模糊材质一键换肤。",
       "category": "桌面外观",
-      "tags": ["wallpaper", "wallpaper-engine", "skin", "theme", "gif", "video"],
+      "tags": [
+        "wallpaper",
+        "wallpaper-engine",
+        "skin",
+        "theme",
+        "gif",
+        "video"
+      ],
       "author": "Reeve Official",
       "kind": "worker",
       "path": "./wallpaper-engine",
@@ -661,8 +1000,130 @@
         "fs:project-write",
         "fs:desktop-preferences"
       ],
-      "runtimeRequirements": ["开箱即用（零依赖内置 GIF89a 引擎；可选联动本机 Steam Wallpaper Engine 创意工坊）"],
+      "runtimeRequirements": [
+        "开箱即用（零依赖内置 GIF89a 引擎；可选联动本机 Steam Wallpaper Engine 创意工坊）"
+      ],
       "featured": true
+    },
+    {
+      "id": "blue-gradient-theme",
+      "name": "蔚蓝渐变",
+      "version": "1.1.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "通透清澈的晴空天蓝渐变主题，支持浅色晨雾与深色星空靛蓝双模式及悬浮玻璃侧栏。",
+      "category": "主题皮肤",
+      "tags": [
+        "theme",
+        "skin",
+        "appearance",
+        "blue-gradient-theme"
+      ],
+      "author": "Reeve Official",
+      "kind": "theme",
+      "path": "./blue-gradient-theme",
+      "releaseNotes": "渐变蓝主题与经典浅/深色配色，支持主界面丝滑渐变。",
+      "updatedAt": "2026-11-30",
+      "featured": true
+    },
+    {
+      "id": "ocean-teal-theme",
+      "name": "碧海青澜",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "清冽海盐青调渐变主题，结合深海琉璃微光，呈现舒展透亮的专注空间。",
+      "category": "主题皮肤",
+      "tags": [
+        "theme",
+        "skin",
+        "appearance",
+        "ocean-teal-theme"
+      ],
+      "author": "Reeve Official",
+      "kind": "theme",
+      "path": "./ocean-teal-theme",
+      "releaseNotes": "深海青岚主题，适合专注开发与长时阅读。",
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "aurora-mint-theme",
+      "name": "极光翠雾",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "柔和护眼的极光松青渐变主题，兼顾长时间编码与写作的清新呼吸感。",
+      "category": "主题皮肤",
+      "tags": [
+        "theme",
+        "skin",
+        "appearance",
+        "aurora-mint-theme"
+      ],
+      "author": "Reeve Official",
+      "kind": "theme",
+      "path": "./aurora-mint-theme",
+      "releaseNotes": "极光翠雾柔和护眼松青主题。",
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "sunset-amber-theme",
+      "name": "落日鎏金",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "温润暖杏与暮色琥珀渐变主题，带来纸感阅读的柔和暖意。",
+      "category": "主题皮肤",
+      "tags": [
+        "theme",
+        "skin",
+        "appearance",
+        "sunset-amber-theme"
+      ],
+      "author": "Reeve Official",
+      "kind": "theme",
+      "path": "./sunset-amber-theme",
+      "releaseNotes": "暮光琥珀暖色氛围主题。",
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "sakura-rose-theme",
+      "name": "绯樱晨露",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "柔和玫樱渐层主题，轻盈晨雾粉与低饱和暮玫瑰调让灵感空间更具情绪表达。",
+      "category": "主题皮肤",
+      "tags": [
+        "theme",
+        "skin",
+        "appearance",
+        "sakura-rose-theme"
+      ],
+      "author": "Reeve Official",
+      "kind": "theme",
+      "path": "./sakura-rose-theme",
+      "releaseNotes": "樱霞玫瑰清雅柔和主题。",
+      "updatedAt": "2026-11-30",
+      "featured": false
+    },
+    {
+      "id": "twilight-violet-theme",
+      "name": "暮光星紫",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "克制静谧的暮光薰衣紫渐变主题，兼顾夜间深邃星空紫与日间丁香浅雾质感。",
+      "category": "主题皮肤",
+      "tags": [
+        "theme",
+        "skin",
+        "appearance",
+        "twilight-violet-theme"
+      ],
+      "author": "Reeve Official",
+      "kind": "theme",
+      "path": "./twilight-violet-theme",
+      "releaseNotes": "暮紫星夜深邃层次主题。",
+      "updatedAt": "2026-11-30",
+      "featured": false
     }
   ]
 }

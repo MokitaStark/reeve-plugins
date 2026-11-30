@@ -5,6 +5,9 @@
   "version": "1.1.0",
   "description": "跨平台排查本机端口占用进程、TCP 服务连通性、TLS 证书有效期与 DNS 解析状态，全部工具均为只读诊断。",
   "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [

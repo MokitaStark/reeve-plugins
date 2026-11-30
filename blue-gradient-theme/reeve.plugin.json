@@ -4,6 +4,9 @@
   "name": "蔚蓝渐变",
   "version": "1.1.0",
   "kind": "theme",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "author": "Reeve Official",
   "description": "通透清澈的晴空天蓝渐变主题，支持浅色晨雾与深色星空靛蓝双模式及悬浮玻璃侧栏。",
   "themes": [

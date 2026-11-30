@@ -4,6 +4,9 @@
   "name": "落日鎏金",
   "version": "1.0.0",
   "kind": "theme",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
   "author": "Reeve Official",
   "description": "温润暖杏与暮色琥珀渐变主题，带来纸感阅读的柔和暖意。",
   "themes": [
