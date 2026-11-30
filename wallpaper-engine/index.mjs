@@ -4,9 +4,28 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { renderPresetGif, SKIN_PRESETS } from './gif-encoder.mjs';
-import { scanWorkshopDirectory, SUPPORTED_MEDIA_EXTENSIONS } from './workshop.mjs';
+import {
+  buildWorkshopUrl,
+  locateWorkshopItem,
+  openWorkshopInSteam,
+  parseWorkshopId,
+  parseWorkshopItem,
+  scanWorkshopDirectory,
+  SUPPORTED_MEDIA_EXTENSIONS,
+  waitForWorkshopDownload,
+} from './workshop.mjs';
 
 const execFileAsync = promisify(execFile);
+
+// 安全解析单个工坊目录，解析失败时返回 null 而不抛出。
+async function parseWorkshopItemSafe(itemDir) {
+  if (!itemDir) return null;
+  try {
+    return await parseWorkshopItem(itemDir);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * 呼出系统原生文件选择器，让用户选择本地视频/GIF/图片壁纸文件
@@ -65,14 +84,98 @@ export function sanitizeFileName(name, fallback = 'skin.gif') {
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, '-')
     .replace(/^\.+/, '');
   if (!clean) return fallback;
-  return clean.toLowerCase().endsWith('.gif') ? clean : `${clean}.gif`;
+  // 保留受支持的媒体扩展名（mp4/webm/...）；仅当缺失或非媒体类型时才补 .gif
+  const ext = path.extname(clean).toLowerCase();
+  if (SUPPORTED_MEDIA_EXTENSIONS.has(ext)) return clean;
+  return `${clean}.gif`;
+}
+
+// 与 apps/desktop/internal/desktop/paths.go 的 ResolveHomeDir 保持严格一致：
+// 1) REEVE_HOME 环境变量优先；
+// 2) 否则使用各平台的"用户配置目录"（对齐 Go 的 os.UserConfigDir 语义）；
+// macOS   -> ~/Library/Application Support/Reeve
+// Windows -> %APPDATA%\Reeve
+// Linux   -> $XDG_CONFIG_HOME/Reeve 或 ~/.config/Reeve
+export function resolveReeveHome() {
+  const envHome = String(process.env.REEVE_HOME || '').trim();
+  if (envHome) return path.resolve(envHome);
+
+  if (process.platform === 'darwin') {
+    return path.join(os.homedir(), 'Library', 'Application Support', 'Reeve');
+  }
+  if (process.platform === 'win32') {
+    const appData = String(process.env.APPDATA || '').trim()
+      || path.join(os.homedir(), 'AppData', 'Roaming');
+    return path.join(appData, 'Reeve');
+  }
+  const xdg = String(process.env.XDG_CONFIG_HOME || '').trim();
+  const base = xdg || path.join(os.homedir(), '.config');
+  return path.join(base, 'Reeve');
+}
+
+// 桌面端（apps/desktop/internal/workbench/settings_preferences.go）使用 0~100 刻度：
+//   windowGlassStrength : 0~100，默认 65
+//   backgroundOpacity   : clamp 到 10~100，默认 55
+//   backgroundBlur      : 0~30，默认 8
+// 插件对外仍暴露直观的 0~1 / 0~48 区间，写盘前统一换算，避免被桌面端 clip 成废值。
+export const GLASS_STRENGTH_MIN = 0;
+export const GLASS_STRENGTH_MAX = 100;
+export const GLASS_STRENGTH_DEFAULT = 65;
+export const BACKGROUND_OPACITY_MIN = 10;
+export const BACKGROUND_OPACITY_MAX = 100;
+export const BACKGROUND_OPACITY_DEFAULT = 55;
+export const BACKGROUND_BLUR_MIN = 0;
+export const BACKGROUND_BLUR_MAX = 30;
+export const BACKGROUND_BLUR_DEFAULT = 8;
+
+function clampNumber(value, min, max, fallback) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, num));
+}
+
+// 把 0~1 的小数换算成桌面端 0~100 刻度；已经是百分数（>1）则原样保留。
+export function toPercentScale(value, fallback) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  const normalized = num >= 0 && num <= 1 ? num * 100 : num;
+  return Math.round(clampNumber(normalized, 0, 100, fallback) * 100) / 100;
+}
+
+// 模糊强度：桌面端范围 0~30 px，统一取整并夹紧。
+export function toBlurScale(value, fallback) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return clampNumber(Math.round(num), BACKGROUND_BLUR_MIN, BACKGROUND_BLUR_MAX, fallback);
 }
 
 export function getDesktopPreferencesPath() {
-  const reeveHome = process.env.REEVE_HOME
-    ? path.resolve(process.env.REEVE_HOME)
-    : path.join(os.homedir(), '.reeve');
-  return path.join(reeveHome, 'desktop-preferences.json');
+  return path.join(resolveReeveHome(), 'desktop-preferences.json');
+}
+
+// 稳定壁纸目录：$REEVE_HOME/wallpapers
+// 旧实现把壁纸写在插件安装目录下（.../plugins/@reeve/wallpaper-engine/<version>/.reeve/wallpapers），
+// 插件一升级版本目录就变，导致 backgroundMediaPath 指向已失效路径。改到 REEVE_HOME 下可避免。
+export function getWallpaperDir() {
+  return path.join(resolveReeveHome(), 'wallpapers');
+}
+
+// 把任意来源的壁纸文件复制到稳定目录，返回稳定目录内的绝对路径。
+export async function persistWallpaperFile(sourcePath, options = {}) {
+  const wallDir = getWallpaperDir();
+  await mkdir(wallDir, { recursive: true });
+  const fallbackName = `wallpaper-${Date.now()}${path.extname(sourcePath || '') || '.gif'}`;
+  const targetName = options.fileName
+    ? sanitizeFileName(options.fileName)
+    : sanitizeFileName(path.basename(sourcePath || '') || fallbackName, fallbackName);
+  const destPath = path.join(wallDir, targetName);
+
+  // 已经在稳定目录内则直接复用，避免自我覆盖
+  if (path.resolve(sourcePath) === path.resolve(destPath)) {
+    return { path: destPath, dir: wallDir, copied: false };
+  }
+  await copyFile(sourcePath, destPath);
+  return { path: destPath, dir: wallDir, copied: true };
 }
 
 async function readDesktopPreferences(prefsPath) {
@@ -103,33 +206,54 @@ async function writeDesktopPreferences(prefsPath, nextPrefs) {
 }
 
 async function listWorkspaceWallpapers(rootPath) {
-  const wallDir = resolveInsideWorkspace(rootPath, '.reeve/wallpapers').resolved;
-  try {
-    const entries = await readdir(wallDir, { withFileTypes: true });
-    const files = [];
-    for (const entry of entries) {
-      if (!entry.isFile()) continue;
-      const ext = path.extname(entry.name).toLowerCase();
-      if (!SUPPORTED_MEDIA_EXTENSIONS.has(ext)) continue;
-      const fullPath = path.join(wallDir, entry.name);
-      const info = await stat(fullPath);
-      files.push({
-        name: entry.name,
-        path: fullPath,
-        relativePath: `.reeve/wallpapers/${entry.name}`,
-        sizeKB: Math.max(1, Math.round(info.size / 1024)),
-        ext,
+  const dirs = [];
+  // 新位置：$REEVE_HOME/wallpapers（稳定，不随插件版本变化）
+  dirs.push({ dir: getWallpaperDir(), relativePrefix: null, absolute: true });
+  // 旧位置：项目内 .reeve/wallpapers（保留向后兼容）
+  if (rootPath) {
+    try {
+      dirs.push({
+        dir: resolveInsideWorkspace(rootPath, '.reeve/wallpapers').resolved,
+        relativePrefix: '.reeve/wallpapers',
+        absolute: false,
       });
+    } catch {
+      // 工作区路径非法时忽略旧位置
     }
-    return files;
-  } catch {
-    return [];
   }
+
+  const files = [];
+  const seen = new Set();
+  for (const { dir, relativePrefix } of dirs) {
+    try {
+      const entries = await readdir(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        const ext = path.extname(entry.name).toLowerCase();
+        if (!SUPPORTED_MEDIA_EXTENSIONS.has(ext)) continue;
+        const fullPath = path.join(dir, entry.name);
+        if (seen.has(fullPath)) continue;
+        seen.add(fullPath);
+        const info = await stat(fullPath);
+        files.push({
+          name: entry.name,
+          path: fullPath,
+          relativePath: relativePrefix ? `${relativePrefix}/${entry.name}` : fullPath,
+          sizeKB: Math.max(1, Math.round(info.size / 1024)),
+          ext,
+        });
+      }
+    } catch {
+      // 目录不存在时跳过
+    }
+  }
+  return files;
 }
 
 async function generatePresetFile(presetId, options = {}, context = {}) {
   const preset = SKIN_PRESETS.find((p) => p.id === presetId) || SKIN_PRESETS[0];
-  const wallDir = resolveInsideWorkspace(context.project?.rootPath, '.reeve/wallpapers').resolved;
+  // 落到 $REEVE_HOME/wallpapers，避免插件升级换版本目录后路径失效
+  const wallDir = getWallpaperDir();
   await mkdir(wallDir, { recursive: true });
   const fileName = sanitizeFileName(options.filename || `${preset.id}-skin.gif`);
   const outPath = path.join(wallDir, fileName);
@@ -139,7 +263,7 @@ async function generatePresetFile(presetId, options = {}, context = {}) {
     preset,
     fileName,
     outPath,
-    relativePath: `.reeve/wallpapers/${fileName}`,
+    relativePath: fileName,
     bytes: gifBytes.length,
   };
 }
@@ -148,19 +272,37 @@ async function applySkinToDesktop({ mediaPath, presetMeta, options = {} }) {
   const prefsPath = getDesktopPreferencesPath();
   const current = await readDesktopPreferences(prefsPath);
 
-  const opacity = options.backgroundOpacity ?? presetMeta?.recommendedOpacity ?? current.backgroundOpacity ?? 0.4;
-  const blur = options.backgroundBlur ?? presetMeta?.recommendedBlur ?? current.backgroundBlur ?? 16;
+  const opacity = options.backgroundOpacity ?? presetMeta?.recommendedOpacity
+    ?? current.backgroundOpacity ?? (BACKGROUND_OPACITY_DEFAULT / 100);
+  const blur = options.backgroundBlur ?? presetMeta?.recommendedBlur
+    ?? current.backgroundBlur ?? BACKGROUND_BLUR_DEFAULT;
   const windowEffect = options.windowEffect ?? presetMeta?.recommendedWindowEffect ?? 'glass';
-  const glassStrength = options.windowGlassStrength ?? presetMeta?.recommendedGlassStrength ?? 0.72;
+  const glassStrength = options.windowGlassStrength ?? presetMeta?.recommendedGlassStrength
+    ?? current.windowGlassStrength ?? (GLASS_STRENGTH_DEFAULT / 100);
+
+  const existingItems = Array.isArray(current.backgroundMediaItems)
+    ? current.backgroundMediaItems.map((item) => String(item || '').trim()).filter(Boolean)
+    : [];
+  if (mediaPath && !existingItems.includes(mediaPath)) {
+    existingItems.push(mediaPath);
+  }
 
   const nextPrefs = {
     ...current,
     version: Number(current.version) > 0 ? Number(current.version) : 1,
+    skin: options.skin ?? 'wallpaper',
     windowEffect,
-    windowGlassStrength: Number(glassStrength),
+    // 桌面端刻度为 0~100，插件入参为 0~1，写盘前统一换算
+    windowGlassStrength: toPercentScale(glassStrength, GLASS_STRENGTH_DEFAULT),
     backgroundMediaPath: mediaPath,
-    backgroundOpacity: Number(opacity),
-    backgroundBlur: Number(blur),
+    backgroundMediaItems: existingItems.slice(-32),
+    backgroundOpacity: clampNumber(
+      toPercentScale(opacity, BACKGROUND_OPACITY_DEFAULT),
+      BACKGROUND_OPACITY_MIN,
+      BACKGROUND_OPACITY_MAX,
+      BACKGROUND_OPACITY_DEFAULT,
+    ),
+    backgroundBlur: toBlurScale(blur, BACKGROUND_BLUR_DEFAULT),
   };
 
   await writeDesktopPreferences(prefsPath, nextPrefs);
@@ -203,6 +345,98 @@ export const tools = {
     };
   },
 
+  /**
+   * 直接下载并使用 Steam 创意工坊壁纸。
+   *
+   * 工坊内容是 Steam 账号资产，下载必须经 Steam 授权，因此流程是：
+   * 1) 解析工坊 ID；2) 若本机已下载则直接应用；
+   * 3) 否则唤起 Steam 客户端打开订阅页，轮询等待客户端下载完成；
+   * 4) 下载完成后复制进 $REEVE_HOME/wallpapers 并写入桌面端偏好。
+   */
+  async download_workshop_wallpaper(args = {}, context = {}) {
+    const rawId = args.id || args.url || '';
+    const workshopId = parseWorkshopId(rawId);
+    if (!workshopId) {
+      return {
+        ok: false,
+        error: 'invalid_workshop_id',
+        message: '请提供创意工坊链接或纯数字 ID，例如 .../filedetails/?id=123456789',
+      };
+    }
+
+    const customDir = args.workshopDir || '';
+    const timeoutMs = Number(args.timeoutMs) || 120000;
+
+    // 已下载：直接使用，避免重复唤起 Steam
+    let located = await locateWorkshopItem(workshopId, customDir);
+    let opened = false;
+
+    if (!located.found) {
+      if (args.openOnly) {
+        await openWorkshopInSteam(workshopId);
+        return {
+          ok: true,
+          opened: true,
+          downloaded: false,
+          workshopId,
+          url: buildWorkshopUrl(workshopId),
+          message: '已唤起 Steam 订阅页，订阅后客户端会自动下载。下载完成后再次调用本工具即可应用。',
+        };
+      }
+      await openWorkshopInSteam(workshopId);
+      opened = true;
+      located = await waitForWorkshopDownload(workshopId, { timeoutMs, customDir });
+    } else {
+      located = { ...located, item: await parseWorkshopItemSafe(located.itemDir), timedOut: false };
+    }
+
+    if (!located.found || !located.item) {
+      return {
+        ok: false,
+        opened,
+        downloaded: false,
+        workshopId,
+        url: buildWorkshopUrl(workshopId),
+        searchedPaths: located.candidates || [],
+        message: located.timedOut
+          ? '等待下载超时。请在 Steam 客户端点击“订阅”，确认 Wallpaper Engine 已完成下载后重试。'
+          : '已唤起 Steam，但未在本机找到该工坊内容。请先在 Steam 中订阅并等待下载完成。',
+      };
+    }
+
+    if (!located.item.playablePath) {
+      return {
+        ok: false,
+        opened,
+        downloaded: true,
+        workshopId,
+        title: located.item.title,
+        type: located.item.type,
+        message: `该壁纸类型为 ${located.item.type}，需要 Wallpaper Engine 运行时渲染，暂不支持直接作为视频/图片播放。`,
+      };
+    }
+
+    // 复制进稳定目录，避免引用工坊目录（Steam 更新/退订会清理）
+    const persisted = await persistWallpaperFile(located.item.playablePath, {
+      fileName: `${workshopId}${path.extname(located.item.playablePath)}`,
+    });
+    const applied = await applySkinToDesktop({ mediaPath: persisted.path, options: args.options || {} });
+
+    return {
+      ok: true,
+      opened,
+      downloaded: true,
+      workshopId,
+      title: located.item.title,
+      mediaKind: located.item.mediaKind,
+      sourcePath: located.item.playablePath,
+      appliedPath: persisted.path,
+      prefsPath: getDesktopPreferencesPath(),
+      preferences: applied,
+      message: '工坊壁纸已下载并应用。',
+    };
+  },
+
   async generate_animated_skin(args = {}, context = {}) {
     const presetId = String(args.preset || 'aurora');
     const result = await generatePresetFile(presetId, args, context);
@@ -237,7 +471,9 @@ export const tools = {
       if (!info.isFile()) {
         throw new Error('目标壁纸路径不是有效文件');
       }
-      targetMediaPath = resolved;
+      // 复制进 $REEVE_HOME/wallpapers，避免引用临时目录/版本目录导致后续失效
+      const persisted = await persistWallpaperFile(resolved);
+      targetMediaPath = persisted.path;
     } else {
       throw new Error('请提供 preset 或 mediaPath 参数');
     }

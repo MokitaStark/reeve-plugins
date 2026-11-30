@@ -649,7 +649,7 @@
     {
       "id": "wallpaper-engine",
       "name": "Wallpaper Engine 动态皮肤",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "为 Reeve 桌面工作台提供 Wallpaper Engine 风格的动态壁纸与液态玻璃皮肤引擎：支持程序化生成高帧率循环动态壁纸（极光、赛博霓虹、深空星云、矩阵光雨、复古落日）、扫描本机 Steam Wallpaper Engine 创意工坊视频壁纸，并联动桌面透明模糊材质一键换肤。",
       "category": "桌面外观",
       "tags": ["wallpaper", "wallpaper-engine", "skin", "theme", "gif", "video"],

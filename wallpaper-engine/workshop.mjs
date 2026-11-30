@@ -130,6 +130,144 @@ export async function parseWorkshopItem(itemDir) {
 }
 
 /**
+ * 从用户输入中解析 Steam 创意工坊 ID。
+ * 支持纯数字 ID、完整链接、以及带 ?id= 的分享链接。
+ */
+export function parseWorkshopId(input) {
+  const raw = String(input || '').trim();
+  if (!raw) return '';
+  // 形如 .../sharedfiles/filedetails/?id=123456789
+  const urlMatch = raw.match(/[?&]id=(\d+)/i);
+  if (urlMatch) return urlMatch[1];
+  // 形如 .../sharedfiles/filedetails/123456789
+  const pathMatch = raw.match(/filedetails\/(\d+)/i);
+  if (pathMatch) return pathMatch[1];
+  // 纯数字
+  if (/^\d{3,}$/.test(raw)) return raw;
+  return '';
+}
+
+/**
+ * 构造 Steam 订阅/查看链接。
+ */
+export function buildWorkshopUrl(id) {
+  const wid = parseWorkshopId(id);
+  if (!wid) return '';
+  return `https://steamcommunity.com/sharedfiles/filedetails/?id=${wid}`;
+}
+
+/**
+ * 在本机工坊目录中定位某个工坊 ID 的已下载目录。
+ * 返回 { found, itemDir, candidates }，未下载时 found=false。
+ */
+export async function locateWorkshopItem(id, customDir = '') {
+  const wid = parseWorkshopId(id);
+  const candidates = getCandidateWorkshopPaths(customDir);
+  if (!wid) {
+    return { found: false, id: '', itemDir: '', candidates };
+  }
+  for (const root of candidates) {
+    const itemDir = path.join(root, wid);
+    if (await existsDir(itemDir)) {
+      return { found: true, id: wid, itemDir, candidates };
+    }
+  }
+  return { found: false, id: wid, itemDir: '', candidates };
+}
+
+/**
+ * 唤起 Steam 客户端打开工坊页面，让用户点击“订阅”。
+ * 订阅后 Steam 会自动下载到 431960 目录。
+ */
+export async function openWorkshopInSteam(id) {
+  const url = buildWorkshopUrl(id);
+  if (!url) {
+    throw new Error('无效的创意工坊 ID 或链接');
+  }
+  const steamUrl = `steam://url/CommunityFilePage/${parseWorkshopId(id)}`;
+  const platform = os.platform();
+  // 优先用 steam:// 协议直接唤起客户端；失败则退回系统默认浏览器。
+  const attempts = platform === 'darwin'
+    ? [['open', [steamUrl]], ['open', [url]]]
+    : platform === 'win32'
+      ? [['cmd', ['/c', 'start', '', steamUrl]], ['cmd', ['/c', 'start', '', url]]]
+      : [['xdg-open', [steamUrl]], ['xdg-open', [url]]];
+
+  let lastError = '';
+  for (const [cmd, args] of attempts) {
+    try {
+      const { execFile, spawn } = await import('node:child_process');
+      // macOS 的 open 与 Windows 的 cmd /c start 会快速退出并通过退出码反映协议是否注册；
+      // 若仅监听 spawn 事件，未安装 Steam 时仍会误判成功而无法回退到浏览器链接。
+      const ok = await new Promise((resolve) => {
+        if (platform === 'darwin' || platform === 'win32') {
+          execFile(cmd, args, { timeout: 5000 }, (err) => {
+            if (err) {
+              lastError = err.message || String(err);
+              resolve(false);
+              return;
+            }
+            resolve(true);
+          });
+          return;
+        }
+        const child = spawn(cmd, args, { stdio: 'ignore', detached: true });
+        let settled = false;
+        const finish = (val) => {
+          if (settled) return;
+          settled = true;
+          resolve(val);
+        };
+        const timer = setTimeout(() => {
+          child.unref();
+          finish(true);
+        }, 1200);
+        child.on('error', (err) => {
+          clearTimeout(timer);
+          lastError = err?.message || String(err);
+          finish(false);
+        });
+        child.on('exit', (code) => {
+          clearTimeout(timer);
+          finish(code === 0);
+        });
+      });
+      if (ok) {
+        return { opened: true, url, steamUrl, transport: cmd };
+      }
+    } catch (err) {
+      lastError = err?.message || String(err);
+    }
+  }
+  throw new Error(`无法唤起 Steam 或浏览器：${lastError || '未知错误'}`);
+}
+
+/**
+ * 等待工坊项目下载完成。
+ * Steam 订阅后由客户端异步下载，这里轮询目录与 project.json 直到就绪或超时。
+ */
+export async function waitForWorkshopDownload(id, options = {}) {
+  const timeoutMs = Math.max(1000, Math.min(600000, Number(options.timeoutMs) || 120000));
+  const intervalMs = Math.max(200, Math.min(5000, Number(options.intervalMs) || 1000));
+  const customDir = options.customDir || '';
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    const located = await locateWorkshopItem(id, customDir);
+    if (located.found) {
+      const item = await parseWorkshopItem(located.itemDir);
+      // 目录存在但 project.json 可能尚未写完，继续等到可解析
+      if (item) {
+        return { ...located, item, timedOut: false };
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+  const located = await locateWorkshopItem(id, customDir);
+  return { ...located, item: null, timedOut: true };
+}
+
+/**
  * 扫描 Wallpaper Engine 创意工坊目录
  */
 export async function scanWorkshopDirectory(customDir = '', options = {}) {

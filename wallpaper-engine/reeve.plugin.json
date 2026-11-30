@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "wallpaper-engine",
   "name": "Wallpaper Engine 动态皮肤",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "为 Reeve 桌面工作台提供 Wallpaper Engine 风格的动态壁纸与液态玻璃皮肤引擎：支持程序化生成高帧率循环动态壁纸（极光、赛博霓虹、深空星云、矩阵光雨、复古落日）、扫描本机 Steam Wallpaper Engine 创意工坊视频壁纸，并联动桌面透明模糊材质一键换肤。",
   "kind": "worker",
   "entry": "index.mjs",
@@ -43,6 +43,39 @@
       }
     },
     {
+      "name": "download_workshop_wallpaper",
+      "description": "直接下载并使用 Steam 创意工坊壁纸：解析工坊链接/ID，本机已下载则直接应用；否则唤起 Steam 客户端订阅，轮询等待下载完成后自动复制进 $REEVE_HOME/wallpapers 并应用到桌面背景。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "创意工坊链接或纯数字 ID，例如 https://steamcommunity.com/sharedfiles/filedetails/?id=123456789 或 123456789。"
+          },
+          "url": {
+            "type": "string",
+            "description": "同 id，二选一。"
+          },
+          "workshopDir": {
+            "type": "string",
+            "description": "可选：自定义 Wallpaper Engine 创意工坊目录（默认自动探测 431960）。"
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 600000,
+            "description": "等待 Steam 下载完成的最长时间，默认 120000 毫秒。"
+          },
+          "openOnly": {
+            "type": "boolean",
+            "description": "仅唤起 Steam 订阅页，不等待下载。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "list_presets",
       "description": "列出内置的 5 套 Wallpaper Engine 风格程序化动态皮肤预设及其推荐的液态玻璃参数。",
       "readOnly": true,
@@ -54,7 +87,7 @@
     },
     {
       "name": "generate_animated_skin",
-      "description": "零依赖程序化渲染并生成循环动态 GIF 壁纸文件，保存到项目 .reeve/wallpapers/ 目录。",
+      "description": "零依赖程序化渲染并生成循环动态 GIF 壁纸文件，保存到稳定目录 $REEVE_HOME/wallpapers。",
       "readOnly": false,
       "inputSchema": {
         "type": "object",
