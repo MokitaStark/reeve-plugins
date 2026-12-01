@@ -1,0 +1,5 @@
+{
+  "title": "GitHub & GitLab Forge",
+  "description": "Auto-detect GitHub, GitLab, and self-hosted Git remotes to inspect repositories, pull/merge requests, issues, and CI pipelines, plus create PRs/MRs and post review comments.",
+  "detail": "## Key Capabilities\n\n- **Automatic Remote Detection**: Parses workspace `.git/config` remotes across GitHub.com, GitHub Enterprise, GitLab.com, and self-hosted GitLab instances.\n- **Read-Only Delivery Visibility**: Inspect repository metadata, pull/merge request diffs and review threads, label-filtered issues, and recent GitHub Actions or GitLab Pipeline runs.\n- **Controlled Collaboration**: Open draft or ready PRs/MRs and post targeted comments to issues or review threads directly from agent workflows.\n- **Defense-in-Depth Auth**: Supports GitHub CLI web login, GitHub OAuth 2.0 PKCE, and encrypted personal access tokens, with built-in SSRF guards, symlink checks, and strict token redaction."
+}

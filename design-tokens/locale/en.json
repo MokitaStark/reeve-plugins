@@ -1,0 +1,5 @@
+{
+  "title": "Design Tokens Sync & Audit",
+  "description": "Token engineering toolkit for .reeve/design-tokens.json that audits hardcoded colors and spacing drift across CSS, Tailwind, TSX, and Vue, and generates CSS Variables, Tailwind v4 @theme blocks, or SwiftUI extensions.",
+  "detail": "## Key Capabilities\n\n- **Hardcoded Style Drift Auditing**: Scans CSS, SCSS, TSX, Vue, Svelte, and HTML files offline for hardcoded colors (Hex, RGB, HSL, Tailwind arbitrary values) and off-scale font sizes, spacing, and radii while ignoring comments and custom property definitions.\n- **Semantic Token Suggestions**: Matches every drift finding against `.reeve/design-tokens.json` using perceptual color distance and pixel deltas to recommend the closest semantic token.\n- **Multi-Platform Code Generation**: Compiles normalized design tokens into `:root` CSS Custom Properties, Tailwind CSS v4 `@theme` variables, or SwiftUI `Color` and metric extensions with optional prefixing and `dryRun` previews.\n- **End-to-End Design DNA Workflow**: Pairs seamlessly with the Figma plugin's `.reeve/design-tokens.json` export to keep design systems and production code in lockstep."
+}

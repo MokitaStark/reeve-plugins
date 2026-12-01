@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { inferWallpaperToneFromHex, isValidHexColor, parseHexRgb, renderPresetGif, SKIN_PRESETS } from './gif-encoder.mjs';
@@ -456,5 +456,49 @@ describe('wallpaper-engine plugin', () => {
       await rm(tmpRoot, { recursive: true, force: true });
       await rm(outsideDir, { recursive: true, force: true });
     }
+  });
+
+  test('双语 locale/{zh,en}.json 与静态矢量预览图 previews/panel.svg 严格合规', async () => {
+    const manifest = JSON.parse(await readFile(new URL('./reeve.plugin.json', import.meta.url), 'utf8'));
+    const allowedKeys = new Set(['title', 'description', 'detail']);
+
+    for (const lang of ['zh', 'en']) {
+      const localeUrl = new URL(`./locale/${lang}.json`, import.meta.url);
+      const st = await lstat(localeUrl);
+      expect(st.isFile()).toBe(true);
+      expect(st.isSymbolicLink()).toBe(false);
+      const raw = await readFile(localeUrl, 'utf8');
+      expect(Buffer.byteLength(raw, 'utf8')).toBeLessThan(8192);
+      const data = JSON.parse(raw);
+      for (const k of Object.keys(data)) {
+        expect(allowedKeys.has(k)).toBe(true);
+      }
+      expect(Buffer.byteLength(data.title, 'utf8')).toBeGreaterThan(0);
+      expect(Buffer.byteLength(data.title, 'utf8')).toBeLessThanOrEqual(120);
+      expect(Buffer.byteLength(data.description, 'utf8')).toBeGreaterThan(0);
+      expect(Buffer.byteLength(data.description, 'utf8')).toBeLessThanOrEqual(1000);
+      expect(Buffer.byteLength(data.detail, 'utf8')).toBeGreaterThan(0);
+      expect(Buffer.byteLength(data.detail, 'utf8')).toBeLessThanOrEqual(16384);
+      if (lang === 'zh') {
+        expect(data.title).toBe(manifest.name);
+      } else {
+        expect(data.title).not.toMatch(/[\u4e00-\u9fff]/);
+      }
+    }
+
+    expect(manifest.previews).toEqual(['previews/panel.svg']);
+    const svgUrl = new URL('./previews/panel.svg', import.meta.url);
+    const svgStat = await lstat(svgUrl);
+    expect(svgStat.isFile()).toBe(true);
+    expect(svgStat.isSymbolicLink()).toBe(false);
+    const svg = await readFile(svgUrl, 'utf8');
+    expect(Buffer.byteLength(svg, 'utf8')).toBeLessThan(16384);
+    expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(svg).toContain('width="480"');
+    expect(svg).toContain('height="280"');
+    expect(svg).toContain('viewBox="0 0 480 280"');
+    expect(svg).not.toMatch(/<(script|style|filter|image|foreignObject|pattern|text|tspan)\b/i);
+    expect(svg).not.toMatch(/\b(style|on[a-z]+|fx|fy)\s*=/i);
+    expect(svg).not.toMatch(/javascript:/i);
   });
 });

@@ -1,0 +1,5 @@
+{
+  "title": "Cloudflare Edge",
+  "description": "Connect to Cloudflare API v4 and local wrangler.toml / wrangler.jsonc configs to inspect Workers, Pages, read-only D1 SQL, R2, Queues, KV, DNS records, and cache purges.",
+  "detail": "## Key Capabilities\n\n- **Local Wrangler Discovery**: Automatically reads `wrangler.toml`, `wrangler.jsonc`, and `wrangler.json` to infer project names, account IDs, and D1, R2, KV, and Queues bindings.\n- **Read-Only Edge Diagnostics**: Inspect Workers scripts and phased deployments, Pages projects and build stages, D1 databases with strict read-only SQL guards, R2 buckets, Queues, and DNS zones.\n- **Guarded Mutations & Redaction**: Perform controlled KV writes with optional TTL, DNS record upserts, and targeted or full-zone CDN cache purges while automatically redacting sensitive keys and columns.\n- **Flexible Auth & Configuration**: Sign in via Wrangler CLI browser OAuth or an encrypted least-privilege API Token, and customize API timeout, default D1 row limits, and local Wrangler auto-detection."
+}

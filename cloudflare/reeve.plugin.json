@@ -11,6 +11,9 @@
   },
   "entry": "index.mjs",
   "icon": "icon.svg",
+  "previews": [
+    "previews/panel.svg"
+  ],
   "permissions": [
     "network:cloudflare",
     "fs:project-read"

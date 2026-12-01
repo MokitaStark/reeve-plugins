@@ -1,0 +1,5 @@
+{
+  "title": "Wallpaper Engine Dynamic Skins",
+  "description": "Dynamic wallpaper and liquid-glass skin engine for Reeve desktop, featuring five procedural looping presets, local Steam Wallpaper Engine Workshop scanning and subscription, and non-destructive reset.",
+  "detail": "## Key Capabilities\n\n- **Zero-Dependency Procedural Loops**: Built-in pure-JS GIF89a encoder with adaptive gradient palettes ships five looping presets (Aurora, Cyberpunk, Nebula, Matrix, Sunset) with customizable color palettes and resolution.\n- **Steam Workshop Integration**: Scans primary and secondary Steam libraries (App ID `431960`) for playable videos, GIFs, and images, and supports subscribing to Workshop URLs or IDs with automatic persistence.\n- **Liquid Glass Material Controls**: Syncs directly with Reeve's native dynamic wallpaper theme protocol to tune opacity, blur, glass strength, light/dark canvas tone, and fixed or random rotation across full-studio and quick panels.\n- **Non-Destructive Reset**: `restore_default_skin` reverts only wallpaper and appearance fields while preserving fonts, shortcuts, and all other desktop preferences."
+}

@@ -1,0 +1,5 @@
+{
+  "title": "Supabase 连接",
+  "description": "接入 Supabase Management API 与项目数据面，自动识别本地 config.toml 与 migrations，支持表结构自省、RLS 安全审计、迁移比对、Postgres 慢查询诊断与分支查询。",
+  "detail": "## 核心能力\n\n- **本地工程自动识别**：读取工作区 `supabase/config.toml`、`supabase/migrations/*.sql` 与 `.env` 中的项目引用，零阻塞呈现本地与云端就绪状态。\n- **数据库安全与迁移审计**：通过 `audit_rls_policies` 检查公开表是否遗漏 Row Level Security 策略，使用 `inspect_migrations` 对比本地迁移文件与远端已应用记录。\n- **性能诊断与数据面协同**：拉取 `pg_stat_statements` 慢查询与近期 `postgres_logs` 日志（自动脱敏），支持 Database Branching 分支列表、只读 SQL 自省、Edge Functions 调试、Storage 存储桶与邮箱脱敏的 Auth 用户概览。\n- **多重安全鉴权**：支持 Supabase CLI 浏览器一键授权或加密托管 Access Token 与可选数据面密钥，凭据仅注入当前插件独立进程。"
+}

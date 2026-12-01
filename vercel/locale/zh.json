@@ -1,0 +1,5 @@
+{
+  "title": "Vercel 部署连接",
+  "description": "接入 Vercel REST API 与本地 .vercel/project.json、vercel.json 配置，提供部署监控、构建日志排查、域名 DNS/SSL 诊断、Edge Config、脱敏环境变量管理及即时回滚与发布提升。",
+  "detail": "## 核心能力\n\n- **本地与云端配置聚合**：自动读取 `.vercel/project.json` 与 `vercel.json`，汇总项目元数据、Cron Jobs 定时任务、路由规则与团队上下文。\n- **部署监控与日志排障**：按环境（Production / Preview）与构建状态检索部署记录，拉取自动脱敏的构建事件流，快速定位失败根因。\n- **域名与边缘诊断**：并发检查绑定域名的验证状态、DNS 解析建议与 SSL 配置健康度，并支持查看团队下的 Edge Config 存储概览。\n- **受控发布治理**：只读列出环境变量键名且绝不暴露明文值；支持受控触发重部署、生产环境 Instant Rollback 即时回滚、Promote 提升发布及环境变量写入。"
+}

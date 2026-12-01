@@ -1,0 +1,5 @@
+{
+  "title": "GitHub / GitLab 协同",
+  "description": "自动识别工作区 Git 远端（GitHub、GitLab 及自建实例），提供仓库概览、PR/MR 与 Issue 查询、CI/Pipeline 流水线诊断，以及受控创建 PR/MR 与评论协同能力。",
+  "detail": "## 核心能力\n\n- **多平台远端自动识别**：解析工作区 `.git/config` 中的远端坐标，原生兼容 GitHub.com、GitHub Enterprise、GitLab.com 与私有部署 GitLab 实例。\n- **只读研发态势洞察**：一站式查看仓库元数据、开放与历史 PR/MR 详情与变更统计、按标签筛选的 Issue 列表，以及 GitHub Actions / GitLab Pipelines 最近运行状态。\n- **受控协作写入**：在确认分支状态后，可直接发起草稿或正式 PR/MR，并向指定 Issue 或 PR/MR 发表评审评论。\n- **纵深安全鉴权**：支持 GitHub CLI 浏览器无交互授权、GitHub OAuth 2.0 PKCE 或加密托管个人访问令牌，全程内置 SSRF 与越界符号链接防护，绝不回显明文令牌。"
+}

@@ -1,0 +1,5 @@
+{
+  "title": "Google A2UI Generative UI",
+  "description": "Native Google A2UI (v0.8 / v0.9 / v1.0) runtime with JSONL validation, RFC 6901 data-model binding, live Reeve canvas slots, render_ui card compilation, and bidirectional userAction round-trips.",
+  "detail": "## Key Capabilities\n\n- **Multi-Version Protocol Support**: Normalizes and exports A2UI `v0.8`, `v0.9`, and `v1.0` streams, extracting Markdown fenced JSONL and SSE payloads while validating component cycles and catalog compliance.\n- **20 Standard Catalog Components**: Renders layout containers, lists, tabbed views, forms, sliders, choice pickers, and media widgets bound to live RFC 6901 JSON Pointer data models.\n- **Dual Native Targets**: Interact live inside the Reeve side panel and full-width A2UI Studio with bidirectional `userAction` events, or compile any surface into an inline `render_ui` conversation card.\n- **Starter Templates & Security Guards**: Includes travel-booking, release-dashboard, and incident-triage templates, workspace-scoped persistence, and SSRF plus header-injection checks for remote endpoints."
+}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -436,6 +436,35 @@ describe('Reeve Supabase 连接器', () => {
     expect(unauth.badgeText).toBe('待授权');
     expect(JSON.stringify(unauth.view)).toContain('账号授权与连接');
     expect(JSON.stringify(unauth.view)).toContain('Supabase CLI');
+  });
+
+  it('双语 locale/{zh,en}.json 元数据文件结构与字节上限合规', () => {
+    const manifest = JSON.parse(readFileSync(new URL('./reeve.plugin.json', import.meta.url), 'utf8'));
+    const allowedKeys = new Set(['title', 'description', 'detail']);
+
+    for (const lang of ['zh', 'en']) {
+      const localeUrl = new URL(`./locale/${lang}.json`, import.meta.url);
+      const st = lstatSync(localeUrl);
+      expect(st.isFile()).toBe(true);
+      expect(st.isSymbolicLink()).toBe(false);
+      const raw = readFileSync(localeUrl, 'utf8');
+      expect(Buffer.byteLength(raw, 'utf8')).toBeLessThan(8192);
+      const data = JSON.parse(raw);
+      for (const k of Object.keys(data)) {
+        expect(allowedKeys.has(k)).toBe(true);
+      }
+      expect(Buffer.byteLength(data.title, 'utf8')).toBeGreaterThan(0);
+      expect(Buffer.byteLength(data.title, 'utf8')).toBeLessThanOrEqual(120);
+      expect(Buffer.byteLength(data.description, 'utf8')).toBeGreaterThan(0);
+      expect(Buffer.byteLength(data.description, 'utf8')).toBeLessThanOrEqual(1000);
+      expect(Buffer.byteLength(data.detail, 'utf8')).toBeGreaterThan(0);
+      expect(Buffer.byteLength(data.detail, 'utf8')).toBeLessThanOrEqual(16384);
+      if (lang === 'zh') {
+        expect(data.title).toBe(manifest.name);
+      } else {
+        expect(data.title).not.toMatch(/[\u4e00-\u9fff]/);
+      }
+    }
   });
 });
 

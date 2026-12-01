@@ -1,0 +1,5 @@
+{
+  "title": "Supabase Connector",
+  "description": "Integrate Supabase Management and data-plane APIs with local config.toml and migration detection for schema introspection, RLS audits, migration diffs, Postgres slow-query diagnostics, and branches.",
+  "detail": "## Key Capabilities\n\n- **Workspace Auto-Detection**: Reads local `supabase/config.toml`, `supabase/migrations/*.sql`, and `.env` project references with zero blocking requests on initial panel load.\n- **RLS Security & Migration Audits**: Inspect public tables for missing Row Level Security policies via `audit_rls_policies` and diff local migration files against remote `schema_migrations` history.\n- **Postgres & Data-Plane Diagnostics**: Analyze `pg_stat_statements` slow queries and redacted `postgres_logs`, list Database Branches, run guarded read-only SQL, inspect Storage buckets and redacted Auth users, and invoke Edge Functions.\n- **Isolated Authentication**: Sign in via Supabase CLI browser login or store encrypted Personal Access Tokens and optional service-role credentials scoped strictly to this plugin worker."
+}

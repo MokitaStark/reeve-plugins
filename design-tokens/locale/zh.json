@@ -1,0 +1,5 @@
+{
+  "title": "Design Tokens 治理与同步",
+  "description": "面向 .reeve/design-tokens.json 的令牌工程插件：扫描 CSS、Tailwind、TSX 与 Vue 中的硬编码色值与非标尺寸漂移，并将标准 Tokens 单向同步生成为 CSS Variables、Tailwind v4 @theme 或 SwiftUI 扩展。",
+  "detail": "## 核心能力\n\n- **前端样式漂移精准扫描**：离线扫描 CSS、SCSS、TSX、Vue、Svelte 与 HTML 中的硬编码色值（Hex / RGB / HSL / Tailwind 任意值）以及非标字号、间距与圆角，自动跳过注释与自定义属性声明。\n- **语义化替换推荐**：基于感知色差与像素差值，将每处硬编码值匹配至 `.reeve/design-tokens.json` 中最接近的语义 Token，帮助团队消除重复造轮子。\n- **多端令牌代码单向生成**：支持从同一份 Design Tokens 规范一键生成 `:root` CSS Variables、Tailwind CSS v4 `@theme` 命名空间变量及 SwiftUI `Color` / 尺寸扩展代码，并提供 `dryRun` 预览与自定义前缀。\n- **与 Figma 插件无缝衔接**：配合 Figma 插件导出的 `.reeve/design-tokens.json`，形成从设计稿提取、源码漂移审计到多端代码落盘的完整闭环。"
+}

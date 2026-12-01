@@ -1,0 +1,5 @@
+{
+  "title": "Google A2UI 生成式 UI",
+  "description": "兼容 Google A2UI（v0.8 / v0.9 / v1.0）生成式界面协议，提供多版本 JSONL 校验与导出、RFC 6901 数据绑定、Reeve 原生实时画布、render_ui 对话卡片编译及双向 userAction 闭环。",
+  "detail": "## 核心能力\n\n- **多版本协议归一化**：原生支持 A2UI `v0.8`、`v0.9` 与 `v1.0` 消息流与跨版本 JSONL 导出，自动提取 Markdown 代码块与 SSE 流并检测组件环路及目录合规性。\n- **20 种标准交互组件**：覆盖布局容器、列表、分页 Tabs、表单输入、滑块、多选、日期选择与媒体组件，支持按 RFC 6901 JSON Pointer 增量更新数据模型。\n- **双目标原生渲染**：既可在 Reeve 右侧伴随面板与全幅 A2UI 工作台中实时交互并回传 `userAction`，也可通过 `compile_to_render_ui` 编译为对话内嵌 `render_ui` 卡片。\n- **内置模板与安全护栏**：自带行程预订、发布看板与故障工单 3 套开箱模板，工作区持久化严格阻断路径逃逸，远端回调内置 SSRF 与请求头防注入校验。"
+}

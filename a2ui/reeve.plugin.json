@@ -10,6 +10,9 @@
   },
   "entry": "index.mjs",
   "icon": "icon.svg",
+  "previews": [
+    "previews/panel.svg"
+  ],
   "permissions": [
     "fs:project-read",
     "fs:project-write",

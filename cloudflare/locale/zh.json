@@ -1,0 +1,5 @@
+{
+  "title": "Cloudflare 边缘连接",
+  "description": "接入 Cloudflare API v4 与本地 wrangler.toml / wrangler.jsonc 配置，覆盖 Workers、Pages、D1 只读查询、R2、Queues、受控 KV 读写、DNS 管理与 CDN 缓存清理。",
+  "detail": "## 核心能力\n\n- **Wrangler 本地自省**：自动识别工作区 `wrangler.toml` / `wrangler.jsonc` / `wrangler.json` 中的项目名、账户 ID 及 D1 / R2 / KV / Queues 绑定。\n- **全栈边缘只读巡检**：涵盖 Workers 脚本与灰度部署版本、Pages 项目与部署阶段、D1 表结构与严格只读 SQL 查询、R2 存储桶、Queues 队列与 DNS 解析记录。\n- **受控变更与防泄密**：支持带 TTL 的 KV 写入、DNS 记录创建/更新以及按 URL 或全量清理 CDN 缓存；D1 与 KV 自动对敏感列与敏感键脱敏，返回体绝不回显明文密钥。\n- **灵活授权与配置**：支持 Wrangler CLI 浏览器一键授权或加密托管最小权限 API Token，并可在插件配置中自定义请求超时、D1 默认行数上限及自动探测开关。"
+}

@@ -1,0 +1,5 @@
+{
+  "title": "Vercel Deployments",
+  "description": "Connect to the Vercel REST API alongside local .vercel/project.json and vercel.json configs for deployment monitoring, build log triage, DNS/SSL diagnostics, Edge Config, redacted env vars, and instant rollbacks.",
+  "detail": "## Key Capabilities\n\n- **Unified Project Context**: Automatically parses local `.vercel/project.json` and `vercel.json` to surface project bindings, Cron Jobs, routing rules, and team scopes.\n- **Deployment & Build Log Triage**: Filter deployments by environment or build state and fetch automatically redacted build event streams to pinpoint failures fast.\n- **Domain & Edge Diagnostics**: Audit domain verification, DNS records, and SSL health concurrently, alongside Edge Config store summaries.\n- **Controlled Release Actions**: Inspect environment variable metadata without ever exposing plaintext secrets, and execute guarded redeployments, Instant Rollbacks, production promotions, or env var updates."
+}

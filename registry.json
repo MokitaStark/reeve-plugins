@@ -128,7 +128,7 @@
         "项目 Git 仓库；私有仓库建议配置 GITHUB_TOKEN / GH_TOKEN / GITLAB_TOKEN 或登录 gh CLI"
       ],
       "featured": true,
-      "sha256": "0b96b473d06d13773de5d58667c775f32694b5ccd35c6d1f29d4e0b3ac4c5232",
+      "sha256": "1e2d77efbd94574af2ea3f4c70cd8d385527772ac0c4b7f17e88320886cbebc4",
       "permissionRisk": "high"
     },
     {
@@ -291,7 +291,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "d594c8b0547e1235cb515042c42e02edbdba62fa233aca12514c945cca2c9f74",
+      "sha256": "b7a76ce22188fe1b14d3aae6363e2a02effc5313118d96605560ceac035cba3b",
       "permissionRisk": "medium"
     },
     {
@@ -329,7 +329,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "8d09373b30703067bcafd47dafaf41291acb8b0b222edaeef9a6b72822e47ecf",
+      "sha256": "ee8cc069770c592ae6d83043e0df380bf1f60520eec399e7972f04686c3f1aea",
       "permissionRisk": "medium"
     },
     {
@@ -368,7 +368,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "3c025162d5dfba52e01189cd8e32ea7f102379a982eb6d1be7116c5ff10ef6e9",
+      "sha256": "6a12dfcd81c7dad541b9be11686266930f049898fdf2ca2d35ebad4c2de38212",
       "permissionRisk": "medium",
       "contractVersion": 1
     },
@@ -676,7 +676,7 @@
         "需配置环境变量 FIGMA_TOKEN（Personal Access Token）"
       ],
       "featured": true,
-      "sha256": "6e6453e52f196310264bb3ab3da6c365c7e6cf9e64b96d9cd7365d4b86ac87a1",
+      "sha256": "b92e91d3c051a78cc21c0d92584054f1a684237e587449623bc0c3bd47d4214f",
       "permissionRisk": "high"
     },
     {
@@ -706,7 +706,7 @@
         "开箱即用（零外部依赖，需项目根存在 .reeve/design-tokens.json）"
       ],
       "featured": true,
-      "sha256": "c1c81dbd8e08d24b535e295f76dc77b7098a36cbd7440b8ef577f5580077bc9d",
+      "sha256": "09f8366442c5ac81c4b8137af83427b9e307fc7cec49db3f16e29874c431f8de",
       "permissionRisk": "high"
     },
     {
@@ -1241,7 +1241,7 @@
       "releaseNotes": "首发版本：支持跨语言 .env 漂移巡检、15+ 规则离线防泄密扫描、.gitignore 防护校验与白名单同步 .env.example 模板，全程零明文密钥输出。",
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "8e029b5f31b6c036362f224db6990714f25a708d9a923fdfa78b52891798d4ce",
+      "sha256": "2863a0c398224761942e60002aa99d31d01da3bd41a1901f10f0e34a19369344",
       "permissionRisk": "high",
       "contractVersion": 1
     },
@@ -1274,7 +1274,7 @@
       "releaseNotes": "首发版本：支持跨语言模块依赖图与 Mermaid 导出、迭代 Tarjan 循环依赖检测、变更爆炸半径与受影响测试归类，及原生架构图谱工作台。",
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "1f4b006965218936e7b591c71375e44cefdc4d2b0169620546a12cbe7e0a4790",
+      "sha256": "feb1fa45df94c44a8f35bdae5b1665702ea77b4d1f2659bf3efdd6b37eecab84",
       "permissionRisk": "low",
       "contractVersion": 1
     },
@@ -1306,7 +1306,7 @@
         "开箱即用（纯本地即可使用；对接远端服务可选配置 A2UI_ENDPOINT_URL / A2UI_API_KEY）"
       ],
       "featured": true,
-      "sha256": "692929fa3d06f96ce87474b1907fdba4195bbd16423f73ae63de70b069c0468f",
+      "sha256": "912c57dd53fbda2ebf936b4701e693ed12370b7f8e97ec70a63ff51c21317339",
       "permissionRisk": "high"
     },
     {
@@ -1338,7 +1338,7 @@
         "开箱即用（零依赖内置 GIF89a 引擎；可选联动本机 Steam Wallpaper Engine 创意工坊）"
       ],
       "featured": true,
-      "sha256": "069f4963990e5abef097012f8f93dc24e8492cf8eb07dc53186cf5bd0aa69f07",
+      "sha256": "5baf4904c3f1350a1623437cc28801f64f46bac62d5dfdeee39dc0b4b7b90090",
       "permissionRisk": "high"
     },
     {

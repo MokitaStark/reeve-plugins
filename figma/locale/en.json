@@ -1,0 +1,5 @@
+{
+  "title": "Figma Design Bridge",
+  "description": "Connect to the Figma REST API to parse design links and node trees, export normalized Design Tokens to .reeve/design-tokens.json, download PNG baselines for visual diffing, export assets, and manage comments.",
+  "detail": "## Key Capabilities\n\n- **Direct Link & Node Inspection**: Extracts `fileKey` and `node-id` directly from `figma.com` URLs to inspect page hierarchies, colors, typography, Auto-Layout spacing, radii, and shadows.\n- **Normalized Design Tokens Export**: Pulls from Figma Local Variables (gracefully falling back to Styles and node traversal when scopes are restricted) and writes Reeve-compliant `.reeve/design-tokens.json` in merge or overwrite mode.\n- **Visual Baselines & Asset Export**: Downloads verified PNG frame renders into `.reeve/design-baselines/` for pixel-level visual diffing and generates on-demand PNG, SVG, JPG, or PDF asset links.\n- **Review Workflow & Secure Auth**: Read and post Figma review comments using an encrypted Personal Access Token or Figma OAuth 2.0 PKCE, with auth headers automatically stripped on third-party asset downloads."
+}

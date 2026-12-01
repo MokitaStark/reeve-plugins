@@ -20,7 +20,22 @@ const ALLOWED_CONFIG_TYPES = new Set(["string", "number", "boolean", "select"]);
 const ICON_IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
 const MAX_SVG_BYTES = 256 * 1024;
 const MAX_IMAGE_ICON_BYTES = 512 * 1024;
+const MAX_BITMAP_DIMENSION = 4096;
+const MAX_BITMAP_PIXELS = 16000000;
+const MAX_SVG_ELEMENTS = 2000;
+const MAX_SVG_USE_ELEMENTS = 32;
 const MAX_CONFIG_STRING_BYTES = 4096;
+const LOCALE_TAG_RE = /^[a-z]{2}(?:-(?:[A-Z][a-z]{3}|[A-Z]{2}|[0-9]{3}))?(?:-(?:[A-Z]{2}|[0-9]{3}))?$/;
+const ALLOWED_LOCALE_FIELDS = new Set(["title", "description", "detail"]);
+const MAX_LOCALE_FILE_BYTES = 32 * 1024;
+const MAX_LOCALE_TITLE_BYTES = 120;
+const MAX_LOCALE_DESC_BYTES = 1000;
+const MAX_LOCALE_DETAIL_BYTES = 16 * 1024;
+const MAX_DETAIL_DOC_BYTES = 128 * 1024;
+const MAX_PREVIEWS_COUNT = 4;
+const MAX_DEPENDENCIES_COUNT = 16;
+const MAX_LOCALES_COUNT = 8;
+const UTF8_FATAL_DECODER = new TextDecoder("utf-8", { fatal: true });
 const AUTH_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
 const AUTH_ENV_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
 const ALLOWED_AUTH_TYPES = new Set(["cli_session", "oauth2", "token"]);
@@ -269,6 +284,475 @@ function validateManifestConfigSchema(schema, pluginId) {
     }
     if (f.default !== undefined && f.default !== null) {
       validateConfigDefaultValue({ ...f, key, type }, f.default, pluginId);
+    }
+  }
+}
+
+function resolveSafePluginAssetPath(pluginDir, relRaw) {
+  if (typeof relRaw !== "string") {
+    return { error: "路径必须是字符串" };
+  }
+  const trimmed = relRaw.trim();
+  if (!trimmed || trimmed.includes("\0")) {
+    return { error: "路径不能为空或包含空字符" };
+  }
+  const normalized = trimmed.replaceAll("\\", "/");
+  if (normalized.startsWith("/") || /^[a-zA-Z]:/.test(normalized)) {
+    return { error: `不允许绝对路径: ${trimmed}` };
+  }
+  const cleaned = path.posix.normalize(normalized);
+  if (!cleaned || cleaned === "." || cleaned === ".." || cleaned.startsWith("../")) {
+    return { error: `路径越界: ${trimmed}` };
+  }
+  const fullPath = path.resolve(pluginDir, cleaned);
+  if (!fullPath.startsWith(pluginDir + path.sep)) {
+    return { error: `路径越界: ${trimmed}` };
+  }
+  // 逐段使用 lstat 检查，严格禁止任意路径段为符号链接
+  const segments = cleaned.split("/").filter(Boolean);
+  let cur = pluginDir;
+  for (const seg of segments) {
+    cur = path.join(cur, seg);
+    if (!fs.existsSync(cur)) {
+      return { error: `文件不存在: ${trimmed}` };
+    }
+    const st = fs.lstatSync(cur);
+    if (st.isSymbolicLink()) {
+      return { error: `禁止符号链接: ${trimmed}` };
+    }
+  }
+  const finalStat = fs.lstatSync(fullPath);
+  if (!finalStat.isFile()) {
+    return { error: `目标必须是常规文件: ${trimmed}` };
+  }
+  return { cleaned, fullPath, stat: finalStat };
+}
+
+function verifyBitmapMagicHeader(ext, buf) {
+  if (ext === ".png") {
+    return (
+      buf.length >= 8 &&
+      buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+      buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a
+    );
+  }
+  if (ext === ".jpg" || ext === ".jpeg") {
+    return buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  }
+  if (ext === ".webp") {
+    return (
+      buf.length >= 12 &&
+      buf.subarray(0, 4).toString("ascii") === "RIFF" &&
+      buf.subarray(8, 12).toString("ascii") === "WEBP"
+    );
+  }
+  return false;
+}
+
+function parseBitmapDimensions(ext, buf) {
+  if (!verifyBitmapMagicHeader(ext, buf)) return null;
+  if (ext === ".png") {
+    if (buf.length < 24 || buf.subarray(12, 16).toString("ascii") !== "IHDR") return null;
+    return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  }
+  if (ext === ".jpg" || ext === ".jpeg") {
+    let i = 2;
+    while (i + 3 < buf.length) {
+      if (buf[i] !== 0xff) {
+        i++;
+        continue;
+      }
+      while (i < buf.length && buf[i] === 0xff) i++;
+      if (i >= buf.length) break;
+      const marker = buf[i++];
+      if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+        continue;
+      }
+      if (i + 1 >= buf.length) break;
+      const segLen = buf.readUInt16BE(i);
+      if (segLen < 2 || i + segLen > buf.length) break;
+      if (
+        (marker >= 0xc0 && marker <= 0xc3) ||
+        (marker >= 0xc5 && marker <= 0xc7) ||
+        (marker >= 0xc9 && marker <= 0xcb) ||
+        (marker >= 0xcd && marker <= 0xcf)
+      ) {
+        if (segLen < 7) return null;
+        return { height: buf.readUInt16BE(i + 3), width: buf.readUInt16BE(i + 5) };
+      }
+      i += segLen;
+    }
+    return null;
+  }
+  if (ext === ".webp") {
+    if (buf.length < 30) return null;
+    const chunk = buf.subarray(12, 16).toString("ascii");
+    if (chunk === "VP8 ") {
+      if (buf[23] !== 0x9d || buf[24] !== 0x01 || buf[25] !== 0x2a) return null;
+      return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+    }
+    if (chunk === "VP8L") {
+      if (buf[20] !== 0x2f) return null;
+      const bits = buf.readUInt32LE(21);
+      return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+    }
+    if (chunk === "VP8X") {
+      const width = (buf[24] | (buf[25] << 8) | (buf[26] << 16)) + 1;
+      const height = (buf[27] | (buf[28] << 8) | (buf[29] << 16)) + 1;
+      return { width, height };
+    }
+  }
+  return null;
+}
+
+function verifyBitmapMagicAndDimensions(ext, buf) {
+  const dims = parseBitmapDimensions(ext, buf);
+  if (!dims) return false;
+  return (
+    dims.width > 0 &&
+    dims.height > 0 &&
+    dims.width <= MAX_BITMAP_DIMENSION &&
+    dims.height <= MAX_BITMAP_DIMENSION &&
+    dims.width * dims.height <= MAX_BITMAP_PIXELS
+  );
+}
+
+function normalizeLocaleTag(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "";
+  return trimmed
+    .split("-")
+    .map((part, idx) => {
+      if (idx === 0) return part.toLowerCase();
+      if (part.length === 2) return part.toUpperCase();
+      if (part.length === 4) return part[0].toUpperCase() + part.slice(1).toLowerCase();
+      return part;
+    })
+    .join("-");
+}
+
+function validateSingleLocaleMeta(rawLang, meta, pluginId, sourceLabel, opts = {}) {
+  const lang = normalizeLocaleTag(rawLang);
+  if (!LOCALE_TAG_RE.test(lang)) {
+    errors.push(`插件 ${pluginId} ${sourceLabel} 语言标识无效: ${rawLang}`);
+    return null;
+  }
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) {
+    errors.push(`插件 ${pluginId} ${sourceLabel} (${lang}) 必须是 JSON 对象`);
+    return lang;
+  }
+  for (const k of Object.keys(meta)) {
+    if (!ALLOWED_LOCALE_FIELDS.has(k)) {
+      errors.push(`插件 ${pluginId} ${sourceLabel} (${lang}) 包含未知字段: ${k}`);
+    }
+    if (opts.forbidDetail && k === "detail" && String(meta[k] || "").trim() !== "") {
+      errors.push(`插件 ${pluginId} ${sourceLabel} (${lang}) 禁止在列表索引中夹带长文本 detail`);
+    }
+  }
+  const checkStr = (field, maxBytes) => {
+    const val = meta[field];
+    if (val === undefined || val === null) return;
+    if (typeof val !== "string" || val.includes("\0")) {
+      errors.push(`插件 ${pluginId} ${sourceLabel} (${lang}).${field} 必须是合法字符串`);
+      return;
+    }
+    if (Buffer.byteLength(val.trim(), "utf8") > maxBytes) {
+      errors.push(`插件 ${pluginId} ${sourceLabel} (${lang}).${field} 超过 ${maxBytes} 字节上限`);
+    }
+  };
+  checkStr("title", MAX_LOCALE_TITLE_BYTES);
+  checkStr("description", MAX_LOCALE_DESC_BYTES);
+  if (!opts.forbidDetail) {
+    checkStr("detail", MAX_LOCALE_DETAIL_BYTES);
+  }
+  return lang;
+}
+
+function validatePluginLocales(pluginDir, manifest, pluginId) {
+  const allLangs = new Set();
+  if (manifest.locales !== undefined && manifest.locales !== null) {
+    if (typeof manifest.locales !== "object" || Array.isArray(manifest.locales)) {
+      errors.push(`插件 ${pluginId} manifest.locales 必须是对象`);
+    } else {
+      const entries = Object.entries(manifest.locales);
+      if (entries.length > MAX_LOCALES_COUNT) {
+        errors.push(`插件 ${pluginId} manifest.locales 超过 ${MAX_LOCALES_COUNT} 种语言上限`);
+      }
+      for (const [lang, meta] of entries) {
+        const norm = validateSingleLocaleMeta(lang, meta, pluginId, "manifest.locales");
+        if (norm) allLangs.add(norm);
+      }
+    }
+  }
+
+  const localeDir = path.join(pluginDir, "locale");
+  if (fs.existsSync(localeDir)) {
+    const dirStat = fs.lstatSync(localeDir);
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+      errors.push(`插件 ${pluginId} locale/ 必须是常规目录且禁止符号链接`);
+    } else {
+      const fileLangSeen = new Set();
+      for (const entry of fs.readdirSync(localeDir, { withFileTypes: true })) {
+        const filePath = path.join(localeDir, entry.name);
+        if (entry.isSymbolicLink()) {
+          errors.push(`插件 ${pluginId} locale/${entry.name} 禁止符号链接`);
+          continue;
+        }
+        if (!entry.name.endsWith(".json")) {
+          continue;
+        }
+        if (!entry.isFile()) {
+          errors.push(`插件 ${pluginId} locale/${entry.name} 必须是常规文件`);
+          continue;
+        }
+        const rawLang = entry.name.slice(0, -".json".length);
+        const st = fs.lstatSync(filePath);
+        if (st.size > MAX_LOCALE_FILE_BYTES) {
+          errors.push(`插件 ${pluginId} locale/${entry.name} 超过 32 KiB 上限`);
+          continue;
+        }
+        try {
+          const rawBuf = fs.readFileSync(filePath);
+          const decoded = UTF8_FATAL_DECODER.decode(rawBuf);
+          const parsed = JSON.parse(decoded);
+          const norm = validateSingleLocaleMeta(rawLang, parsed, pluginId, `locale/${entry.name}`);
+          if (norm) {
+            if (fileLangSeen.has(norm)) {
+              errors.push(`插件 ${pluginId} locale/ 存在同义重复语言文件（规范化后冲突）: ${norm}`);
+            }
+            fileLangSeen.add(norm);
+            allLangs.add(norm);
+          }
+        } catch (err) {
+          errors.push(`插件 ${pluginId} locale/${entry.name} UTF-8 或 JSON 解析失败: ${err.message}`);
+        }
+      }
+      if (allLangs.size > MAX_LOCALES_COUNT) {
+        errors.push(`插件 ${pluginId} 多语言种类总数超过 ${MAX_LOCALES_COUNT} 种上限`);
+      }
+    }
+  }
+
+  // 若声明了静态富详情文档 docs/DETAIL.md，一并校验防符号链接、严格 UTF-8、无空字节与体积上限
+  const docsDir = path.join(pluginDir, "docs");
+  if (fs.existsSync(docsDir)) {
+    const docsStat = fs.lstatSync(docsDir);
+    if (docsStat.isSymbolicLink() || !docsStat.isDirectory()) {
+      errors.push(`插件 ${pluginId} docs/ 必须是常规目录且禁止符号链接`);
+    } else {
+      const detailDocPath = path.join(docsDir, "DETAIL.md");
+      if (fs.existsSync(detailDocPath)) {
+        const resolved = resolveSafePluginAssetPath(pluginDir, "docs/DETAIL.md");
+        if (resolved.error) {
+          errors.push(`插件 ${pluginId} docs/DETAIL.md 校验失败: ${resolved.error}`);
+        } else if (resolved.stat.size > MAX_DETAIL_DOC_BYTES) {
+          errors.push(`插件 ${pluginId} docs/DETAIL.md 超过 128 KiB 上限`);
+        } else {
+          const content = fs.readFileSync(resolved.fullPath);
+          if (content.includes(0)) {
+            errors.push(`插件 ${pluginId} docs/DETAIL.md 包含非法空字节`);
+          } else {
+            try {
+              UTF8_FATAL_DECODER.decode(content);
+            } catch {
+              errors.push(`插件 ${pluginId} docs/DETAIL.md 不是有效的 UTF-8 文本`);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+function validateSafeStaticSVGContent(text, pluginId, relPath) {
+  const lower = text.toLowerCase();
+  if (!lower.includes("<svg")) {
+    errors.push(`插件 ${pluginId} SVG 预览图缺少 <svg> 根节点: ${relPath}`);
+    return;
+  }
+  if (
+    lower.includes("<!doctype") ||
+    lower.includes("<!entity") ||
+    lower.includes("<script") ||
+    lower.includes("<foreignobject") ||
+    lower.includes("<iframe") ||
+    lower.includes("<object") ||
+    lower.includes("<embed") ||
+    lower.includes("<style") ||
+    lower.includes("<animate") ||
+    lower.includes("<set") ||
+    lower.includes("<image") ||
+    /<a[\s>]/i.test(text) ||
+    lower.includes("javascript:") ||
+    lower.includes("vbscript:") ||
+    lower.includes("data:text/html") ||
+    /\bon[a-z]+\s*=/i.test(text)
+  ) {
+    errors.push(`插件 ${pluginId} SVG 预览图包含禁止的脚本、动画、实体或危险元素: ${relPath}`);
+    return;
+  }
+  // 校验所有 href / xlink:href 仅允许文档内 #id 片段引用，禁止外链或协议跳转
+  const hrefRe = /\b(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+  for (const m of text.matchAll(hrefRe)) {
+    const val = (m[1] ?? m[2] ?? "").trim();
+    if (!val.startsWith("#") || val.length <= 1) {
+      errors.push(`插件 ${pluginId} SVG 预览图禁止非 #id 的 href/xlink:href 引用 (${val}): ${relPath}`);
+      return;
+    }
+  }
+  // 校验所有 url(...) 仅允许文档内 #id
+  const cssUrlRe = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]+))\s*\)/gi;
+  for (const m of text.matchAll(cssUrlRe)) {
+    const val = (m[1] ?? m[2] ?? m[3] ?? "").trim();
+    if (!val.startsWith("#") || val.length <= 1) {
+      errors.push(`插件 ${pluginId} SVG 预览图禁止外部 url() 引用 (${val}): ${relPath}`);
+      return;
+    }
+  }
+  // 限制总元素数与 <use> 数量防范 Billion Laughs DoS
+  const allOpenTags = text.match(/<[a-zA-Z][\w:-]*\b/g) || [];
+  if (allOpenTags.length > MAX_SVG_ELEMENTS) {
+    errors.push(`插件 ${pluginId} SVG 预览图元素数超过 ${MAX_SVG_ELEMENTS} 上限: ${relPath}`);
+    return;
+  }
+  const useTags = text.match(/<use[\s/>]/gi) || [];
+  if (useTags.length > MAX_SVG_USE_ELEMENTS) {
+    errors.push(`插件 ${pluginId} SVG 预览图 <use> 元素数超过 ${MAX_SVG_USE_ELEMENTS} 上限: ${relPath}`);
+    return;
+  }
+  // 必须包含至少 1 个有效绘制图形元素（拒绝剥离后为空壳的 SVG）
+  if (!/<(?:path|rect|circle|ellipse|line|polyline|polygon|text|use)[\s/>]/i.test(text)) {
+    errors.push(`插件 ${pluginId} SVG 预览图缺少有效绘制图形元素（空壳 SVG）: ${relPath}`);
+  }
+}
+
+function validatePluginPreviews(pluginDir, manifest, pluginId) {
+  if (manifest.previews === undefined || manifest.previews === null) return;
+  if (!Array.isArray(manifest.previews)) {
+    errors.push(`插件 ${pluginId} manifest.previews 必须是数组`);
+    return;
+  }
+  if (manifest.previews.length > MAX_PREVIEWS_COUNT) {
+    errors.push(`插件 ${pluginId} manifest.previews 最多允许声明 ${MAX_PREVIEWS_COUNT} 项`);
+    return;
+  }
+  const seen = new Set();
+  for (const rawRel of manifest.previews) {
+    const resolved = resolveSafePluginAssetPath(pluginDir, rawRel);
+    if (resolved.error) {
+      errors.push(`插件 ${pluginId} previews 项无效 (${rawRel}): ${resolved.error}`);
+      continue;
+    }
+    if (seen.has(resolved.cleaned)) {
+      errors.push(`插件 ${pluginId} previews 存在重复路径: ${resolved.cleaned}`);
+      continue;
+    }
+    seen.add(resolved.cleaned);
+    const ext = path.extname(resolved.cleaned).toLowerCase();
+    if (ext === ".svg") {
+      if (resolved.stat.size > MAX_SVG_BYTES) {
+        errors.push(`插件 ${pluginId} SVG 预览图超过 256 KiB 上限: ${resolved.cleaned}`);
+        continue;
+      }
+      const rawBuf = fs.readFileSync(resolved.fullPath);
+      if (rawBuf.includes(0)) {
+        errors.push(`插件 ${pluginId} SVG 预览图包含空字节: ${resolved.cleaned}`);
+        continue;
+      }
+      let text = "";
+      try {
+        text = UTF8_FATAL_DECODER.decode(rawBuf);
+      } catch {
+        errors.push(`插件 ${pluginId} SVG 预览图不是有效的 UTF-8 文本: ${resolved.cleaned}`);
+        continue;
+      }
+      validateSafeStaticSVGContent(text, pluginId, resolved.cleaned);
+    } else if (ICON_IMAGE_EXTS.has(ext)) {
+      if (resolved.stat.size > MAX_IMAGE_ICON_BYTES) {
+        errors.push(`插件 ${pluginId} 位图预览图超过 512 KiB 上限: ${resolved.cleaned}`);
+        continue;
+      }
+      const rawBuf = fs.readFileSync(resolved.fullPath);
+      if (!verifyBitmapMagicAndDimensions(ext, rawBuf)) {
+        errors.push(`插件 ${pluginId} 位图预览图文件头无效或像素尺寸超过 4096x4096 (<=16M 像素) 上限: ${resolved.cleaned}`);
+      }
+    } else {
+      errors.push(`插件 ${pluginId} previews 扩展名不受支持（仅支持 .svg/.png/.jpg/.jpeg/.webp）: ${resolved.cleaned}`);
+    }
+  }
+}
+
+function validateRegistryItemStep3Fields(item, manifest, manifestKind) {
+  if (item.locales !== undefined && item.locales !== null) {
+    if (typeof item.locales !== "object" || Array.isArray(item.locales)) {
+      errors.push(`插件 ${item.id} registry.json locales 必须是对象`);
+    } else {
+      const entries = Object.entries(item.locales);
+      if (entries.length > MAX_LOCALES_COUNT) {
+        errors.push(`插件 ${item.id} registry.json locales 超过 ${MAX_LOCALES_COUNT} 种语言上限`);
+      }
+      for (const [lang, meta] of entries) {
+        validateSingleLocaleMeta(lang, meta, item.id, "registry.json locales", { forbidDetail: true });
+      }
+    }
+  }
+  if (item.dependencies !== undefined && item.dependencies !== null) {
+    validatePluginDependencies({ dependencies: item.dependencies }, item.id);
+    if (manifestKind === "worker" || manifestKind === "config") {
+      const regKey = JSON.stringify((item.dependencies || []).map((d) => ({
+        pluginId: String(d?.pluginId || "").trim(),
+        versionRange: String(d?.versionRange || "").trim(),
+        optional: Boolean(d?.optional),
+      })));
+      const mfKey = JSON.stringify((manifest.dependencies || []).map((d) => ({
+        pluginId: String(d?.pluginId || "").trim(),
+        versionRange: String(d?.versionRange || "").trim(),
+        optional: Boolean(d?.optional),
+      })));
+      if (regKey !== mfKey) {
+        errors.push(`插件 ${item.id} registry.json dependencies 与清单不一致`);
+      }
+    }
+  }
+}
+
+function validatePluginDependencies(manifest, pluginId) {
+  if (manifest.dependencies === undefined || manifest.dependencies === null) return;
+  if (!Array.isArray(manifest.dependencies)) {
+    errors.push(`插件 ${pluginId} manifest.dependencies 必须是数组`);
+    return;
+  }
+  if (manifest.dependencies.length > MAX_DEPENDENCIES_COUNT) {
+    errors.push(`插件 ${pluginId} manifest.dependencies 最多允许声明 ${MAX_DEPENDENCIES_COUNT} 项`);
+    return;
+  }
+  const seen = new Set();
+  for (const dep of manifest.dependencies) {
+    if (!dep || typeof dep !== "object" || Array.isArray(dep)) {
+      errors.push(`插件 ${pluginId} manifest.dependencies 存在无效条目`);
+      continue;
+    }
+    const depId = String(dep.pluginId || "").trim();
+    if (!PLUGIN_ID_RE.test(depId)) {
+      errors.push(`插件 ${pluginId} 依赖 pluginId 无效: ${dep?.pluginId}`);
+      continue;
+    }
+    if (depId === pluginId) {
+      errors.push(`插件 ${pluginId} 不能声明依赖自身`);
+      continue;
+    }
+    if (seen.has(depId)) {
+      errors.push(`插件 ${pluginId} 存在重复依赖项: ${depId}`);
+      continue;
+    }
+    seen.add(depId);
+    if (dep.versionRange !== undefined && dep.versionRange !== null && String(dep.versionRange).trim() !== "") {
+      if (typeof dep.versionRange !== "string" || !isValidReeveVersionConstraint(dep.versionRange.trim())) {
+        errors.push(`插件 ${pluginId} 依赖 ${depId} 的 versionRange 语法无效: ${dep.versionRange}`);
+      }
+    }
+    if (dep.optional !== undefined && typeof dep.optional !== "boolean") {
+      errors.push(`插件 ${pluginId} 依赖 ${depId} 的 optional 必须是布尔值`);
     }
   }
 }
@@ -840,9 +1324,14 @@ if (!fs.existsSync(registryPath)) {
             }
           }
 
+          validatePluginLocales(pluginDir, manifest, item.id);
+          validateRegistryItemStep3Fields(item, manifest, manifestKind);
+
           if (manifestKind === "worker" || manifestKind === "config") {
             validateManifestAuth(manifest.auth, item.id, item.authMethods);
             validateManifestConfigSchema(manifest.configSchema, item.id);
+            validatePluginPreviews(pluginDir, manifest, item.id);
+            validatePluginDependencies(manifest, item.id);
             if (Array.isArray(manifest.slots)) {
               if (manifest.slots.length > 20) {
                 errors.push(`插件 ${item.id} 声明的 slots 超过 20 个上限`);
