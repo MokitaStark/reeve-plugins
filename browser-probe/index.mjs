@@ -538,6 +538,38 @@ async function runChromeInspectViaCDP(chromeBin, targetUrl, timeoutMs = 12_000, 
   }
 }
 
+function isPlainConfigObject(val) {
+  return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+}
+
+function clampIntConfig(raw, fallback, min, max) {
+  if (
+    raw === null ||
+    raw === undefined ||
+    typeof raw === 'boolean' ||
+    typeof raw === 'object' ||
+    (typeof raw === 'string' && raw.trim() === '')
+  ) {
+    return fallback;
+  }
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(Math.trunc(n), min), max);
+}
+
+/** 合并 ctx.config / activate(ctx.config) 与默认视口及超时配置。 */
+export function resolvePluginConfig(ctx) {
+  const baseCfg = isPlainConfigObject(pluginContext?.config) ? pluginContext.config : {};
+  const callCfg = isPlainConfigObject(ctx?.config) ? ctx.config : {};
+  const raw = { ...baseCfg, ...callCfg };
+  return {
+    defaultViewportWidth: clampIntConfig(raw.defaultViewportWidth, 1280, 320, 3840),
+    defaultViewportHeight: clampIntConfig(raw.defaultViewportHeight, 800, 320, 2160),
+    defaultTimeoutMs: clampIntConfig(raw.defaultTimeoutMs, 15_000, 3_000, 60_000),
+    defaultFullPage: typeof raw.defaultFullPage === 'boolean' ? raw.defaultFullPage : false,
+  };
+}
+
 export async function activate(context) {
   pluginContext = context || null;
 }
@@ -547,10 +579,14 @@ export async function deactivate() {
 }
 
 export const tools = {
-  async probe_page(args = {}) {
+  async probe_page(args = {}, ctx = {}) {
     const startedAt = Date.now();
     const initialUrl = await assertSafeProbeUrl(args.url);
-    const timeoutMs = Math.min(Math.max(Number(args.timeoutMs) || 10_000, 1000), 30_000);
+    const cfg = resolvePluginConfig(ctx);
+    const timeoutMs =
+      args.timeoutMs !== undefined && args.timeoutMs !== null
+        ? clampIntConfig(args.timeoutMs, cfg.defaultTimeoutMs, 1_000, 60_000)
+        : cfg.defaultTimeoutMs;
     const waitMs = args.waitMs !== undefined ? Math.min(Math.max(Number(args.waitMs) || 0, 0), 10_000) : undefined;
     const selector = typeof args.selector === 'string' ? args.selector.trim() : '';
 
@@ -651,12 +687,25 @@ export const tools = {
       throw new Error('未在本机检测到 Chrome/Chromium 可执行文件，可通过环境变量 CHROME_PATH 指定');
     }
 
-    const width = Math.min(Math.max(Math.floor(Number(args.width) || 1280), 320), 3840);
-    const height = Math.min(Math.max(Math.floor(Number(args.height) || 800), 240), 2160);
+    const cfg = resolvePluginConfig(ctx);
+    const width =
+      args.width !== undefined && args.width !== null
+        ? clampIntConfig(args.width, cfg.defaultViewportWidth, 320, 3840)
+        : cfg.defaultViewportWidth;
+    const height =
+      args.height !== undefined && args.height !== null
+        ? clampIntConfig(args.height, cfg.defaultViewportHeight, 240, 2160)
+        : cfg.defaultViewportHeight;
     const deviceScaleFactor = Math.min(Math.max(Number(args.deviceScaleFactor) || 1, 1), 3);
-    const fullPage = Boolean(args.fullPage);
+    const fullPage =
+      args.fullPage !== undefined && args.fullPage !== null
+        ? Boolean(args.fullPage)
+        : cfg.defaultFullPage;
     const waitMs = Math.min(Math.max(Number(args.waitMs ?? 200) || 0, 0), 10_000);
-    const timeoutMs = Math.min(Math.max(Number(args.timeoutMs) || 15_000, 3000), 30_000);
+    const timeoutMs =
+      args.timeoutMs !== undefined && args.timeoutMs !== null
+        ? clampIntConfig(args.timeoutMs, cfg.defaultTimeoutMs, 3_000, 60_000)
+        : cfg.defaultTimeoutMs;
 
     // 经 CDP Fetch.enable 逐跳拦截跳转与子资源（iframe/script/img），防止 headless Chrome 截图绕过 SSRF 检查。
     const shot = await runChromeInspectViaCDP(chrome, targetUrl, timeoutMs, {
@@ -889,7 +938,7 @@ export const slots = {
       const nextState = { ...prev, targetUrl };
       if (handler === 'probe') {
         try {
-          const res = await tools.probe_page({ url: targetUrl, timeoutMs: 10_000 });
+          const res = await tools.probe_page({ url: targetUrl }, ctx);
           nextState.lastProbe = {
             ok: Boolean(res.ok),
             status: res.status,
@@ -928,7 +977,11 @@ export const slots = {
       }
       if (handler === 'screenshot') {
         try {
-          const shot = await tools.capture_screenshot({ url: targetUrl, fullPage: Boolean(payload?.fullPage) }, ctx);
+          const shotArgs = { url: targetUrl };
+          if (payload?.fullPage !== undefined && payload?.fullPage !== null) {
+            shotArgs.fullPage = Boolean(payload.fullPage);
+          }
+          const shot = await tools.capture_screenshot(shotArgs, ctx);
           nextState.lastScreenshot = {
             path: shot.path,
             bytes: shot.bytes,

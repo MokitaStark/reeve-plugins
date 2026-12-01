@@ -418,7 +418,8 @@ export const SECRET_RULES = [
 const HIGH_ENTROPY_ASSIGN_RE =
   /\b([A-Za-z0-9_]*(?:api[_-]?key|secret[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|private[_-]?key|signing[_-]?key|db[_-]?password|passwd|password|secret))\s*(?::=|[:=])\s*(['"`])([^'"`\r\n]{16,200})\2/gi;
 
-export function scanTextForSecrets(text, relFile, maxRemaining) {
+export function scanTextForSecrets(text, relFile, maxRemaining, options = {}) {
+  const strictEntropyCheck = options.strictEntropyCheck !== false;
   const findings = [];
   const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
 
@@ -458,7 +459,7 @@ export function scanTextForSecrets(text, relFile, maxRemaining) {
       }
     }
 
-    if (!matchedOnLine && findings.length < maxRemaining) {
+    if (strictEntropyCheck && !matchedOnLine && findings.length < maxRemaining) {
       HIGH_ENTROPY_ASSIGN_RE.lastIndex = 0;
       let am;
       while ((am = HIGH_ENTROPY_ASSIGN_RE.exec(line)) !== null) {

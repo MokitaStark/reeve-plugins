@@ -1,5 +1,6 @@
 {
   "manifestVersion": 1,
+  "contractVersion": 1,
   "id": "db-migrations",
   "name": "数据库迁移安全审计",
   "version": "1.0.0",
@@ -13,6 +14,43 @@
   "permissions": [
     "fs:project-read"
   ],
+  "configSchema": {
+    "summary": "自定义数据库迁移审计的默认 SQL 方言与是否启用严格锁表 DDL 告警级别",
+    "fields": [
+      {
+        "key": "defaultDialect",
+        "label": "默认数据库方言",
+        "description": "用于针对性适配并发索引与锁表建议（SQLite 下自动跳过 CONCURRENTLY 提示）",
+        "type": "select",
+        "default": "auto",
+        "options": [
+          {
+            "value": "auto",
+            "label": "自动识别"
+          },
+          {
+            "value": "postgres",
+            "label": "PostgreSQL"
+          },
+          {
+            "value": "mysql",
+            "label": "MySQL / MariaDB"
+          },
+          {
+            "value": "sqlite",
+            "label": "SQLite"
+          }
+        ]
+      },
+      {
+        "key": "strictLockChecks",
+        "label": "启用严格锁表检查",
+        "description": "开启时将无 CONCURRENTLY 建/删索引标为高危；关闭时降级为中危提示（破坏性删表/清表仍拦截）",
+        "type": "boolean",
+        "default": true
+      }
+    ]
+  },
   "tools": [
     {
       "name": "discover_migrations",

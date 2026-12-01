@@ -23,3 +23,13 @@
 ## 内置技能
 
 - `env-secret-hygiene`：指导智能体排查环境变量问题时避免直接 `read_file` 读取 `.env` 明文，优先通过 `plugin_env_guard__*` 完成脱敏诊断与提交前密钥审计。
+
+## 通用插件配置（`configSchema`）
+
+可在 Reeve **插件详情页 → 插件配置** 中调节扫描性能与模板命名（优先级：单次工具入参 > 插件配置 > 默认值）：
+
+| 配置键 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `maxFileSizeKB` | `number` | `512` | 单文件读取体积上限（`64`–`2048` KB） |
+| `strictEntropyCheck` | `boolean` | `true` | 是否开启高熵启发式敏感赋值检测 |
+| `exampleTemplateName` | `string` | `.env.example` | 默认同步与比对的示例模板文件名（仅允许安全模板后缀） |

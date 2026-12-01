@@ -34,3 +34,13 @@
 bun test ./plugins/pkg-audit
 node -e 'import("./plugins/pkg-audit/index.mjs").then(m => console.error("tools:", Object.keys(m.tools).length, "slots:", Object.keys(m.slots)))'
 ```
+
+## 通用插件配置（`configSchema`）
+
+可在 Reeve **插件详情页 → 插件配置** 中自定义扫描范围与版本解析策略（优先级：单次工具入参 > 插件配置 > 默认值）：
+
+| 配置键 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `maxDepth` | `number` | `4` | Monorepo 递归发现清单与锁文件的最大深度（`1`–`10`） |
+| `maxPackages` | `number` | `300` | 单次依赖扫描返回与 OSV 漏洞审计的最大包数（`50`–`2000`） |
+| `preferLockfiles` | `boolean` | `true` | 是否优先使用锁文件精确版本覆盖范围版本声明 |

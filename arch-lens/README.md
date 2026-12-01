@@ -22,3 +22,13 @@
 ## 内置技能
 
 - `architecture-impact-review`：指导智能体在 `plan` 规划或核心重构前通过 `plugin_arch_lens__analyze_impact` 确认波及范围与需补跑的测试，再结合循环依赖与耦合热点制定分步重构计划。
+
+## 通用插件配置（`configSchema`）
+
+可在 Reeve **插件详情页 → 插件配置** 中按仓库规模调节索引规模与分析深度（优先级：单次工具入参 > 插件配置 > 默认值）：
+
+| 配置键 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `maxFiles` | `number` | `1500` | 依赖图构建的最大扫描文件数（`100`–`5000`） |
+| `defaultImpactDepth` | `number` | `4` | `analyze_impact` 默认反向依赖扩散深度（`1`–`10`） |
+| `includeTestsInGraph` | `boolean` | `true` | 构建依赖图时是否纳入测试文件 |

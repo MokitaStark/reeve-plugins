@@ -31,7 +31,9 @@
       "runtimeRequirements": [
         "Docker Engine / Docker Desktop（或远程 DOCKER_HOST）"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "3ffe9013bcd28bf64d1537f005da2485b047e0275925e2014b5880cf10b68be2",
+      "permissionRisk": "high"
     },
     {
       "id": "database",
@@ -60,7 +62,9 @@
       "runtimeRequirements": [
         "SQLite 内置开箱即用；PostgreSQL 原生协议内置；MySQL 需本机 mysql CLI"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "62de160625ab5771c351549c88d01845508e3ef919179da05c765a7f04a5f1d1",
+      "permissionRisk": "high"
     },
     {
       "id": "http-client",
@@ -88,7 +92,9 @@
       "runtimeRequirements": [
         "仅需内置 fetch"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "24b65c2cbc5152041123dae4845ebcc8ff20ad2044f4121cec285f6c8f3eeb33",
+      "permissionRisk": "medium"
     },
     {
       "id": "git-forge",
@@ -121,7 +127,9 @@
       "runtimeRequirements": [
         "项目 Git 仓库；私有仓库建议配置 GITHUB_TOKEN / GH_TOKEN / GITLAB_TOKEN 或登录 gh CLI"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "0b96b473d06d13773de5d58667c775f32694b5ccd35c6d1f29d4e0b3ac4c5232",
+      "permissionRisk": "high"
     },
     {
       "id": "ports",
@@ -149,7 +157,9 @@
       "runtimeRequirements": [
         "开箱即用（自动适配 lsof / ss / netstat）"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "355b9ff5e8f831ae3c5e661c8dd4a6aac36f416db16512aadbe6eee21ca05dd2",
+      "permissionRisk": "high"
     },
     {
       "id": "unity",
@@ -178,7 +188,9 @@
       "runtimeRequirements": [
         "Unity 工程目录（含 ProjectSettings/ProjectVersion.txt）；执行无头测试/构建需本机安装 Unity Editor"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "197b835984f207ad418e1f56e902a56bd1717254680a465cb69e4b970dcef73d",
+      "permissionRisk": "high"
     },
     {
       "id": "unreal",
@@ -209,7 +221,9 @@
       "runtimeRequirements": [
         "UE 工程目录（含 *.uproject）；编译/测试/打包需本机安装 Unreal Engine"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "80c72b1e430abc9b77559042dada834778a1ad3e823a00f848e8413c4805950d",
+      "permissionRisk": "high"
     },
     {
       "id": "godot",
@@ -238,7 +252,9 @@
       "runtimeRequirements": [
         "Godot 工程目录（含 project.godot）；无头校验/测试/导出需本机安装 Godot CLI"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "2f9e4bbb79d69bc242dffdaca2b52e4b9faceed64228bfdc098a66ec6dff088d",
+      "permissionRisk": "high"
     },
     {
       "id": "vercel",
@@ -274,7 +290,9 @@
         "需配置环境变量 VERCEL_TOKEN"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "d594c8b0547e1235cb515042c42e02edbdba62fa233aca12514c945cca2c9f74",
+      "permissionRisk": "medium"
     },
     {
       "id": "supabase",
@@ -310,7 +328,9 @@
         "需配置 SUPABASE_ACCESS_TOKEN 和/或 SUPABASE_SERVICE_ROLE_KEY"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "8d09373b30703067bcafd47dafaf41291acb8b0b222edaeef9a6b72822e47ecf",
+      "permissionRisk": "medium"
     },
     {
       "id": "cloudflare",
@@ -347,7 +367,10 @@
         "需配置环境变量 CLOUDFLARE_API_TOKEN"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "3c025162d5dfba52e01189cd8e32ea7f102379a982eb6d1be7116c5ff10ef6e9",
+      "permissionRisk": "medium",
+      "contractVersion": 1
     },
     {
       "id": "sentry",
@@ -377,7 +400,9 @@
       "runtimeRequirements": [
         "需配置环境变量 SENTRY_AUTH_TOKEN"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "41111c22fd14b716ec7d6afb4c896ba0e8a7d135c8eed73dbb90df6626f19cab",
+      "permissionRisk": "medium"
     },
     {
       "id": "datadog",
@@ -404,7 +429,9 @@
       "runtimeRequirements": [
         "需配置 DATADOG_API_KEY 与 DATADOG_APP_KEY"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "279f5d9609d1df9610fc2ad4d7bc33fb1792d12f1610fa2ba8c316194a941096",
+      "permissionRisk": "medium"
     },
     {
       "id": "grafana",
@@ -431,7 +458,9 @@
       "runtimeRequirements": [
         "需配置 GRAFANA_URL + GRAFANA_TOKEN（或 PROMETHEUS_URL / LOKI_URL）"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "e65890d2c76ed27115ce9fec7322b22d9043b9f119b73c542f3b1323d4b51356",
+      "permissionRisk": "medium"
     },
     {
       "id": "pagerduty",
@@ -458,7 +487,9 @@
       "runtimeRequirements": [
         "需配置 PAGERDUTY_API_KEY（写操作另需 PAGERDUTY_FROM_EMAIL）"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "3a71b14a5df7b3ce5dd5c6f768dd36191090c0025be08287b59c7db7a5d2e7e5",
+      "permissionRisk": "medium"
     },
     {
       "id": "posthog",
@@ -485,7 +516,9 @@
       "runtimeRequirements": [
         "需配置 POSTHOG_PERSONAL_API_KEY 与 POSTHOG_PROJECT_ID"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "241cf24ef7a8c2c27dfc6487fb4108c093340363f1ea842ad0b4a260beef4c6e",
+      "permissionRisk": "medium"
     },
     {
       "id": "redis",
@@ -512,7 +545,9 @@
       "runtimeRequirements": [
         "开箱即用（默认连接 REDIS_URL 或 redis://127.0.0.1:6379）"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "10061193c3f92f531d99679d7ff32971d978216c097b574272dc9d1e635b9f02",
+      "permissionRisk": "medium"
     },
     {
       "id": "linear",
@@ -542,7 +577,9 @@
       "runtimeRequirements": [
         "需配置环境变量 LINEAR_API_KEY"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "edfe6771e518a8828b11dc6539c2a62ff478756e3e45dda7e3961cdf5c0b312a",
+      "permissionRisk": "medium"
     },
     {
       "id": "notion",
@@ -572,7 +609,9 @@
       "runtimeRequirements": [
         "需配置环境变量 NOTION_TOKEN"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "5878a526aa14a5c683b69fb803e9d6f48b12eb57596ab59f94d9531e0094b401",
+      "permissionRisk": "medium"
     },
     {
       "id": "tencent-docs",
@@ -601,7 +640,9 @@
       "runtimeRequirements": [
         "支持本机 Chrome 微信/QQ 扫码登录免配置直读，或通过 OAuth 2.0 / 环境变量配置开放平台凭据"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "65d3e6ac39de1cb738c6648b7a2c9552a6236c7e48517d9a88f6686ded77df19",
+      "permissionRisk": "high"
     },
     {
       "id": "figma",
@@ -634,7 +675,9 @@
       "runtimeRequirements": [
         "需配置环境变量 FIGMA_TOKEN（Personal Access Token）"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "6e6453e52f196310264bb3ab3da6c365c7e6cf9e64b96d9cd7365d4b86ac87a1",
+      "permissionRisk": "high"
     },
     {
       "id": "design-tokens",
@@ -662,7 +705,9 @@
       "runtimeRequirements": [
         "开箱即用（零外部依赖，需项目根存在 .reeve/design-tokens.json）"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "c1c81dbd8e08d24b535e295f76dc77b7098a36cbd7440b8ef577f5580077bc9d",
+      "permissionRisk": "high"
     },
     {
       "id": "design-engineer-kit",
@@ -687,7 +732,9 @@
       "runtimeRequirements": [
         "开箱即用（纯配置插槽与内置 Skills，零后台进程）"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "51c3801fd2c081e7c87c8d1360ff8ff25d0f94dbc4be7455b1934e14199027d0",
+      "permissionRisk": "low"
     },
     {
       "id": "yuque",
@@ -714,7 +761,9 @@
       "runtimeRequirements": [
         "需配置环境变量 YUQUE_TOKEN"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "7599211140c254408dbf29b0f35c1b7104078b2d481557eb4c1e7cd3897d9c64",
+      "permissionRisk": "medium"
     },
     {
       "id": "atlassian",
@@ -741,7 +790,9 @@
       "runtimeRequirements": [
         "需配置 ATLASSIAN_BASE_URL 与 ATLASSIAN_EMAIL / ATLASSIAN_API_TOKEN（或 ATLASSIAN_PAT）"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "9a13ad2c8feffb26216add70f26ba57f06d183fb0dfaa675b0832fe252f14768",
+      "permissionRisk": "medium"
     },
     {
       "id": "tapd",
@@ -768,7 +819,9 @@
       "runtimeRequirements": [
         "需配置 TAPD_API_USER、TAPD_API_PASSWORD 与 TAPD_WORKSPACE_ID"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "e7f6376d233874999f058ddbd72812211a3320f359b4726e89e5f57cdec99c29",
+      "permissionRisk": "medium"
     },
     {
       "id": "google-drive",
@@ -796,7 +849,9 @@
       "runtimeRequirements": [
         "支持 Google OAuth 2.0 本地回调自动刷新，或配置环境变量 GOOGLE_ACCESS_TOKEN"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "65c9195da2cc1afff8fb96967538476bc98291ea3b126086841a3786a4257247",
+      "permissionRisk": "high"
     },
     {
       "id": "airtable",
@@ -822,7 +877,9 @@
       "runtimeRequirements": [
         "需配置环境变量 AIRTABLE_TOKEN"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "4a86b09b1822a5631e9622e43eb7149dbddac58d3a440e3675add38a441f2ccc",
+      "permissionRisk": "medium"
     },
     {
       "id": "slack",
@@ -852,7 +909,9 @@
       "runtimeRequirements": [
         "需配置环境变量 SLACK_BOT_TOKEN"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "043880e938184c1df5ca6c2b3fa6606b2c42ddc36918b02874357b7ceca9faec",
+      "permissionRisk": "medium"
     },
     {
       "id": "discord",
@@ -879,7 +938,9 @@
       "runtimeRequirements": [
         "需配置 DISCORD_BOT_TOKEN 或 DISCORD_WEBHOOK_URL"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "6833c1a00e8ca1c73dacd5a1dc927325ca540ea29a53d3e177fe75fd2470b55d",
+      "permissionRisk": "medium"
     },
     {
       "id": "microsoft-teams",
@@ -906,7 +967,9 @@
       "runtimeRequirements": [
         "需配置 TEAMS_GRAPH_TOKEN 或 TEAMS_WEBHOOK_URL"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "5d6956265237e2b2c93ee6452d28e1cbaf53f4c69a82bc4efa04a698fa44314a",
+      "permissionRisk": "medium"
     },
     {
       "id": "feishu",
@@ -934,7 +997,9 @@
       "runtimeRequirements": [
         "需配置 FEISHU_WEBHOOK_URL 或 FEISHU_APP_ID / FEISHU_APP_SECRET"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "cadddb06c97879fb88103c9fee7e3887832b203ccf4ec6638fe0676b6d9ff18b",
+      "permissionRisk": "medium"
     },
     {
       "id": "wecom",
@@ -961,7 +1026,9 @@
       "runtimeRequirements": [
         "需配置 WECOM_WEBHOOK_URL/KEY 或 WECOM_CORP_ID / WECOM_CORP_SECRET"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "691cd486767ade3d4d45ab782c48c67da9be364c217415b6f66805e2ff97074c",
+      "permissionRisk": "medium"
     },
     {
       "id": "dingtalk",
@@ -987,7 +1054,9 @@
       "runtimeRequirements": [
         "需配置 DINGTALK_WEBHOOK_URL（可选 SECRET）或 DINGTALK_APP_KEY / DINGTALK_APP_SECRET"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "688953712feb9cda68809048f9d1db993cbb05f2cf0839d21b4fbc2526180875",
+      "permissionRisk": "medium"
     },
     {
       "id": "s3-storage",
@@ -1014,7 +1083,9 @@
       "runtimeRequirements": [
         "需配置 S3_ACCESS_KEY_ID 与 S3_SECRET_ACCESS_KEY"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "c56deeffd55aade11399cdb320ad1ccdd09ebbb5ef36cfddf5c76d1e3a54a826",
+      "permissionRisk": "medium"
     },
     {
       "id": "stripe",
@@ -1043,7 +1114,9 @@
       "runtimeRequirements": [
         "需配置环境变量 STRIPE_API_KEY"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "424834b9fb5ecfc3f42867847d1d705a399e6b638706d5e82c1ba9ee12883f62",
+      "permissionRisk": "medium"
     },
     {
       "id": "kubernetes",
@@ -1071,7 +1144,9 @@
       "runtimeRequirements": [
         "需本机安装 kubectl 并配置有效 kubeconfig"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "51a82d164340663ac08f21d15a69bd287f53d3f48d67f5709fd99efbc518677e",
+      "permissionRisk": "high"
     },
     {
       "id": "browser-probe",
@@ -1100,7 +1175,10 @@
       "runtimeRequirements": [
         "开箱即用（若需无头渲染与截图需本机安装 Chrome/Chromium）"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "28d725060c9e14fa00d89ffbe8792f6efab5f478c4dbd58ce41ab23375d6a71d",
+      "permissionRisk": "high",
+      "contractVersion": 1
     },
     {
       "id": "pkg-audit",
@@ -1128,7 +1206,10 @@
       "runtimeRequirements": [
         "开箱即用（无需 API Key）"
       ],
-      "featured": false
+      "featured": false,
+      "sha256": "b4c40399b215b47d559aafcf8504a7f42cd599c6ae5d097585af7795a4243eb5",
+      "permissionRisk": "medium",
+      "contractVersion": 1
     },
     {
       "id": "env-guard",
@@ -1159,7 +1240,10 @@
       ],
       "releaseNotes": "首发版本：支持跨语言 .env 漂移巡检、15+ 规则离线防泄密扫描、.gitignore 防护校验与白名单同步 .env.example 模板，全程零明文密钥输出。",
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "8e029b5f31b6c036362f224db6990714f25a708d9a923fdfa78b52891798d4ce",
+      "permissionRisk": "high",
+      "contractVersion": 1
     },
     {
       "id": "arch-lens",
@@ -1189,7 +1273,10 @@
       ],
       "releaseNotes": "首发版本：支持跨语言模块依赖图与 Mermaid 导出、迭代 Tarjan 循环依赖检测、变更爆炸半径与受影响测试归类，及原生架构图谱工作台。",
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "1f4b006965218936e7b591c71375e44cefdc4d2b0169620546a12cbe7e0a4790",
+      "permissionRisk": "low",
+      "contractVersion": 1
     },
     {
       "id": "a2ui",
@@ -1218,7 +1305,9 @@
       "runtimeRequirements": [
         "开箱即用（纯本地即可使用；对接远端服务可选配置 A2UI_ENDPOINT_URL / A2UI_API_KEY）"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "692929fa3d06f96ce87474b1907fdba4195bbd16423f73ae63de70b069c0468f",
+      "permissionRisk": "high"
     },
     {
       "id": "wallpaper-engine",
@@ -1248,7 +1337,9 @@
       "runtimeRequirements": [
         "开箱即用（零依赖内置 GIF89a 引擎；可选联动本机 Steam Wallpaper Engine 创意工坊）"
       ],
-      "featured": true
+      "featured": true,
+      "sha256": "069f4963990e5abef097012f8f93dc24e8492cf8eb07dc53186cf5bd0aa69f07",
+      "permissionRisk": "high"
     },
     {
       "id": "railway",
@@ -1282,7 +1373,9 @@
         "需配置环境变量 RAILWAY_TOKEN 或 RAILWAY_API_TOKEN"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "45491f610527c9d65d5a3292564fe51dc95312ada4f2e0e77087f09ade5068ae",
+      "permissionRisk": "medium"
     },
     {
       "id": "fly-io",
@@ -1316,7 +1409,9 @@
         "需配置环境变量 FLY_API_TOKEN（可选配置 FLY_ORG）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "f3e03710d26a2fe88db8248c03cf11168538f06f358e066697b84b89e688a75d",
+      "permissionRisk": "medium"
     },
     {
       "id": "netlify",
@@ -1348,7 +1443,9 @@
         "需配置环境变量 NETLIFY_AUTH_TOKEN（或 NETLIFY_TOKEN）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "af02afb625f64c09f80f7429edfa6e223c2ac1529a9602d10c79040989a13c1d",
+      "permissionRisk": "medium"
     },
     {
       "id": "render",
@@ -1380,7 +1477,9 @@
         "需配置环境变量 RENDER_API_KEY（或 RENDER_TOKEN）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "be69179e1fe2068ae7a9f3b5efbee478b54626e01eac08d478b43575f57d4165",
+      "permissionRisk": "medium"
     },
     {
       "id": "clerk",
@@ -1412,7 +1511,9 @@
         "需配置环境变量 CLERK_SECRET_KEY"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "aa1ba7691944d69491740652d2d2328c7f3d898367b5e911ea5fcba2f933f060",
+      "permissionRisk": "medium"
     },
     {
       "id": "auth0",
@@ -1441,7 +1542,9 @@
         "需配置 AUTH0_DOMAIN 及 AUTH0_MGMT_TOKEN（或 AUTH0_CLIENT_ID + AUTH0_CLIENT_SECRET）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "1c6c73143e5686d9dbcdf3e5d03149b527262126707a3820575193d30f164a97",
+      "permissionRisk": "medium"
     },
     {
       "id": "resend",
@@ -1473,7 +1576,9 @@
         "需配置环境变量 RESEND_API_KEY（可选 RESEND_FROM_EMAIL）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "5d11ffb81e5bef2eaeaf389a90a1fc85a8d46dd5aa485bcd0cc2f84cee58477e",
+      "permissionRisk": "medium"
     },
     {
       "id": "lemonsqueezy",
@@ -1502,7 +1607,9 @@
         "需配置环境变量 LEMONSQUEEZY_API_KEY"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "5d1d092f2c5aa6528254cf2d782b92885cf3f1380e5480c5b6cc8a38f0c0443f",
+      "permissionRisk": "medium"
     },
     {
       "id": "paddle",
@@ -1531,7 +1638,9 @@
         "需配置环境变量 PADDLE_API_KEY（可选 PADDLE_ENV=sandbox|live）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "f62f5582e9c90af85c500544b9d10406d5850bb9bbf0a2c239eaa05e309c3bc8",
+      "permissionRisk": "medium"
     },
     {
       "id": "mongodb",
@@ -1560,7 +1669,9 @@
         "配置 MONGODB_URI（本地需 mongosh CLI），或配置 Atlas Data API / Atlas Admin API 凭据"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "e55dfe071a859ab72224ba55d007c558d8a4ee09a177fb909b549e62afff02c8",
+      "permissionRisk": "high"
     },
     {
       "id": "elasticsearch",
@@ -1588,7 +1699,9 @@
         "需配置 ELASTICSEARCH_URL（或 OPENSEARCH_URL）及对应 ApiKey / Bearer / Basic 凭据"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "2216b11c6574e4a011ee0e997d6d73e54fdc95cac7ab3995aff7918adf4031b0",
+      "permissionRisk": "medium"
     },
     {
       "id": "meilisearch",
@@ -1616,7 +1729,9 @@
         "需配置 MEILISEARCH_URL（或 MEILI_HOST），生产环境建议配置 MEILISEARCH_API_KEY"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "576220bce12028bed08c8ddce611435a16455d7de3df18cf6c9c4d27ce5e2653",
+      "permissionRisk": "medium"
     },
     {
       "id": "clickhouse",
@@ -1644,7 +1759,9 @@
         "需配置 CLICKHOUSE_URL（或 CLICKHOUSE_HOST），可选 CLICKHOUSE_USER / CLICKHOUSE_PASSWORD"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "5e9e99fe0c3345fb5382a6b8085bc3aad92415b5b5d230ae156a4b58b3485862",
+      "permissionRisk": "medium"
     },
     {
       "id": "neon",
@@ -1672,7 +1789,9 @@
         "需配置 NEON_API_KEY（可选 NEON_PROJECT_ID / NEON_ORG_ID）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "9d97a66ccc1d12c6b61149829735b3e227b2d872d9925d0d400eb5daaeb65d51",
+      "permissionRisk": "medium"
     },
     {
       "id": "upstash",
@@ -1701,7 +1820,9 @@
         "按需配置 UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN 和/或 QSTASH_TOKEN"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "ad18d0760d160c250f95bb3743e16d137fc13c7770db6bfef356e50e6f3f9a5b",
+      "permissionRisk": "medium"
     },
     {
       "id": "kafka",
@@ -1731,7 +1852,9 @@
         "需配置 KAFKA_REST_URL（Kafka REST Proxy）或 KAFKA_BROKERS 并安装 kcat / kafka-* CLI"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "08497c0c92c32588762bd114571d60ae676ae3df41f02f9581fa97fbd66724e8",
+      "permissionRisk": "high"
     },
     {
       "id": "rabbitmq",
@@ -1760,7 +1883,9 @@
         "需配置 RABBITMQ_URL 与 RABBITMQ_USERNAME / RABBITMQ_PASSWORD（或 RABBITMQ_TOKEN）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "f9e0e066f05509782c56a5fa9abe4da938903ba24c608b31082f15a69c3117c9",
+      "permissionRisk": "medium"
     },
     {
       "id": "nats",
@@ -1790,7 +1915,9 @@
         "需配置 NATS_MONITOR_URL（HTTP Monitoring）或安装 nats CLI 并配置 NATS_URL / NATS_CONTEXT"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "53b9b79e59fd805ce4c4b59705d9d81f6d5da3c00c1f84f7d0973b72db706a23",
+      "permissionRisk": "high"
     },
     {
       "id": "terraform",
@@ -1820,7 +1947,9 @@
         "本地 .tf / .tfvars 与依赖静态审计开箱即用；State / validate / plan 漂移检测需安装 terraform 或 tofu CLI"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "99f86cb945500ec9dd167bb1aa6df68bd667837857de6d61fe9165cf7c339bf3",
+      "permissionRisk": "high"
     },
     {
       "id": "helm",
@@ -1850,7 +1979,9 @@
         "本地 Chart.yaml / values.yaml 静态检查开箱即用；Releases 查询与模板渲染需安装本机 helm 3 CLI"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "bb21e750477752de63a5c8d572df1d569a4e994c93eafe06fa8d148eb51c3ac0",
+      "permissionRisk": "high"
     },
     {
       "id": "argocd",
@@ -1879,7 +2010,9 @@
         "需配置环境变量 ARGOCD_SERVER（或 ARGOCD_URL）与 ARGOCD_AUTH_TOKEN（或 ARGOCD_TOKEN）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "9445dc6b26e419d076fec2e4fca93b1a1cfabb1a2570320205ceb6bccda8971e",
+      "permissionRisk": "medium"
     },
     {
       "id": "aws",
@@ -1912,7 +2045,9 @@
         "需配置 AWS_ACCESS_KEY_ID 与 AWS_SECRET_ACCESS_KEY（可选 AWS_SESSION_TOKEN / AWS_REGION）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "7df0acc31e9ad322681a2c7f71eaed61cbb208c5c3b9921ce0b4088056ee39c9",
+      "permissionRisk": "medium"
     },
     {
       "id": "gcp",
@@ -1947,7 +2082,9 @@
         "需配置 GCP_ACCESS_TOKEN + GCP_PROJECT，或本机已登录 gcloud CLI"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "9b28af1b8556a6d282dfd203c4a2c1660a0a72c9f1f43c484fcbc996585b24d3",
+      "permissionRisk": "high"
     },
     {
       "id": "aliyun",
@@ -1981,7 +2118,9 @@
         "需配置 ALIBABA_CLOUD_ACCESS_KEY_ID 与 ALIBABA_CLOUD_ACCESS_KEY_SECRET（可选 ALIBABA_CLOUD_REGION_ID）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "da058be222c2c89d6928970e6b0e48ce6aaacc19cb50da6a7c480f15149ef088",
+      "permissionRisk": "medium"
     },
     {
       "id": "tencent-cloud",
@@ -2014,7 +2153,9 @@
         "需配置 TENCENTCLOUD_SECRET_ID 与 TENCENTCLOUD_SECRET_KEY（可选 TENCENTCLOUD_REGION）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "4f20cb9e03ed5851c2285a987b142e06fd2595d0c331c816173db9e0749082f2",
+      "permissionRisk": "medium"
     },
     {
       "id": "langfuse",
@@ -2043,7 +2184,9 @@
         "需配置 LANGFUSE_PUBLIC_KEY 与 LANGFUSE_SECRET_KEY（可选 LANGFUSE_BASE_URL）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "9f2d07850cff7d5a616958c15047e11dd154bc649e4551da760d17b1abfd06fb",
+      "permissionRisk": "medium"
     },
     {
       "id": "langsmith",
@@ -2072,7 +2215,9 @@
         "需配置 LANGSMITH_API_KEY（或 LANGCHAIN_API_KEY，可选 LANGSMITH_BASE_URL）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "46cb4dce9513a7f03dbb6aea22d243b6a57fb2910d1b03774d4058ac457ca0d6",
+      "permissionRisk": "medium"
     },
     {
       "id": "huggingface",
@@ -2101,7 +2246,9 @@
         "开箱即用检索公开资源（访问私有仓库或 Inference Endpoints 需配置 HF_TOKEN）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "16d39f3b5cd78104e26867eb6efd4cddd445ac2ea87378e166c3a9864078d5d4",
+      "permissionRisk": "medium"
     },
     {
       "id": "openapi",
@@ -2130,7 +2277,9 @@
         "开箱即用（零外部依赖，100% 纯本地离线解析 JSON/YAML）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "4309965aa04712d676aceab645efab6bc75d9874c33364f4320a2acefbcf999d",
+      "permissionRisk": "low"
     },
     {
       "id": "graphql",
@@ -2160,7 +2309,9 @@
         "本地 SDL 解析与比对开箱即用；远端调试需配置 GRAPHQL_ENDPOINT（可选 GRAPHQL_AUTH_TOKEN）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "f1344bc74e6306abf2811b773e0433cec0a56823ed72bea20edffd8b6e28db95",
+      "permissionRisk": "medium"
     },
     {
       "id": "grpc",
@@ -2190,7 +2341,9 @@
         "本地 .proto 解析与兼容性检测开箱即用；远端反射探测需本机安装 grpcurl"
       ],
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "32fae8a1219adab7e257e605694518305c76b5c960732ca41d6ce384024670e5",
+      "permissionRisk": "high"
     },
     {
       "id": "db-migrations",
@@ -2222,7 +2375,10 @@
         "开箱即用（零外部依赖，100% 纯本地离线只读审计）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "9362452003ebc72d4f03b47388528dc2b6d233fbb5fa6cbe4a25a9e6b45a5cc7",
+      "permissionRisk": "low",
+      "contractVersion": 1
     },
     {
       "id": "firebase",
@@ -2256,7 +2412,9 @@
         "本地配置自检开箱即用；云端查询需配置 FIREBASE_ACCESS_TOKEN 或 Service Account（FIREBASE_SERVICE_ACCOUNT_JSON / GOOGLE_APPLICATION_CREDENTIALS）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "f05752921c58c62babc7b281e97b6dad7150b6b586d98dea175c9789bcc3937f",
+      "permissionRisk": "high"
     },
     {
       "id": "app-store-connect",
@@ -2285,7 +2443,9 @@
         "需配置 APP_STORE_CONNECT_ISSUER_ID、APP_STORE_CONNECT_KEY_ID 与 P-256 .p8 私钥（APP_STORE_CONNECT_PRIVATE_KEY / _BASE64 / _PATH）"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "219875b2bf96ef9028efc78be1d319b501063bb80f7f9d4fd8b96965c3d81b33",
+      "permissionRisk": "high"
     },
     {
       "id": "google-play",
@@ -2314,7 +2474,9 @@
         "需配置 Google Play Service Account（GOOGLE_PLAY_SERVICE_ACCOUNT_JSON / _PATH / GOOGLE_APPLICATION_CREDENTIALS）与 Android 包名 GOOGLE_PLAY_PACKAGE_NAME"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "f0566b27a681cc681f6a3b62e046321f37ebc29fbadecd69f7c40a2d771dc1a4",
+      "permissionRisk": "high"
     },
     {
       "id": "expo-eas",
@@ -2348,7 +2510,9 @@
         "本地 eas.json / app.json 健康检查开箱即用；云端查询需配置 EXPO_TOKEN 或本机安装并登录 eas CLI"
       ],
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "9800e0639e81a756bcd03a779ce071fdbf8fe46eb084e3872ff97332407ea57d",
+      "permissionRisk": "high"
     },
     {
       "id": "blue-gradient-theme",
@@ -2368,7 +2532,9 @@
       "path": "./blue-gradient-theme",
       "releaseNotes": "渐变蓝主题与经典浅/深色配色，支持主界面丝滑渐变。",
       "updatedAt": "2026-11-30",
-      "featured": true
+      "featured": true,
+      "sha256": "c2ec9cc245269583622ae9e811c1774ebb1f2a287fd734ffeddf6fc58618d65c",
+      "permissionRisk": "low"
     },
     {
       "id": "ocean-teal-theme",
@@ -2388,7 +2554,9 @@
       "path": "./ocean-teal-theme",
       "releaseNotes": "深海青岚主题，适合专注开发与长时阅读。",
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "3e48d39ad6dc57dc6223d5e43ba5368156dece3455a1a8b348849b26e1d78e6f",
+      "permissionRisk": "low"
     },
     {
       "id": "aurora-mint-theme",
@@ -2408,7 +2576,9 @@
       "path": "./aurora-mint-theme",
       "releaseNotes": "极光翠雾柔和护眼松青主题。",
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "fa91fb7535eeb4df8020438650b53f157532184f408a85ab7e0e9bfc6a5c1613",
+      "permissionRisk": "low"
     },
     {
       "id": "sunset-amber-theme",
@@ -2428,7 +2598,9 @@
       "path": "./sunset-amber-theme",
       "releaseNotes": "暮光琥珀暖色氛围主题。",
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "c610a2b3b31680f89d610f0cfeb1120fc22ae7952619abd06c2ed39a47b67cbf",
+      "permissionRisk": "low"
     },
     {
       "id": "sakura-rose-theme",
@@ -2448,7 +2620,9 @@
       "path": "./sakura-rose-theme",
       "releaseNotes": "樱霞玫瑰清雅柔和主题。",
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "3efec1105a0a9d32436ad00e93ecf4021c28e48c1eea6cd36e71513a9771e13d",
+      "permissionRisk": "low"
     },
     {
       "id": "twilight-violet-theme",
@@ -2468,7 +2642,9 @@
       "path": "./twilight-violet-theme",
       "releaseNotes": "暮紫星夜深邃层次主题。",
       "updatedAt": "2026-11-30",
-      "featured": false
+      "featured": false,
+      "sha256": "aa6a6578a8aaaabc2b98d50af717f6c443b1fea743dec2d7ce0e51f75eacf19f",
+      "permissionRisk": "low"
     }
   ]
 }

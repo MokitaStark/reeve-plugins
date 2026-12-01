@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { activate, deactivate, slots, tarjanSCC, tools } from './index.mjs';
+import { activate, deactivate, resolvePluginConfig, slots, tarjanSCC, tools } from './index.mjs';
 
 const ALLOWED_UI_NODES = new Set([
   'column', 'row', 'card', 'box', 'scroll', 'collapsible',
@@ -328,5 +328,58 @@ describe('Reeve 代码架构与依赖透视插件 (arch-lens)', () => {
     );
     expect(impactAction.toast).toContain('影响半径分析完成');
     expect(impactAction.state.lastImpact.totalAffected).toBe(2);
+  });
+
+  it('校验 contractVersion/configSchema 契约并验证 ctx.config（includeTestsInGraph/defaultImpactDepth/maxFiles）与单次覆盖', async () => {
+    const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
+    expect(manifest.contractVersion).toBe(1);
+    expect(manifest.configSchema.fields.map((f) => f.key)).toEqual([
+      'maxFiles',
+      'defaultImpactDepth',
+      'includeTestsInGraph',
+    ]);
+    for (const f of manifest.configSchema.fields) {
+      expect(f.key).toMatch(/^[a-z][a-zA-Z0-9_-]{0,47}$/);
+      expect(Buffer.byteLength(f.label, 'utf8')).toBeLessThanOrEqual(80);
+    }
+    expect(resolvePluginConfig({ config: { maxFiles: 10, defaultImpactDepth: 99 } })).toEqual({
+      maxFiles: 100,
+      defaultImpactDepth: 10,
+      includeTestsInGraph: true,
+    });
+    for (const dirty of [null, undefined, '', '  ', false, true, [], {}]) {
+      expect(resolvePluginConfig({ config: { maxFiles: dirty, defaultImpactDepth: dirty } })).toEqual({
+        maxFiles: 1500,
+        defaultImpactDepth: 4,
+        includeTestsInGraph: true,
+      });
+    }
+
+    const ws = mkdtempSync(path.join(os.tmpdir(), 'reeve-arch-cfg-'));
+    tempDirs.push(ws);
+    mkdirSync(path.join(ws, 'src'), { recursive: true });
+    writeFileSync(path.join(ws, 'src', 'a.ts'), 'export const a = 1;\n');
+    writeFileSync(path.join(ws, 'src', 'b.ts'), "import { a } from './a';\nexport const b = a + 1;\n");
+    writeFileSync(path.join(ws, 'src', 'c.ts'), "import { b } from './b';\nexport const c = b + 1;\n");
+    writeFileSync(path.join(ws, 'src', 'a.test.ts'), "import { a } from './a';\nconsole.error(a);\n");
+
+    const ctx = {
+      project: { rootPath: ws },
+      config: { maxFiles: 200, defaultImpactDepth: 1, includeTestsInGraph: false },
+    };
+    await activate(ctx);
+
+    const graphNoTests = await tools.build_dependency_graph({ groupBy: 'file' }, ctx);
+    expect(graphNoTests.nodes.map((n) => n.id)).not.toContain('src/a.test.ts');
+
+    const impactDepth1 = await tools.analyze_impact({ targets: ['src/a.ts'] }, ctx);
+    expect(impactDepth1.maxDepth).toBe(1);
+    expect(impactDepth1.includeTestsInGraph).toBe(false);
+    expect(impactDepth1.summary.totalAffected).toBe(1);
+
+    // 单次传参 maxDepth=3 覆盖 ctx.config.defaultImpactDepth=1
+    const impactDepth3 = await tools.analyze_impact({ targets: ['src/a.ts'], maxDepth: 3 }, ctx);
+    expect(impactDepth3.maxDepth).toBe(3);
+    expect(impactDepth3.summary.totalAffected).toBe(2);
   });
 });

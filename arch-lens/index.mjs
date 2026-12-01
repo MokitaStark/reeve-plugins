@@ -80,7 +80,20 @@ function toPosixPath(relPath) {
   return String(relPath || '').split(path.sep).join('/');
 }
 
+function isPlainConfigObject(val) {
+  return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+}
+
 function clampInt(raw, fallback, min, max) {
+  if (
+    raw === null ||
+    raw === undefined ||
+    typeof raw === 'boolean' ||
+    typeof raw === 'object' ||
+    (typeof raw === 'string' && raw.trim() === '')
+  ) {
+    return fallback;
+  }
   const n = Number(raw);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(Math.max(Math.trunc(n), min), max);
@@ -431,12 +444,25 @@ function countLinesAndDebt(text, ext) {
   };
 }
 
+/** 合并 ctx.config / activate(ctx.config) 与默认架构扫描和影响分析配置。 */
+export function resolvePluginConfig(ctx) {
+  const baseCfg = isPlainConfigObject(pluginContext?.config) ? pluginContext.config : {};
+  const callCfg = isPlainConfigObject(ctx?.config) ? ctx.config : {};
+  const raw = { ...baseCfg, ...callCfg };
+  return {
+    maxFiles: clampInt(raw.maxFiles, DEFAULT_MAX_FILES, 100, MAX_ALLOWED_FILES),
+    defaultImpactDepth: clampInt(raw.defaultImpactDepth, DEFAULT_MAX_DEPTH, 1, MAX_ALLOWED_DEPTH),
+    includeTestsInGraph: typeof raw.includeTestsInGraph === 'boolean' ? raw.includeTestsInGraph : true,
+  };
+}
+
 /**
  * 扫描并构建项目内部模块依赖图（零外部依赖、纯只读）。
  */
 export async function buildProjectGraph(rootPath, options = {}) {
   const target = resolveInsideWorkspace(rootPath, options.subDir || '.');
   const maxFiles = clampInt(options.maxFiles, DEFAULT_MAX_FILES, 1, MAX_ALLOWED_FILES);
+  const includeTestsInGraph = options.includeTestsInGraph !== false;
 
   const sourceFiles = [];
   const goMods = [];
@@ -468,6 +494,7 @@ export async function buildProjectGraph(rootPath, options = {}) {
       if (lower.includes('.min.') || lower.endsWith('.d.ts')) continue;
       const ext = path.extname(lower);
       if (!SUPPORTED_EXTENSIONS.has(ext)) continue;
+      if (!includeTestsInGraph && isTestFile(toPosixPath(path.relative(target.base, full)))) continue;
       sourceFiles.push(full);
     }
   }
@@ -1014,20 +1041,34 @@ function computeHotspotsFromGraph(graph, options = {}) {
 export const tools = {
   async build_dependency_graph(args = {}, context = {}) {
     const rootPath = projectRootFrom(context);
+    const cfg = resolvePluginConfig(context);
+    const maxFiles =
+      args.maxFiles !== undefined && args.maxFiles !== null
+        ? clampInt(args.maxFiles, cfg.maxFiles, 1, MAX_ALLOWED_FILES)
+        : cfg.maxFiles;
     const graph = await buildProjectGraph(rootPath, {
       subDir: args.subDir,
-      maxFiles: args.maxFiles,
+      maxFiles,
+      includeTestsInGraph: cfg.includeTestsInGraph,
     });
     return formatDependencyGraphResult(graph, args);
   },
 
   async analyze_impact(args = {}, context = {}) {
     const rootPath = projectRootFrom(context);
+    const cfg = resolvePluginConfig(context);
     const rawTargets = Array.isArray(args.targets) ? args.targets : [];
     if (rawTargets.length === 0) {
       throw new Error('targets 不能为空，请提供至少一个工作区相对文件或目录路径');
     }
-    const maxDepth = clampInt(args.maxDepth, DEFAULT_MAX_DEPTH, 1, MAX_ALLOWED_DEPTH);
+    const maxDepth =
+      args.maxDepth !== undefined && args.maxDepth !== null
+        ? clampInt(args.maxDepth, cfg.defaultImpactDepth, 1, MAX_ALLOWED_DEPTH)
+        : cfg.defaultImpactDepth;
+    const maxFiles =
+      args.maxFiles !== undefined && args.maxFiles !== null
+        ? clampInt(args.maxFiles, cfg.maxFiles, 1, MAX_ALLOWED_FILES)
+        : cfg.maxFiles;
 
     const validatedTargets = [];
     for (const raw of rawTargets) {
@@ -1037,7 +1078,8 @@ export const tools = {
 
     const graph = await buildProjectGraph(rootPath, {
       subDir: args.subDir,
-      maxFiles: args.maxFiles,
+      maxFiles,
+      includeTestsInGraph: cfg.includeTestsInGraph,
     });
 
     const nodeSet = new Set(graph.nodes);
@@ -1147,6 +1189,7 @@ export const tools = {
       matchedSeedCount: seedList.length,
       unmatchedTargets,
       maxDepth,
+      includeTestsInGraph: cfg.includeTestsInGraph,
       summary: {
         totalRepoFiles: graph.nodes.length,
         directDependentCount: directDependents.length,
@@ -1165,9 +1208,15 @@ export const tools = {
 
   async find_circular_deps(args = {}, context = {}) {
     const rootPath = projectRootFrom(context);
+    const cfg = resolvePluginConfig(context);
+    const maxFiles =
+      args.maxFiles !== undefined && args.maxFiles !== null
+        ? clampInt(args.maxFiles, cfg.maxFiles, 1, MAX_ALLOWED_FILES)
+        : cfg.maxFiles;
     const graph = await buildProjectGraph(rootPath, {
       subDir: args.subDir,
-      maxFiles: args.maxFiles,
+      maxFiles,
+      includeTestsInGraph: cfg.includeTestsInGraph,
     });
     const res = findCyclesInGraph(graph, {
       includeTypeOnly: args.includeTypeOnly,
@@ -1185,16 +1234,26 @@ export const tools = {
 
   async scan_code_hotspots(args = {}, context = {}) {
     const rootPath = projectRootFrom(context);
+    const cfg = resolvePluginConfig(context);
+    const maxFiles =
+      args.maxFiles !== undefined && args.maxFiles !== null
+        ? clampInt(args.maxFiles, cfg.maxFiles, 1, MAX_ALLOWED_FILES)
+        : cfg.maxFiles;
     const graph = await buildProjectGraph(rootPath, {
       subDir: args.subDir,
-      maxFiles: args.maxFiles,
+      maxFiles,
+      includeTestsInGraph: cfg.includeTestsInGraph,
     });
     return computeHotspotsFromGraph(graph, args);
   },
 };
 
-async function runFullArchSnapshot(rootPath) {
-  const graph = await buildProjectGraph(rootPath, { maxFiles: DEFAULT_MAX_FILES });
+async function runFullArchSnapshot(rootPath, ctx = {}) {
+  const cfg = resolvePluginConfig(ctx);
+  const graph = await buildProjectGraph(rootPath, {
+    maxFiles: cfg.maxFiles,
+    includeTestsInGraph: cfg.includeTestsInGraph,
+  });
   const cycleRes = findCyclesInGraph(graph, { includeTypeOnly: true, maxCycles: 20 });
   const hotspotRes = computeHotspotsFromGraph(graph, { topN: 6 });
   const graphRes = formatDependencyGraphResult(graph, { groupBy: 'directory', directoryDepth: 2 });
@@ -1206,7 +1265,7 @@ async function runFullArchSnapshot(rootPath) {
 async function handleSlotAction(handler, payload = {}, ctx = {}) {
   const rootPath = projectRootFrom(ctx);
   if (handler === 'scan_arch') {
-    const summary = await runFullArchSnapshot(rootPath);
+    const summary = await runFullArchSnapshot(rootPath, ctx);
     return {
       state: { ...(ctx.state || {}), arch: summary },
       toast: `架构扫描完成：${summary.nodeCount} 模块、${summary.edgeCount} 条依赖边、${summary.cycleCount} 处循环依赖`,

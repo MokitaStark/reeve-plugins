@@ -431,7 +431,28 @@ function splitSqlStatementsWithLine(cleanedSql) {
   return stmts;
 }
 
-export function auditSqlText(sqlText, fileLabel, framework = 'sql') {
+const ALLOWED_DIALECTS = new Set(['auto', 'postgres', 'mysql', 'sqlite']);
+
+function isPlainConfigObject(val) {
+  return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+}
+
+/** 合并 ctx.config / activate(ctx.config) 与默认数据库迁移审计配置。 */
+export function resolvePluginConfig(ctx) {
+  const baseCfg = isPlainConfigObject(pluginContext?.config) ? pluginContext.config : {};
+  const callCfg = isPlainConfigObject(ctx?.config) ? ctx.config : {};
+  const raw = { ...baseCfg, ...callCfg };
+  const candidateDialect = typeof raw.defaultDialect === 'string' ? raw.defaultDialect.trim().toLowerCase() : 'auto';
+  return {
+    defaultDialect: ALLOWED_DIALECTS.has(candidateDialect) ? candidateDialect : 'auto',
+    strictLockChecks: typeof raw.strictLockChecks === 'boolean' ? raw.strictLockChecks : true,
+  };
+}
+
+export function auditSqlText(sqlText, fileLabel, framework = 'sql', options = {}) {
+  const dialect = ALLOWED_DIALECTS.has(options.dialect) ? options.dialect : 'auto';
+  const strictLockChecks = options.strictLockChecks !== false;
+  const indexLockSeverity = strictLockChecks ? 'high' : 'medium';
   const forward = extractForwardSqlSection(sqlText, framework);
   const cleaned = stripSqlCommentsPreserveLines(forward);
   const statements = splitSqlStatementsWithLine(cleaned);
@@ -480,30 +501,49 @@ export function auditSqlText(sqlText, fileLabel, framework = 'sql') {
       });
     }
 
-    // 4. CREATE/DROP INDEX 缺少 CONCURRENTLY
+    // 4. CREATE/DROP INDEX 锁表检查（SQLite 跳过；MySQL 识别 ALGORITHM=INPLACE / LOCK=NONE 在线 DDL；PG/auto 识别 CONCURRENTLY）
+    const hasMysqlOnlineDdl = /\bLOCK\s*=\s*NONE\b/i.test(compact) || /\bALGORITHM\s*=\s*INPLACE\b/i.test(compact);
+    const hasPgConcurrently = /\bCONCURRENTLY\b/i.test(compact);
     if (
+      dialect !== 'sqlite' &&
       /\bCREATE\s+(?:UNIQUE\s+)?INDEX\b/i.test(compact) &&
-      !/\bCONCURRENTLY\b/i.test(compact) &&
-      !/\bCREATE\s+TABLE\b/i.test(compact)
+      !/\bCREATE\s+TABLE\b/i.test(compact) &&
+      (dialect === 'mysql' ? !hasMysqlOnlineDdl : !hasPgConcurrently)
     ) {
       findings.push({
         file: fileLabel,
         line,
         rule: 'create-index-without-concurrently',
-        severity: 'high',
-        message: 'CREATE INDEX 未声明 CONCURRENTLY，在大表上会阻塞写入事务导致线上超时',
-        advice: 'PostgreSQL 建议使用 CREATE INDEX CONCURRENTLY（并在非事务块执行）；MySQL 建议显式指定 ALGORITHM=INPLACE, LOCK=NONE。',
+        severity: indexLockSeverity,
+        message:
+          dialect === 'mysql'
+            ? 'MySQL CREATE INDEX 未声明 ALGORITHM=INPLACE 或 LOCK=NONE，大表建索引可能阻塞写入'
+            : 'CREATE INDEX 未声明 CONCURRENTLY，在大表上会阻塞写入事务导致线上超时',
+        advice:
+          dialect === 'mysql'
+            ? 'MySQL 建议显式指定 ALGORITHM=INPLACE, LOCK=NONE（或使用 pt-online-schema-change / gh-ost）。'
+            : 'PostgreSQL 建议使用 CREATE INDEX CONCURRENTLY（并在非事务块执行）；MySQL 建议显式指定 ALGORITHM=INPLACE, LOCK=NONE。',
         snippet: preview,
       });
     }
-    if (/\bDROP\s+INDEX\b/i.test(compact) && !/\bCONCURRENTLY\b/i.test(compact)) {
+    if (
+      dialect !== 'sqlite' &&
+      /\bDROP\s+INDEX\b/i.test(compact) &&
+      (dialect === 'mysql' ? !hasMysqlOnlineDdl : !hasPgConcurrently)
+    ) {
       findings.push({
         file: fileLabel,
         line,
         rule: 'drop-index-without-concurrently',
-        severity: 'high',
-        message: 'DROP INDEX 未声明 CONCURRENTLY，大表删索引可能短暂阻塞读写',
-        advice: 'PostgreSQL 建议使用 DROP INDEX CONCURRENTLY IF EXISTS。',
+        severity: indexLockSeverity,
+        message:
+          dialect === 'mysql'
+            ? 'MySQL DROP INDEX 未声明 ALGORITHM=INPLACE 或 LOCK=NONE，大表删索引可能短暂阻塞读写'
+            : 'DROP INDEX 未声明 CONCURRENTLY，大表删索引可能短暂阻塞读写',
+        advice:
+          dialect === 'mysql'
+            ? 'MySQL 建议显式声明 ALGORITHM=INPLACE, LOCK=NONE 或在低峰窗口执行删除索引。'
+            : 'PostgreSQL 建议使用 DROP INDEX CONCURRENTLY IF EXISTS。',
         snippet: preview,
       });
     }
@@ -600,7 +640,10 @@ export function auditSqlText(sqlText, fileLabel, framework = 'sql') {
   return findings;
 }
 
-function auditOrmMigrationCode(mig) {
+function auditOrmMigrationCode(mig, options = {}) {
+  const dialect = ALLOWED_DIALECTS.has(options.dialect) ? options.dialect : 'auto';
+  const strictLockChecks = options.strictLockChecks !== false;
+  const indexLockSeverity = strictLockChecks ? 'high' : 'medium';
   const findings = [];
   const lines = String(mig.content || '').replace(/\r\n/g, '\n').split('\n');
 
@@ -655,12 +698,17 @@ function auditOrmMigrationCode(mig) {
           snippet: trimmed.slice(0, 120),
         });
       }
-      if (/\bop\.create_index\s*\(/.test(trimmed) && !/postgresql_concurrently\s*=\s*True/.test(trimmed)) {
+      if (
+        dialect !== 'sqlite' &&
+        dialect !== 'mysql' &&
+        /\bop\.create_index\s*\(/.test(trimmed) &&
+        !/postgresql_concurrently\s*=\s*True/.test(trimmed)
+      ) {
         findings.push({
           file: mig.file,
           line: lineNo,
           rule: 'create-index-without-concurrently',
-          severity: 'high',
+          severity: indexLockSeverity,
           message: 'Alembic op.create_index 未设置 postgresql_concurrently=True',
           advice: '在大表创建索引建议在 autocommit_block 中传入 postgresql_concurrently=True。',
           snippet: trimmed.slice(0, 120),
@@ -682,7 +730,7 @@ function auditOrmMigrationCode(mig) {
     // 兼容 TypeORM queryRunner.query(`...`) / Knex knex.raw(`...`) 中的内联 SQL
     const rawSqlMatch = line.match(/(?:query|raw|execute)\s*\(\s*(['"`])([\s\S]+?)\1/);
     if (rawSqlMatch) {
-      const innerFindings = auditSqlText(rawSqlMatch[2], mig.file, 'sql').map((f) => ({
+      const innerFindings = auditSqlText(rawSqlMatch[2], mig.file, 'sql', options).map((f) => ({
         ...f,
         line: lineNo,
       }));
@@ -996,9 +1044,14 @@ export const tools = {
 
   async audit_ddl_safety(args = {}, context = {}) {
     const rootPath = projectRootFrom(context);
+    const cfg = resolvePluginConfig(context);
     const includeDownFiles = Boolean(args.includeDownFiles);
     const maxFindings = clampInt(args.maxFindings, 150, 1, 500);
     const bundle = await collectMigrations(rootPath, args.subDir || '.');
+    const auditOpts = {
+      dialect: cfg.defaultDialect,
+      strictLockChecks: cfg.strictLockChecks,
+    };
 
     const findings = [];
     let auditedCount = 0;
@@ -1010,8 +1063,8 @@ export const tools = {
 
       const fileFindings =
         mig.file.toLowerCase().endsWith('.sql')
-          ? auditSqlText(mig.content, mig.file, mig.framework)
-          : auditOrmMigrationCode(mig);
+          ? auditSqlText(mig.content, mig.file, mig.framework, auditOpts)
+          : auditOrmMigrationCode(mig, auditOpts);
       for (const f of fileFindings) {
         if (findings.length >= maxFindings) break;
         findings.push(f);
@@ -1026,6 +1079,8 @@ export const tools = {
     return {
       ok: true,
       scopePath: bundle.scopePath,
+      dialect: cfg.defaultDialect,
+      strictLockChecks: cfg.strictLockChecks,
       frameworks: bundle.frameworks,
       auditedMigrations: auditedCount,
       safe: bySeverity.critical === 0 && bySeverity.high === 0,

@@ -11,6 +11,7 @@ import {
   findChromeBinary,
   formatCdpRemoteArgs,
   redactProbeText,
+  resolvePluginConfig,
   resolveSafeScreenshotPath,
   slots,
   tools,
@@ -173,6 +174,87 @@ describe('Reeve 浏览器页面探针插件', () => {
       expect(shot.bytes).toBeGreaterThan(100);
       expect(shot.viewport.fullPage).toBe(true);
       expect(shot.viewport.deviceScaleFactor).toBe(2);
+    }
+  }, 20_000);
+
+  it('校验 contractVersion/configSchema 契约并验证 ctx.config 默认视口与单次参数覆盖', async () => {
+    const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
+    expect(manifest.contractVersion).toBe(1);
+    expect(manifest.configSchema.fields.map((f) => f.key)).toEqual([
+      'defaultViewportWidth',
+      'defaultViewportHeight',
+      'defaultTimeoutMs',
+      'defaultFullPage',
+    ]);
+    for (const f of manifest.configSchema.fields) {
+      expect(f.key).toMatch(/^[a-z][a-zA-Z0-9_-]{0,47}$/);
+      expect(Buffer.byteLength(f.label, 'utf8')).toBeLessThanOrEqual(80);
+    }
+
+    await activate({
+      config: {
+        defaultViewportWidth: 960,
+        defaultViewportHeight: 540,
+        defaultTimeoutMs: 25000,
+        defaultFullPage: true,
+      },
+    });
+    expect(resolvePluginConfig()).toEqual({
+      defaultViewportWidth: 960,
+      defaultViewportHeight: 540,
+      defaultTimeoutMs: 25000,
+      defaultFullPage: true,
+    });
+    expect(resolvePluginConfig({ config: { defaultViewportWidth: 99999, defaultTimeoutMs: 100 } })).toEqual({
+      defaultViewportWidth: 3840,
+      defaultViewportHeight: 540,
+      defaultTimeoutMs: 3000,
+      defaultFullPage: true,
+    });
+    await deactivate();
+    for (const dirty of [null, undefined, '', '  ', false, true, [], {}]) {
+      expect(
+        resolvePluginConfig({
+          config: { defaultViewportWidth: dirty, defaultViewportHeight: dirty, defaultTimeoutMs: dirty },
+        }),
+      ).toEqual({
+        defaultViewportWidth: 1280,
+        defaultViewportHeight: 800,
+        defaultTimeoutMs: 15000,
+        defaultFullPage: false,
+      });
+    }
+
+    if (findChromeBinary()) {
+      const srv = http.createServer((_req, res) => {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end('<html><body><h1>Config Shot</h1></body></html>');
+      });
+      const url = await new Promise((resolve) => {
+        srv.listen(0, '127.0.0.1', () => {
+          servers.push(srv);
+          resolve(`http://127.0.0.1:${srv.address().port}/`);
+        });
+      });
+      const rootDir = mkdtempSync(path.join(os.tmpdir(), 'reeve-bp-cfg-'));
+      tempDirs.push(rootDir);
+      const ctx = {
+        project: { rootPath: rootDir },
+        config: { defaultViewportWidth: 960, defaultViewportHeight: 540, defaultFullPage: true },
+      };
+
+      // fullPage 传入 null 不得覆盖 ctx.config.defaultFullPage=true
+      const shotFromCfg = await tools.capture_screenshot({ url, filename: 'cfg.png', fullPage: null, waitMs: 50 }, ctx);
+      expect(shotFromCfg.viewport.width).toBe(960);
+      expect(shotFromCfg.viewport.height).toBe(540);
+      expect(shotFromCfg.viewport.fullPage).toBe(true);
+
+      const shotOverride = await tools.capture_screenshot(
+        { url, filename: 'override.png', width: 640, fullPage: false, waitMs: 50 },
+        ctx,
+      );
+      expect(shotOverride.viewport.width).toBe(640);
+      expect(shotOverride.viewport.height).toBe(540);
+      expect(shotOverride.viewport.fullPage).toBe(false);
     }
   }, 20_000);
 });

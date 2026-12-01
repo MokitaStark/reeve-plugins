@@ -1,5 +1,6 @@
 {
   "manifestVersion": 1,
+  "contractVersion": 1,
   "id": "browser-probe",
   "name": "浏览器页面探针",
   "version": "1.1.0",
@@ -15,6 +16,45 @@
     "process:browser",
     "fs:project-write"
   ],
+  "configSchema": {
+    "summary": "自定义浏览器探针的默认截图视口尺寸、超时毫秒数与整页截图策略",
+    "fields": [
+      {
+        "key": "defaultViewportWidth",
+        "label": "默认视口宽度（px）",
+        "description": "capture_screenshot 未显式传入 width 时使用的视口宽度",
+        "type": "number",
+        "default": 1280,
+        "min": 320,
+        "max": 3840
+      },
+      {
+        "key": "defaultViewportHeight",
+        "label": "默认视口高度（px）",
+        "description": "capture_screenshot 未显式传入 height 时使用的视口高度",
+        "type": "number",
+        "default": 800,
+        "min": 320,
+        "max": 2160
+      },
+      {
+        "key": "defaultTimeoutMs",
+        "label": "默认页面探测超时（毫秒）",
+        "description": "probe_page 与 capture_screenshot 未显式传入 timeoutMs 时的等待上限",
+        "type": "number",
+        "default": 15000,
+        "min": 3000,
+        "max": 60000
+      },
+      {
+        "key": "defaultFullPage",
+        "label": "默认截取整页长图",
+        "description": "capture_screenshot 未显式指定 fullPage 时是否默认截取完整滚动页面",
+        "type": "boolean",
+        "default": false
+      }
+    ]
+  },
   "tools": [
     {
       "name": "probe_page",
@@ -31,8 +71,8 @@
           "timeoutMs": {
             "type": "integer",
             "minimum": 1000,
-            "maximum": 30000,
-            "description": "超时毫秒数，默认 10000。"
+            "maximum": 60000,
+            "description": "超时毫秒数（省略时读取插件配置 defaultTimeoutMs，默认 15000，上限 60000）。"
           },
           "waitMs": {
             "type": "integer",
@@ -98,7 +138,7 @@
           "timeoutMs": {
             "type": "integer",
             "minimum": 3000,
-            "maximum": 30000,
+            "maximum": 60000,
             "description": "可选：截图总超时毫秒数，默认 15000。"
           }
         },

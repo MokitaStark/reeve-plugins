@@ -1,11 +1,12 @@
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
-import { mkdir, readdir, realpath, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   SECRET_RULES,
   countCharClasses,
   extractEnvReferencesFromSource,
   isLikelyPlaceholder,
+  isProbablyBinaryBuffer,
   maskSecretValue,
   readTextFileSafe,
   scanTextForSecrets,
@@ -134,10 +135,58 @@ function toPosixPath(relPath) {
   return String(relPath || '').split(path.sep).join('/');
 }
 
+function isPlainConfigObject(val) {
+  return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+}
+
 function clampInt(raw, fallback, min, max) {
+  if (
+    raw === null ||
+    raw === undefined ||
+    typeof raw === 'boolean' ||
+    typeof raw === 'object' ||
+    (typeof raw === 'string' && raw.trim() === '')
+  ) {
+    return fallback;
+  }
   const n = Number(raw);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(Math.max(Math.trunc(n), min), max);
+}
+
+/** 合并 ctx.config / activate(ctx.config) 与默认环境守卫配置（带边界裁剪与安全纯模板文件名兜底）。 */
+export function resolvePluginConfig(ctx) {
+  const baseCfg = isPlainConfigObject(pluginContext?.config) ? pluginContext.config : {};
+  const callCfg = isPlainConfigObject(ctx?.config) ? ctx.config : {};
+  const raw = { ...baseCfg, ...callCfg };
+  const maxFileSizeKB = clampInt(raw.maxFileSizeKB, 512, 64, 2048);
+  const strictEntropyCheck =
+    typeof raw.strictEntropyCheck === 'boolean' ? raw.strictEntropyCheck : true;
+  const candidateTpl = typeof raw.exampleTemplateName === 'string' ? raw.exampleTemplateName.trim() : '';
+  const safeTemplateName =
+    candidateTpl &&
+    !/[\\/\0]/.test(candidateTpl) &&
+    ENV_TEMPLATE_NAME_RE.test(candidateTpl)
+      ? candidateTpl
+      : '.env.example';
+  return {
+    maxFileSizeKB,
+    maxFileSizeBytes: maxFileSizeKB * 1024,
+    strictEntropyCheck,
+    exampleTemplateName: safeTemplateName,
+  };
+}
+
+async function readConfiguredTextFileSafe(filePath, maxBytes = MAX_SCAN_FILE_BYTES) {
+  try {
+    const st = await stat(filePath);
+    if (!st.isFile() || st.size > maxBytes) return null;
+    const buf = await readFile(filePath);
+    if (isProbablyBinaryBuffer(buf)) return null;
+    return buf.toString('utf8');
+  } catch {
+    return null;
+  }
 }
 
 function pathExistsOrSymlink(targetPath) {
@@ -264,7 +313,8 @@ function lengthBucket(len) {
   return 'long(>32)';
 }
 
-function classifyEnvValueSafe(key, rawValue) {
+function classifyEnvValueSafe(key, rawValue, options = {}) {
+  const strictEntropyCheck = options.strictEntropyCheck !== false;
   const val = String(rawValue ?? '').trim();
   const isSensitiveKey = SENSITIVE_KEY_RE.test(key);
   if (!val) {
@@ -290,7 +340,11 @@ function classifyEnvValueSafe(key, rawValue) {
     return rule.regex.test(val);
   });
   const highEntropySecret =
-    isSensitiveKey && val.length >= 16 && shannonEntropy(val) >= 3.5 && countCharClasses(val) >= 2;
+    strictEntropyCheck &&
+    isSensitiveKey &&
+    val.length >= 16 &&
+    shannonEntropy(val) >= 3.5 &&
+    countCharClasses(val) >= 2;
   const looksLikeRealSecret = matchesKnownRule || highEntropySecret;
 
   let valueType = 'string';
@@ -318,7 +372,7 @@ function classifyEnvValueSafe(key, rawValue) {
 /**
  * 解析 .env 内容，仅保留安全元数据，绝不对外暴露原始值。
  */
-export function parseEnvContentSafe(content, isTemplate = false) {
+export function parseEnvContentSafe(content, isTemplate = false, options = {}) {
   const lines = String(content || '').replace(/\r\n/g, '\n').split('\n');
   const entries = [];
   const keyMap = new Map();
@@ -421,7 +475,7 @@ export function parseEnvContentSafe(content, isTemplate = false) {
       }
     }
 
-    const classified = classifyEnvValueSafe(key, rawVal);
+    const classified = classifyEnvValueSafe(key, rawVal, options);
     if (keyMap.has(key)) {
       duplicateKeys.push({ key, firstLine: keyMap.get(key).line, duplicateLine: lineNo });
     }
@@ -646,12 +700,12 @@ function choosePrimaryEnvFile(envRecords, explicitPath, rootPath) {
   return envRecords.find((r) => !r.isTemplate) || null;
 }
 
-function choosePrimaryTemplateFile(envRecords, explicitPath, rootPath) {
+function choosePrimaryTemplateFile(envRecords, explicitPath, rootPath, preferredName = '.env.example') {
   if (explicitPath) {
     const target = resolveInsideWorkspace(rootPath, explicitPath).relative;
     return envRecords.find((r) => r.file === target) || null;
   }
-  const priorities = ['.env.example', '.env.sample', '.env.template', '.env.dist'];
+  const priorities = [...new Set([preferredName, '.env.example', '.env.sample', '.env.template', '.env.dist'])];
   for (const name of priorities) {
     const found = envRecords.find((r) => r.file === name || path.posix.basename(r.file) === name);
     if (found) return found;
@@ -690,6 +744,7 @@ export async function deactivate() {
 export const tools = {
   async inspect_env_files(args = {}, context = {}) {
     const rootPath = projectRootFrom(context);
+    const cfg = resolvePluginConfig(context);
     const target = resolveInsideWorkspace(rootPath, args.subDir || '.');
     const { envFiles } = await collectWorkspaceFiles(target.resolved, { maxFiles: 500 });
     const { hasGitignore, rules } = await loadGitignoreRules(target.base, target.resolved);
@@ -699,10 +754,12 @@ export const tools = {
 
     for (const fullPath of envFiles) {
       const rel = toPosixPath(path.relative(target.base, fullPath));
-      const content = await readTextFileSafe(fullPath);
+      const content = await readConfiguredTextFileSafe(fullPath, cfg.maxFileSizeBytes);
       if (content === null) continue;
       const isTemplate = isEnvTemplateFileName(fullPath);
-      const parsed = parseEnvContentSafe(content, isTemplate);
+      const parsed = parseEnvContentSafe(content, isTemplate, {
+        strictEntropyCheck: cfg.strictEntropyCheck,
+      });
       const ignoredByGit = isIgnoredByGitignore(rel, rules);
 
       for (const k of parsed.keys) allKeysSet.add(k);
@@ -746,6 +803,7 @@ export const tools = {
 
   async scan_env_drift(args = {}, context = {}) {
     const rootPath = projectRootFrom(context);
+    const cfg = resolvePluginConfig(context);
     const target = resolveInsideWorkspace(rootPath, args.subDir || '.');
     const maxFiles = clampInt(args.maxFiles, DEFAULT_MAX_FILES, 1, MAX_ALLOWED_FILES);
     const ignoreBuiltins = args.ignoreBuiltins !== false;
@@ -771,10 +829,12 @@ export const tools = {
 
     for (const fullPath of mergedEnvPaths) {
       const rel = toPosixPath(path.relative(target.base, fullPath));
-      const content = await readTextFileSafe(fullPath);
+      const content = await readConfiguredTextFileSafe(fullPath, cfg.maxFileSizeBytes);
       if (content === null) continue;
       const isTemplate = isEnvTemplateFileName(fullPath);
-      const parsed = parseEnvContentSafe(content, isTemplate);
+      const parsed = parseEnvContentSafe(content, isTemplate, {
+        strictEntropyCheck: cfg.strictEntropyCheck,
+      });
       const ignoredByGit = isIgnoredByGitignore(rel, rules);
 
       if (!isTemplate && !ignoredByGit) {
@@ -801,7 +861,7 @@ export const tools = {
     const codeRefMap = new Map();
     let scannedCodeFiles = 0;
     for (const fullPath of codeFiles) {
-      const content = await readTextFileSafe(fullPath);
+      const content = await readConfiguredTextFileSafe(fullPath, cfg.maxFileSizeBytes);
       if (content === null) continue;
       scannedCodeFiles += 1;
       const rel = toPosixPath(path.relative(target.base, fullPath));
@@ -825,7 +885,12 @@ export const tools = {
     }
 
     const primaryEnv = choosePrimaryEnvFile(envRecords, args.envFile, rootPath);
-    const primaryTemplate = choosePrimaryTemplateFile(envRecords, args.exampleFile, rootPath);
+    const primaryTemplate = choosePrimaryTemplateFile(
+      envRecords,
+      args.exampleFile,
+      rootPath,
+      cfg.exampleTemplateName,
+    );
 
     // 合并所有非模板本地环境文件中的已配置键（反映 .env + .env.local 叠加场景）
     const activeEnvKeyStates = new Map();
@@ -958,6 +1023,7 @@ export const tools = {
 
   async scan_secrets(args = {}, context = {}) {
     const rootPath = projectRootFrom(context);
+    const cfg = resolvePluginConfig(context);
     const target = resolveInsideWorkspace(rootPath, args.subDir || '.');
     const maxFiles = clampInt(args.maxFiles, DEFAULT_MAX_FILES, 1, MAX_ALLOWED_FILES);
     const maxFindings = clampInt(args.maxFindings, DEFAULT_MAX_FINDINGS, 1, MAX_ALLOWED_FINDINGS);
@@ -973,11 +1039,13 @@ export const tools = {
 
     for (const fullPath of secretFiles) {
       if (findings.length >= maxFindings) break;
-      const content = await readTextFileSafe(fullPath);
+      const content = await readConfiguredTextFileSafe(fullPath, cfg.maxFileSizeBytes);
       if (content === null) continue;
       scannedFiles += 1;
       const rel = toPosixPath(path.relative(target.base, fullPath));
-      const fileFindings = scanTextForSecrets(content, rel, maxFindings - findings.length);
+      const fileFindings = scanTextForSecrets(content, rel, maxFindings - findings.length, {
+        strictEntropyCheck: cfg.strictEntropyCheck,
+      });
       findings.push(...fileFindings);
     }
 
@@ -1011,8 +1079,9 @@ export const tools = {
 
   async sync_env_example(args = {}, context = {}) {
     const rootPath = projectRootFrom(context);
+    const cfg = resolvePluginConfig(context);
     const scanTarget = resolveInsideWorkspace(rootPath, args.subDir || '.');
-    const rawOutput = String(args.outputPath || '.env.example').trim();
+    const rawOutput = String(args.outputPath || cfg.exampleTemplateName || '.env.example').trim();
     const outTarget = resolveInsideWorkspace(rootPath, rawOutput);
 
     if (!isEnvTemplateFileName(outTarget.resolved)) {
@@ -1030,7 +1099,7 @@ export const tools = {
     });
     const keySources = new Map();
     for (const fullPath of codeFiles) {
-      const content = await readTextFileSafe(fullPath);
+      const content = await readConfiguredTextFileSafe(fullPath, cfg.maxFileSizeBytes);
       if (content === null) continue;
       const rel = toPosixPath(path.relative(scanTarget.base, fullPath));
       const refs = extractEnvReferencesFromSource(content, fullPath, { ignoreBuiltins: true });
@@ -1056,7 +1125,7 @@ export const tools = {
     let existingContent = '';
     const existingKeys = new Set();
     if (existsSync(outTarget.resolved)) {
-      const rawExisting = await readTextFileSafe(outTarget.resolved);
+      const rawExisting = await readConfiguredTextFileSafe(outTarget.resolved, cfg.maxFileSizeBytes);
       if (rawExisting === null) {
         throw new Error(`目标模板文件无法作为文本读取：${outTarget.relative}`);
       }

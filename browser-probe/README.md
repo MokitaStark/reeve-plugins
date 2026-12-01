@@ -30,3 +30,14 @@
 bun test ./plugins/browser-probe
 node -e 'import("./plugins/browser-probe/index.mjs").then(m => console.error("tools:", Object.keys(m.tools).length, "slots:", Object.keys(m.slots)))'
 ```
+
+## 通用插件配置（`configSchema`）
+
+可在 Reeve **插件详情页 → 插件配置** 中自定义默认视口与探测策略（优先级：单次工具入参 > 插件配置 > 默认值）：
+
+| 配置键 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `defaultViewportWidth` | `number` | `1280` | 默认截图视口宽度（`320`–`3840` px） |
+| `defaultViewportHeight` | `number` | `800` | 默认截图视口高度（`320`–`2160` px） |
+| `defaultTimeoutMs` | `number` | `15000` | 页面探测与截图默认超时（`3000`–`60000` ms） |
+| `defaultFullPage` | `boolean` | `false` | 是否默认启用整页滚动长图模式 |

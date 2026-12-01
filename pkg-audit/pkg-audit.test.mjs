@@ -3,7 +3,7 @@ import http from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { activate, assertSafeHttpBaseUrl, deactivate, resolveInsideWorkspace, slots, tools } from './index.mjs';
+import { activate, assertSafeHttpBaseUrl, deactivate, resolveInsideWorkspace, resolvePluginConfig, slots, tools } from './index.mjs';
 
 const servers = [];
 const tempDirs = [];
@@ -197,5 +197,80 @@ describe('Reeve 依赖与安全审计插件', () => {
     expect(() => resolveInsideWorkspace(dir, 'linked-sub')).toThrow('符号链接');
     expect(() => resolveInsideWorkspace(dir, '../escape')).toThrow('工作区之外');
     expect(() => resolveInsideWorkspace(dir, '/etc')).toThrow('绝对路径');
+  });
+
+  it('校验 contractVersion/configSchema 契约并验证 ctx.config（maxDepth/maxPackages/preferLockfiles）与单次覆盖', async () => {
+    const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
+    expect(manifest.contractVersion).toBe(1);
+    expect(manifest.configSchema.fields.map((f) => f.key)).toEqual([
+      'maxDepth',
+      'maxPackages',
+      'preferLockfiles',
+    ]);
+    for (const f of manifest.configSchema.fields) {
+      expect(f.key).toMatch(/^[a-z][a-zA-Z0-9_-]{0,47}$/);
+      expect(Buffer.byteLength(f.label, 'utf8')).toBeLessThanOrEqual(80);
+    }
+    expect(resolvePluginConfig({ config: { maxDepth: 99, maxPackages: 5 } })).toEqual({
+      maxDepth: 10,
+      maxPackages: 50,
+      preferLockfiles: true,
+    });
+    for (const dirty of [null, undefined, '', '  ', false, true, [], {}]) {
+      expect(resolvePluginConfig({ config: { maxDepth: dirty, maxPackages: dirty } })).toEqual({
+        maxDepth: 4,
+        maxPackages: 300,
+        preferLockfiles: true,
+      });
+    }
+
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'reeve-audit-cfg-'));
+    tempDirs.push(dir);
+    const deps = {};
+    for (let i = 0; i < 60; i += 1) {
+      deps[`pkg-${i}`] = '^1.0.0';
+    }
+    deps.lodash = '^4.17.20';
+    writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ dependencies: deps }));
+    writeFileSync(
+      path.join(dir, 'package-lock.json'),
+      JSON.stringify({
+        lockfileVersion: 3,
+        packages: {
+          'node_modules/lodash': { version: '4.17.21' },
+          'node_modules/transitive-helper': { version: '1.2.3' },
+        },
+      }),
+    );
+    mkdirSync(path.join(dir, 'a', 'b', 'deep-pkg'), { recursive: true });
+    writeFileSync(
+      path.join(dir, 'a', 'b', 'deep-pkg', 'package.json'),
+      JSON.stringify({ dependencies: { 'deep-only-lib': '2.3.4' } }),
+    );
+
+    const ctx = {
+      project: { rootPath: dir },
+      config: { maxDepth: 1, maxPackages: 50, preferLockfiles: false },
+    };
+    await activate(ctx);
+
+    const scanCfg = await tools.scan_dependencies({}, ctx);
+    expect(scanCfg.dependencies.length).toBe(50);
+    expect(scanCfg.truncated).toBe(true);
+    expect(scanCfg.manifests.some((m) => m.file.includes('deep-pkg'))).toBe(false);
+
+    // preferLockfiles=false 时：不覆盖 manifest 中声明的 lodash，同时仍保留 lockfile 中的传递依赖 transitive-helper
+    const scanFull = await tools.scan_dependencies({}, {
+      project: { rootPath: dir },
+      config: { maxDepth: 1, maxPackages: 200, preferLockfiles: false },
+    });
+    const lodashDep = scanFull.dependencies.find((d) => d.name === 'lodash');
+    expect(lodashDep?.source).toBe('manifest');
+    expect(lodashDep?.version).toBe('4.17.20');
+    expect(scanFull.dependencies.some((d) => d.name === 'transitive-helper' && d.source === 'lockfile')).toBe(true);
+
+    // 单次传参 maxDepth=4 优先覆盖 ctx.config.maxDepth=1
+    const scanExplicit = await tools.scan_dependencies({ maxDepth: 4 }, ctx);
+    expect(scanExplicit.manifests.some((m) => m.file.includes('deep-pkg'))).toBe(true);
   });
 });

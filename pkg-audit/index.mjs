@@ -484,9 +484,41 @@ const SUPPORTED_FILES = {
   'Cargo.lock': { ecosystem: 'crates.io', source: 'lockfile', maxBytes: MAX_LOCKFILE_BYTES, parse: parseCargoLock },
 };
 
+function isPlainConfigObject(val) {
+  return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+}
+
+function clampIntConfig(raw, fallback, min, max) {
+  if (
+    raw === null ||
+    raw === undefined ||
+    typeof raw === 'boolean' ||
+    typeof raw === 'object' ||
+    (typeof raw === 'string' && raw.trim() === '')
+  ) {
+    return fallback;
+  }
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(Math.trunc(n), min), max);
+}
+
+/** 合并 ctx.config / activate(ctx.config) 与默认依赖扫描和审计配置。 */
+export function resolvePluginConfig(ctx) {
+  const baseCfg = isPlainConfigObject(pluginContext?.config) ? pluginContext.config : {};
+  const callCfg = isPlainConfigObject(ctx?.config) ? ctx.config : {};
+  const raw = { ...baseCfg, ...callCfg };
+  return {
+    maxDepth: clampIntConfig(raw.maxDepth, 4, 1, 10),
+    maxPackages: clampIntConfig(raw.maxPackages, 300, 50, 2000),
+    preferLockfiles: typeof raw.preferLockfiles === 'boolean' ? raw.preferLockfiles : true,
+  };
+}
+
 async function collectManifests(targetDir, options = {}) {
   const recursive = options.recursive !== false;
-  const maxDepth = recursive ? Math.max(0, Math.min(Number(options.maxDepth ?? 3), 5)) : 0;
+  const maxDepth = recursive ? clampIntConfig(options.maxDepth, 4, 0, 10) : 0;
+  const preferLockfiles = options.preferLockfiles !== false;
 
   const manifests = [];
   const rawDeps = [];
@@ -548,18 +580,28 @@ async function collectManifests(targetDir, options = {}) {
 
   await walkDir(targetDir, 0);
 
-  // 同目录同生态下若存在精确锁文件版本，优先使用锁文件版本，避免 manifest 范围版本号（如 ^4.17.20）引发误报
+  // 同目录同生态下：preferLockfiles=true 时优先以锁文件精确版本覆盖 manifest 范围版本；
+  // preferLockfiles=false 时保留 manifest 声明优先，不覆盖 manifest，同时仍保留纯 lockfile 仓库与传递依赖
   const lockedNamesByDirEco = new Set();
+  const manifestNamesByDirEco = new Set();
   for (const d of rawDeps) {
+    const scopeKey = `${d.dirKey}|${d.ecosystem}|${d.name}`;
     if (d.source === 'lockfile' && d.version) {
-      lockedNamesByDirEco.add(`${d.dirKey}|${d.ecosystem}|${d.name}`);
+      lockedNamesByDirEco.add(scopeKey);
+    } else if (d.source === 'manifest') {
+      manifestNamesByDirEco.add(scopeKey);
     }
   }
 
   const deduped = [];
   const seenDep = new Set();
   for (const d of rawDeps) {
-    if (d.source === 'manifest' && lockedNamesByDirEco.has(`${d.dirKey}|${d.ecosystem}|${d.name}`)) {
+    const scopeKey = `${d.dirKey}|${d.ecosystem}|${d.name}`;
+    if (preferLockfiles) {
+      if (d.source === 'manifest' && lockedNamesByDirEco.has(scopeKey)) {
+        continue;
+      }
+    } else if (d.source === 'lockfile' && manifestNamesByDirEco.has(scopeKey)) {
       continue;
     }
     const key = `${d.ecosystem}|${d.name}|${d.version || d.rawVersion}`;
@@ -621,17 +663,23 @@ export const tools = {
     if (!dirInfo.isDirectory()) {
       throw new Error('subDir 必须是工作区内的有效目录');
     }
+    const cfg = resolvePluginConfig(ctx);
+    const maxDepth =
+      args.maxDepth !== undefined && args.maxDepth !== null
+        ? clampIntConfig(args.maxDepth, cfg.maxDepth, 0, 10)
+        : cfg.maxDepth;
     const { manifests, dependencies, ecosystemBreakdown, warnings } = await collectManifests(dir, {
       recursive: args.recursive,
-      maxDepth: args.maxDepth,
+      maxDepth,
+      preferLockfiles: cfg.preferLockfiles,
     });
     return {
       directory: args.subDir || '.',
       manifests,
       ecosystemBreakdown,
       totalDependencies: dependencies.length,
-      truncated: dependencies.length > 200,
-      dependencies: dependencies.slice(0, 200),
+      truncated: dependencies.length > cfg.maxPackages,
+      dependencies: dependencies.slice(0, cfg.maxPackages),
       ...(warnings.length > 0 ? { warnings } : {}),
     };
   },
@@ -644,12 +692,18 @@ export const tools = {
     if (!dirInfo.isDirectory()) {
       throw new Error('subDir 必须是工作区内的有效目录');
     }
+    const cfg = resolvePluginConfig(ctx);
+    const maxDepth =
+      args.maxDepth !== undefined && args.maxDepth !== null
+        ? clampIntConfig(args.maxDepth, cfg.maxDepth, 0, 10)
+        : cfg.maxDepth;
     const { manifests, dependencies, ecosystemBreakdown, warnings } = await collectManifests(dir, {
       recursive: args.recursive,
-      maxDepth: args.maxDepth,
+      maxDepth,
+      preferLockfiles: cfg.preferLockfiles,
     });
     const allQueryable = dependencies.filter((d) => d.version && !d.rawVersion.includes('*'));
-    const queryable = allQueryable.slice(0, MAX_AUDIT_PACKAGES);
+    const queryable = allQueryable.slice(0, cfg.maxPackages);
     if (queryable.length === 0) {
       return {
         manifests,
@@ -735,7 +789,7 @@ export const tools = {
       auditedCount: queryable.length,
       totalQueryable: allQueryable.length,
       batchCount,
-      truncated: allQueryable.length > MAX_AUDIT_PACKAGES,
+      truncated: allQueryable.length > cfg.maxPackages,
       vulnerableCount: findings.length,
       severityBreakdown,
       findings,
@@ -753,8 +807,13 @@ async function renderPkgAuditPanel(ctx = {}) {
   let ecosystemBreakdown = {};
   if (rootPath) {
     try {
+      const cfg = resolvePluginConfig(ctx);
       const scanDir = resolveInsideWorkspace(rootPath, subDir);
-      const collected = await collectManifests(scanDir, { recursive: true, maxDepth: 3 });
+      const collected = await collectManifests(scanDir, {
+        recursive: true,
+        maxDepth: cfg.maxDepth,
+        preferLockfiles: cfg.preferLockfiles,
+      });
       localManifests = collected.manifests;
       totalDeps = collected.dependencies.length;
       ecosystemBreakdown = collected.ecosystemBreakdown;

@@ -8,6 +8,7 @@ import {
   assertD1ReadonlySql,
   deactivate,
   readLocalWranglerConfig,
+  resolvePluginConfig,
   slots,
   tools,
 } from './index.mjs';
@@ -515,6 +516,95 @@ describe('Reeve Cloudflare 边缘连接器', () => {
     } finally {
       delete process.env.CLOUDFLARE_ACCOUNT_ID;
     }
+  });
+
+  it('校验 contractVersion/configSchema 契约并验证 ctx.config 覆盖与单次入参优先级', async () => {
+    const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
+    expect(manifest.contractVersion).toBe(1);
+    expect(manifest.configSchema.fields.map((f) => f.key)).toEqual([
+      'defaultTimeoutMs',
+      'd1MaxRows',
+      'autoDetectWrangler',
+    ]);
+    expect(Buffer.byteLength(manifest.configSchema.summary, 'utf8')).toBeLessThanOrEqual(300);
+    for (const f of manifest.configSchema.fields) {
+      expect(f.key).toMatch(/^[a-z][a-zA-Z0-9_-]{0,47}$/);
+      expect(Buffer.byteLength(f.label, 'utf8')).toBeLessThanOrEqual(80);
+    }
+
+    expect(resolvePluginConfig({ config: { defaultTimeoutMs: 500, d1MaxRows: 9999 } })).toEqual({
+      defaultTimeoutMs: 3000,
+      d1MaxRows: 500,
+      autoDetectWrangler: true,
+    });
+    for (const dirty of [null, undefined, '', '  ', false, true, [], {}]) {
+      expect(resolvePluginConfig({ config: { defaultTimeoutMs: dirty, d1MaxRows: dirty } })).toEqual({
+        defaultTimeoutMs: 15000,
+        d1MaxRows: 100,
+        autoDetectWrangler: true,
+      });
+    }
+    await activate({ config: { defaultTimeoutMs: 9000, autoDetectWrangler: false } });
+    expect(resolvePluginConfig({ config: { d1MaxRows: 42 } })).toEqual({
+      defaultTimeoutMs: 9000,
+      d1MaxRows: 42,
+      autoDetectWrangler: false,
+    });
+    expect(resolvePluginConfig({ config: [] })).toEqual({
+      defaultTimeoutMs: 9000,
+      d1MaxRows: 100,
+      autoDetectWrangler: false,
+    });
+
+    const rows15 = Array.from({ length: 15 }, (_, idx) => ({ id: idx + 1, name: `u${idx + 1}` }));
+    const srv = http.createServer((req, res) => {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      res.setHeader('Content-Type', 'application/json');
+      if (url.pathname === '/accounts') {
+        res.end(JSON.stringify({ success: true, result: [{ id: 'acc_cfg', name: 'Cfg' }] }));
+        return;
+      }
+      if (url.pathname === '/user/tokens/verify') {
+        res.end(JSON.stringify({ success: true, result: { status: 'active' } }));
+        return;
+      }
+      if (url.pathname === '/accounts/acc_cfg/d1/database/d1_cfg/query') {
+        res.end(JSON.stringify({ success: true, result: [{ results: rows15, meta: { duration: 1 } }] }));
+        return;
+      }
+      res.writeHead(404).end(JSON.stringify({ success: false }));
+    });
+    const baseUrl = await new Promise((resolve) => {
+      srv.listen(0, '127.0.0.1', () => {
+        servers.push(srv);
+        resolve(`http://127.0.0.1:${srv.address().port}`);
+      });
+    });
+
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'reeve-cf-cfg-'));
+    tempDirs.push(dir);
+    writeFileSync(path.join(dir, 'wrangler.toml'), 'name = "should-ignore"\naccount_id = "acc_wrangler"\n');
+
+    process.env.CLOUDFLARE_API_TOKEN = 'cf_test_token';
+    process.env.CLOUDFLARE_API_BASE_URL = baseUrl;
+    const ctx = {
+      project: { rootPath: dir },
+      config: { defaultTimeoutMs: 8000, d1MaxRows: 12, autoDetectWrangler: false },
+    };
+    await activate(ctx);
+
+    const overview = await tools.account_overview({}, ctx);
+    expect(overview.localConfig).toBeNull();
+
+    const qFromCfg = await tools.query_d1_readonly({ databaseId: 'd1_cfg', sql: 'SELECT id FROM users' }, ctx);
+    expect(qFromCfg.rowCount).toBe(12);
+    expect(qFromCfg.truncated).toBe(true);
+
+    const qExplicit = await tools.query_d1_readonly(
+      { databaseId: 'd1_cfg', sql: 'SELECT id FROM users', limit: 3 },
+      ctx,
+    );
+    expect(qExplicit.rowCount).toBe(3);
   });
 });
 

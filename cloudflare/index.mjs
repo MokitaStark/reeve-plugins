@@ -8,6 +8,43 @@ function projectRootFrom(ctx) {
   return ctx?.project?.rootPath || pluginContext?.project?.rootPath || '';
 }
 
+function isPlainConfigObject(val) {
+  return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+}
+
+function clampIntConfig(raw, fallback, min, max) {
+  if (
+    raw === null ||
+    raw === undefined ||
+    typeof raw === 'boolean' ||
+    typeof raw === 'object' ||
+    (typeof raw === 'string' && raw.trim() === '')
+  ) {
+    return fallback;
+  }
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(Math.trunc(n), min), max);
+}
+
+/** 合并 ctx.config / activate(ctx.config) 与默认值，统一做边界裁剪与类型兜底。 */
+export function resolvePluginConfig(ctx) {
+  const baseCfg = isPlainConfigObject(pluginContext?.config) ? pluginContext.config : {};
+  const callCfg = isPlainConfigObject(ctx?.config) ? ctx.config : {};
+  const raw = { ...baseCfg, ...callCfg };
+  return {
+    defaultTimeoutMs: clampIntConfig(raw.defaultTimeoutMs, 15_000, 3_000, 60_000),
+    d1MaxRows: clampIntConfig(raw.d1MaxRows, 100, 10, 500),
+    autoDetectWrangler: typeof raw.autoDetectWrangler === 'boolean' ? raw.autoDetectWrangler : true,
+  };
+}
+
+async function readWranglerForContext(ctx) {
+  const cfg = resolvePluginConfig(ctx);
+  if (!cfg.autoDetectWrangler) return null;
+  return readLocalWranglerConfig(projectRootFrom(ctx));
+}
+
 const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
 const MAX_KV_PREVIEW_CHARS = 8192;
 const SENSITIVE_FIELD_RE = /(pass(word|wd|hash)?|secret|token|api[_-]?key|apikey|private[_-]?key|access[_-]?key|credential|salt|cookie)/i;
@@ -363,6 +400,12 @@ async function cfRequest(args, method, apiPath, options = {}) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(options.body);
   }
+  const timeoutMs = clampIntConfig(
+    options.timeoutMs ?? resolvePluginConfig(options.ctx).defaultTimeoutMs,
+    15_000,
+    3_000,
+    60_000,
+  );
   let res;
   try {
     res = await fetch(url.toString(), {
@@ -370,7 +413,7 @@ async function cfRequest(args, method, apiPath, options = {}) {
       headers,
       body,
       redirect: 'error',
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
     throw new Error(`Cloudflare 网络请求失败：${sanitizeCloudflareMessage(err?.message || err)}`);
@@ -413,7 +456,7 @@ async function cfRequest(args, method, apiPath, options = {}) {
 }
 
 async function resolveAccountId(args = {}, ctx = {}) {
-  const local = await readLocalWranglerConfig(projectRootFrom(ctx));
+  const local = await readWranglerForContext(ctx);
   const explicit = String(
     args.accountId ||
       process.env.CLOUDFLARE_ACCOUNT_ID ||
@@ -423,7 +466,7 @@ async function resolveAccountId(args = {}, ctx = {}) {
   ).trim();
   if (explicit) return explicit;
 
-  const accounts = await cfRequest(args, 'GET', '/accounts', { query: { per_page: 5 } });
+  const accounts = await cfRequest(args, 'GET', '/accounts', { query: { per_page: 5 }, ctx });
   const list = Array.isArray(accounts) ? accounts : [];
   if (list.length === 0) {
     throw new Error('未找到可用的 Cloudflare 账户，请显式传入 accountId');
@@ -441,10 +484,10 @@ export async function deactivate() {
 
 export const tools = {
   async account_overview(args = {}, ctx = {}) {
-    const local = await readLocalWranglerConfig(projectRootFrom(ctx));
+    const local = await readWranglerForContext(ctx);
     const [tokenInfo, accounts] = await Promise.all([
-      cfRequest(args, 'GET', '/user/tokens/verify').catch(() => null),
-      cfRequest(args, 'GET', '/accounts', { query: { per_page: 20 } }),
+      cfRequest(args, 'GET', '/user/tokens/verify', { ctx }).catch(() => null),
+      cfRequest(args, 'GET', '/accounts', { query: { per_page: 20 }, ctx }),
     ]);
     const list = Array.isArray(accounts) ? accounts : [];
     return {
@@ -465,6 +508,7 @@ export const tools = {
       args,
       'GET',
       `/accounts/${encodeURIComponent(accountId)}/workers/scripts`,
+      { ctx },
     );
     const list = Array.isArray(workers) ? workers : [];
     return {
@@ -485,6 +529,7 @@ export const tools = {
       args,
       'GET',
       `/accounts/${encodeURIComponent(accountId)}/pages/projects`,
+      { ctx },
     );
     const list = Array.isArray(projects) ? projects : [];
     return {
@@ -501,7 +546,7 @@ export const tools = {
   },
 
   async list_pages_deployments(args = {}, ctx = {}) {
-    const local = await readLocalWranglerConfig(projectRootFrom(ctx));
+    const local = await readWranglerForContext(ctx);
     const projectName = String(args.projectName || local?.name || '').trim();
     if (!projectName) {
       throw new Error('缺少 projectName，且本地 wrangler 配置中未定义 name');
@@ -512,7 +557,7 @@ export const tools = {
       args,
       'GET',
       `/accounts/${encodeURIComponent(accountId)}/pages/projects/${encodeURIComponent(projectName)}/deployments`,
-      { query: { per_page: limit } },
+      { query: { per_page: limit }, ctx },
     );
     const list = Array.isArray(deployments) ? deployments : [];
     return {
@@ -532,7 +577,7 @@ export const tools = {
     };
   },
 
-  async list_dns_records(args = {}) {
+  async list_dns_records(args = {}, ctx = {}) {
     const zoneId = String(args.zoneId || '').trim();
     if (!zoneId) throw new Error('zoneId 不能为空');
     const records = await cfRequest(
@@ -540,6 +585,7 @@ export const tools = {
       'GET',
       `/zones/${encodeURIComponent(zoneId)}/dns_records`,
       {
+        ctx,
         query: {
           type: args.type,
           name: args.name,
@@ -568,6 +614,7 @@ export const tools = {
       args,
       'GET',
       `/accounts/${encodeURIComponent(accountId)}/storage/kv/namespaces`,
+      { ctx },
     );
     const list = Array.isArray(namespaces) ? namespaces : [];
     return {
@@ -580,7 +627,7 @@ export const tools = {
     };
   },
 
-  async purge_cache(args = {}) {
+  async purge_cache(args = {}, ctx = {}) {
     const zoneId = String(args.zoneId || '').trim();
     if (!zoneId) throw new Error('zoneId 不能为空');
     const files = Array.isArray(args.files) ? args.files.filter(Boolean) : [];
@@ -593,7 +640,7 @@ export const tools = {
       args,
       'POST',
       `/zones/${encodeURIComponent(zoneId)}/purge_cache`,
-      { body },
+      { body, ctx },
     );
     return {
       ok: true,
@@ -605,7 +652,7 @@ export const tools = {
   },
 
   async list_worker_deployments(args = {}, ctx = {}) {
-    const local = await readLocalWranglerConfig(projectRootFrom(ctx));
+    const local = await readWranglerForContext(ctx);
     const scriptName = String(args.scriptName || local?.name || '').trim();
     if (!scriptName) {
       throw new Error('缺少 scriptName，且本地 wrangler 配置中未定义 name');
@@ -615,6 +662,7 @@ export const tools = {
       args,
       'GET',
       `/accounts/${encodeURIComponent(accountId)}/workers/scripts/${encodeURIComponent(scriptName)}/deployments`,
+      { ctx },
     );
     const list = Array.isArray(result?.deployments)
       ? result.deployments
@@ -650,6 +698,7 @@ export const tools = {
       'GET',
       `/accounts/${encodeURIComponent(accountId)}/d1/database`,
       {
+        ctx,
         query: {
           name: args.name,
           per_page: Math.min(Math.max(Number(args.limit) || 50, 1), 100),
@@ -676,7 +725,11 @@ export const tools = {
     if (!databaseId) throw new Error('databaseId 不能为空');
     const safeSql = assertD1ReadonlySql(args.sql);
     const accountId = await resolveAccountId(args, ctx);
-    const limit = Math.min(Math.max(Number(args.limit) || 50, 1), 200);
+    const cfg = resolvePluginConfig(ctx);
+    const limit =
+      args.limit !== undefined && args.limit !== null
+        ? clampIntConfig(args.limit, cfg.d1MaxRows, 1, 500)
+        : cfg.d1MaxRows;
     const body = { sql: safeSql };
     if (Array.isArray(args.params) && args.params.length > 0) {
       body.params = args.params;
@@ -685,7 +738,7 @@ export const tools = {
       args,
       'POST',
       `/accounts/${encodeURIComponent(accountId)}/d1/database/${encodeURIComponent(databaseId)}/query`,
-      { body },
+      { body, ctx },
     );
     const firstBatch = Array.isArray(result) ? result[0] : result;
     const cleaned = sanitizeD1Rows(firstBatch?.results || [], limit);
@@ -714,6 +767,7 @@ export const tools = {
       'GET',
       `/accounts/${encodeURIComponent(accountId)}/r2/buckets`,
       {
+        ctx,
         query: {
           name_contains: args.nameContains,
           per_page: Math.min(Math.max(Number(args.limit) || 50, 1), 100),
@@ -744,6 +798,7 @@ export const tools = {
       'GET',
       `/accounts/${encodeURIComponent(accountId)}/queues`,
       {
+        ctx,
         query: {
           per_page: Math.min(Math.max(Number(args.limit) || 50, 1), 100),
         },
@@ -774,7 +829,7 @@ export const tools = {
       args,
       'GET',
       `/accounts/${encodeURIComponent(accountId)}/storage/kv/namespaces/${encodeURIComponent(namespaceId)}/values/${encodeURIComponent(key)}`,
-      { rawResponse: true },
+      { rawResponse: true, ctx },
     );
     const byteLength = Buffer.byteLength(res.text, 'utf8');
     if (SENSITIVE_FIELD_RE.test(key)) {
@@ -826,6 +881,7 @@ export const tools = {
       'PUT',
       `/accounts/${encodeURIComponent(accountId)}/storage/kv/namespaces/${encodeURIComponent(namespaceId)}/values/${encodeURIComponent(key)}`,
       {
+        ctx,
         query,
         rawBody: rawValue,
         contentType: 'text/plain; charset=utf-8',
@@ -842,7 +898,7 @@ export const tools = {
     };
   },
 
-  async upsert_dns_record(args = {}) {
+  async upsert_dns_record(args = {}, ctx = {}) {
     const zoneId = String(args.zoneId || '').trim();
     if (!zoneId) throw new Error('zoneId 不能为空');
     const type = String(args.type || '').trim().toUpperCase();
@@ -870,7 +926,7 @@ export const tools = {
       ? `/zones/${encodeURIComponent(zoneId)}/dns_records/${encodeURIComponent(recordId)}`
       : `/zones/${encodeURIComponent(zoneId)}/dns_records`;
 
-    const result = await cfRequest(args, method, apiPath, { body });
+    const result = await cfRequest(args, method, apiPath, { body, ctx });
     return {
       ok: true,
       action: recordId ? 'updated' : 'created',
@@ -897,7 +953,7 @@ export const slots = {
   panel: {
     async render(ctx = {}) {
       const state = ctx?.state && typeof ctx.state === 'object' ? ctx.state : {};
-      const local = await readLocalWranglerConfig(projectRootFrom(ctx));
+      const local = await readWranglerForContext(ctx);
       const hasToken = Boolean(resolveApiToken());
       const lastProbe = state.lastProbe && typeof state.lastProbe === 'object' ? state.lastProbe : null;
 

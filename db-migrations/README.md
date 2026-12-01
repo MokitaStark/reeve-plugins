@@ -21,3 +21,12 @@
 ## 内置技能
 
 - `db-migration-safety-audit`：指导智能体在发布迁移前通过 `plugin_db_migrations__*` 完成零停机 DDL 与回滚审计。
+
+## 通用插件配置（`configSchema`）
+
+可在 Reeve **插件详情页 → 插件配置** 中定制目标数据库方言与锁表审查严格度：
+
+| 配置键 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `defaultDialect` | `select` | `auto` | 目标数据库方言（`auto` / `postgres` / `mysql` / `sqlite`） |
+| `strictLockChecks` | `boolean` | `true` | 是否将非并发建/删索引等锁表规则按高危（`high`）阻断；关闭后降级为 `medium` |

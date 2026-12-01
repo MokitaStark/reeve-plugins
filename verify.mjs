@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,18 +7,39 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 const errors = [];
 
+const HOST_PLUGIN_CONTRACT_VERSION = 1;
 const PLUGIN_ID_RE = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const TOOL_NAME_RE = /^[a-z][a-z0-9_]{0,59}$/;
 const SLOT_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+const CONFIG_KEY_RE = /^[a-z][a-zA-Z0-9_-]{0,47}$/;
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 const ALLOWED_KINDS = new Set(["worker", "config", "theme", "genui-style"]);
+const ALLOWED_CONFIG_TYPES = new Set(["string", "number", "boolean", "select"]);
 const ICON_IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
 const MAX_SVG_BYTES = 256 * 1024;
 const MAX_IMAGE_ICON_BYTES = 512 * 1024;
+const MAX_CONFIG_STRING_BYTES = 4096;
 const AUTH_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
 const AUTH_ENV_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
 const ALLOWED_AUTH_TYPES = new Set(["cli_session", "oauth2", "token"]);
+const BLOCKED_JS_PROTOTYPE_KEYS = new Set([
+  "constructor", "prototype", "__proto__", "tostring", "valueof",
+  "hasownproperty", "isprototypeof", "propertyisenumerable", "tolocalestring",
+  "__definegetter__", "__definesetter__", "__lookupgetter__", "__lookupsetter__",
+]);
+const SENSITIVE_CONFIG_TOKENS = new Set([
+  "PAT", "KEY", "APIKEY", "AUTHKEY", "PRIVKEY",
+  "TOKEN", "SECRET", "PASSWORD", "PASSWD", "PASSCODE", "PASSPHRASE",
+  "JWT", "COOKIE", "COOKIES", "DSN", "BEARER", "WEBHOOK",
+  "CREDENTIAL", "CREDENTIALS",
+]);
+const SENSITIVE_CONFIG_CONN_PATTERNS = [
+  "DATABASE_URL", "DB_URL", "POSTGRES_URL", "POSTGRESQL_URL", "MYSQL_URL",
+  "REDIS_URL", "MONGO_URI", "MONGODB_URI", "MONGO_URL", "MONGODB_URL",
+  "AMQP_URL", "BROKER_URL", "CONNECTION_STRING", "CONN_STR",
+];
 const BLOCKED_AUTH_ENV_EXACT = new Set([
   "PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "TMPDIR", "TEMP", "TMP", "PWD", "LANG", "TZ",
   "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
@@ -59,6 +81,238 @@ function isAllowedAuthEnvName(raw) {
   if (!AUTH_ENV_RE.test(name)) return false;
   if (BLOCKED_AUTH_ENV_EXACT.has(name)) return false;
   return !BLOCKED_AUTH_ENV_PREFIXES.some((p) => name.startsWith(p));
+}
+
+function isBlockedJsPrototypeKey(raw) {
+  return BLOCKED_JS_PROTOTYPE_KEYS.has(String(raw || "").trim().toLowerCase());
+}
+
+function splitConfigIdentifierTokens(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return [];
+  const chars = Array.from(s);
+  const tokens = [];
+  let cur = "";
+  const flush = () => {
+    if (cur) {
+      tokens.push(cur.toUpperCase());
+      cur = "";
+    }
+  };
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    if (ch === "_" || ch === "-" || ch === "." || /\s/.test(ch)) {
+      flush();
+      continue;
+    }
+    const isUpper = ch >= "A" && ch <= "Z";
+    if (cur && isUpper) {
+      const prev = chars[i - 1];
+      const next = i + 1 < chars.length ? chars[i + 1] : "";
+      const prevLowerOrDigit = (prev >= "a" && prev <= "z") || (prev >= "0" && prev <= "9");
+      const prevUpper = prev >= "A" && prev <= "Z";
+      const nextLower = next >= "a" && next <= "z";
+      if (prevLowerOrDigit || (prevUpper && nextLower)) {
+        flush();
+      }
+    }
+    cur += ch;
+  }
+  flush();
+  return tokens;
+}
+
+function isSensitiveConfigIdentifier(raw) {
+  const tokens = splitConfigIdentifierTokens(raw);
+  if (tokens.length === 0) return false;
+  const joined = tokens.join("_");
+  for (const pat of SENSITIVE_CONFIG_CONN_PATTERNS) {
+    if (joined === pat || joined.endsWith("_" + pat)) return true;
+  }
+  return tokens.some((tok) => SENSITIVE_CONFIG_TOKENS.has(tok));
+}
+
+function validateConfigDefaultValue(field, val, pluginId) {
+  switch (field.type) {
+    case "string":
+      if (typeof val !== "string" || val.includes("\0") || Buffer.byteLength(val, "utf8") > MAX_CONFIG_STRING_BYTES) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${field.key} 的 default 必须是合法字符串（<= 4096 字节且无空字符）`);
+      }
+      break;
+    case "number":
+      if (typeof val !== "number" || !Number.isFinite(val)) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${field.key} 的 default 必须是有限数值`);
+      } else {
+        if (typeof field.min === "number" && val < field.min) {
+          errors.push(`插件 ${pluginId} configSchema 字段 ${field.key} 的 default 小于 min (${field.min})`);
+        }
+        if (typeof field.max === "number" && val > field.max) {
+          errors.push(`插件 ${pluginId} configSchema 字段 ${field.key} 的 default 大于 max (${field.max})`);
+        }
+      }
+      break;
+    case "boolean":
+      if (typeof val !== "boolean") {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${field.key} 的 default 必须是布尔值`);
+      }
+      break;
+    case "select":
+      if (typeof val !== "string" || !Array.isArray(field.options) || !field.options.some((o) => String(o?.value || "").trim() === val)) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${field.key} 的 default 不在 options 范围内`);
+      }
+      break;
+  }
+}
+
+function validateManifestConfigSchema(schema, pluginId) {
+  if (schema === undefined || schema === null) return;
+  if (typeof schema !== "object" || Array.isArray(schema)) {
+    errors.push(`插件 ${pluginId} configSchema 必须是对象`);
+    return;
+  }
+  if (schema.summary !== undefined && Buffer.byteLength(String(schema.summary).trim(), "utf8") > 300) {
+    errors.push(`插件 ${pluginId} configSchema.summary 超过 300 字节上限`);
+  }
+  if (!Array.isArray(schema.fields) || schema.fields.length > 30) {
+    errors.push(`插件 ${pluginId} configSchema.fields 必须为不超过 30 项的数组`);
+    return;
+  }
+  const seenKeys = new Set();
+  const seenEnvs = new Set();
+  for (const f of schema.fields) {
+    if (!f || typeof f !== "object") {
+      errors.push(`插件 ${pluginId} configSchema.fields 包含无效项`);
+      continue;
+    }
+    const key = String(f.key || "").trim();
+    const label = String(f.label || "").trim();
+    const type = String(f.type || "").trim().toLowerCase();
+    const env = String(f.env || "").trim();
+    if (!CONFIG_KEY_RE.test(key)) {
+      errors.push(`插件 ${pluginId} configSchema 字段 key 无效: ${key}`);
+    } else if (isBlockedJsPrototypeKey(key)) {
+      errors.push(`插件 ${pluginId} configSchema 字段 key 禁止使用 JS 原型保留名: ${key}`);
+    } else if (isSensitiveConfigIdentifier(key)) {
+      errors.push(`插件 ${pluginId} configSchema 字段 key「${key}」属于密钥/凭据类命名，请改用 manifest.auth`);
+    } else if (seenKeys.has(key)) {
+      errors.push(`插件 ${pluginId} configSchema 字段 key 重复: ${key}`);
+    } else {
+      seenKeys.add(key);
+    }
+    if (!label || Buffer.byteLength(label, "utf8") > 80) {
+      errors.push(`插件 ${pluginId} configSchema 字段 ${key} label 不能为空且不超过 80 字节`);
+    }
+    if (f.description !== undefined && Buffer.byteLength(String(f.description).trim(), "utf8") > 300) {
+      errors.push(`插件 ${pluginId} configSchema 字段 ${key} description 超过 300 字节上限`);
+    }
+    if (f.placeholder !== undefined && Buffer.byteLength(String(f.placeholder).trim(), "utf8") > 120) {
+      errors.push(`插件 ${pluginId} configSchema 字段 ${key} placeholder 超过 120 字节上限`);
+    }
+    if (env) {
+      if (!isAllowedAuthEnvName(env)) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${key} env 无效或命中系统保留变量: ${env}`);
+      } else if (isSensitiveConfigIdentifier(env)) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${key} 禁止绑定密钥/凭据类环境变量 ${env}，请改用 manifest.auth`);
+      } else if (seenEnvs.has(env)) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${key} 环境变量名重复: ${env}`);
+      } else {
+        seenEnvs.add(env);
+      }
+    }
+    if (!ALLOWED_CONFIG_TYPES.has(type)) {
+      errors.push(`插件 ${pluginId} configSchema 字段 ${key} type 无效: ${f.type}`);
+      continue;
+    }
+    if (type === "number") {
+      if (Array.isArray(f.options) && f.options.length > 0) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${key} (number) 不支持 options`);
+      }
+      if (f.min !== undefined && (typeof f.min !== "number" || !Number.isFinite(f.min))) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${key} min 必须是有限数值`);
+      }
+      if (f.max !== undefined && (typeof f.max !== "number" || !Number.isFinite(f.max))) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${key} max 必须是有限数值`);
+      }
+      if (typeof f.min === "number" && typeof f.max === "number" && f.min > f.max) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${key} min 不能大于 max`);
+      }
+    } else if (type === "select") {
+      if (f.min !== undefined || f.max !== undefined) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${key} (select) 不支持 min/max`);
+      }
+      if (!Array.isArray(f.options) || f.options.length === 0 || f.options.length > 30) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${key} (select) 需声明 1~30 个 options`);
+      } else {
+        const seenOpts = new Set();
+        for (const opt of f.options) {
+          const ov = String(opt?.value || "").trim();
+          const ol = String(opt?.label || "").trim();
+          if (!ov || Buffer.byteLength(ov, "utf8") > 128) {
+            errors.push(`插件 ${pluginId} configSchema 字段 ${key} 选项 value 无效`);
+          } else if (seenOpts.has(ov)) {
+            errors.push(`插件 ${pluginId} configSchema 字段 ${key} 选项 value 重复: ${ov}`);
+          } else {
+            seenOpts.add(ov);
+          }
+          if (!ol || Buffer.byteLength(ol, "utf8") > 80) {
+            errors.push(`插件 ${pluginId} configSchema 字段 ${key} 选项 label 无效`);
+          }
+        }
+      }
+    } else {
+      if (f.min !== undefined || f.max !== undefined) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${key} (${type}) 不支持 min/max`);
+      }
+      if (Array.isArray(f.options) && f.options.length > 0) {
+        errors.push(`插件 ${pluginId} configSchema 字段 ${key} (${type}) 不支持 options`);
+      }
+    }
+    if (f.default !== undefined && f.default !== null) {
+      validateConfigDefaultValue({ ...f, key, type }, f.default, pluginId);
+    }
+  }
+}
+
+// 与 Go 端 ComputePluginDirSHA256 / ComputeEmbeddedPluginDirSHA256 逐字节一致的确定性目录 SHA-256 算法。
+function computePluginDirSha256(pluginDir) {
+  const entries = [];
+  function walk(curDir) {
+    for (const entry of fs.readdirSync(curDir, { withFileTypes: true })) {
+      const full = path.join(curDir, entry.name);
+      if (entry.isSymbolicLink()) {
+        throw new Error(`包含禁止的符号链接: ${path.relative(pluginDir, full)}`);
+      }
+      if (entry.isDirectory()) {
+        if (entry.name === ".git" || entry.name === "node_modules" || entry.name === ".backups") {
+          continue;
+        }
+        walk(full);
+        continue;
+      }
+      if (entry.name === ".DS_Store" || entry.name.endsWith(".test.mjs")) {
+        continue;
+      }
+      if (!entry.isFile()) {
+        throw new Error(`包含不支持的文件类型: ${path.relative(pluginDir, full)}`);
+      }
+      const rel = path.relative(pluginDir, full).split(path.sep).join("/");
+      entries.push({ rel, full });
+    }
+  }
+  walk(pluginDir);
+  // 严格按 UTF-8 字节序排序，确保含非 BMP Emoji 与全角字符路径时与 Go ComputePluginDirSHA256 逐字节一致
+  entries.sort((a, b) => Buffer.compare(Buffer.from(a.rel, "utf8"), Buffer.from(b.rel, "utf8")));
+  const hash = crypto.createHash("sha256");
+  const zero = Buffer.from([0]);
+  for (const item of entries) {
+    const data = fs.readFileSync(item.full);
+    hash.update(Buffer.from(item.rel, "utf8"));
+    hash.update(zero);
+    hash.update(Buffer.from(String(data.length), "utf8"));
+    hash.update(zero);
+    hash.update(data);
+  }
+  return hash.digest("hex");
 }
 
 function isNonStandardOrPrivateIPv4Host(host) {
@@ -444,6 +698,29 @@ if (!fs.existsSync(registryPath)) {
           if (manifest.manifestVersion !== undefined && manifest.manifestVersion !== 1) {
             errors.push(`插件 ${item.id} manifestVersion 应为 1，实际为 ${manifest.manifestVersion}`);
           }
+          if (manifest.contractVersion !== undefined) {
+            if (!Number.isInteger(manifest.contractVersion) || manifest.contractVersion < 1 || manifest.contractVersion > HOST_PLUGIN_CONTRACT_VERSION) {
+              errors.push(`插件 ${item.id} contractVersion 无效（须为 1..${HOST_PLUGIN_CONTRACT_VERSION}），实际为 ${manifest.contractVersion}`);
+            }
+          }
+          if (item.contractVersion !== undefined) {
+            if (!Number.isInteger(item.contractVersion) || item.contractVersion < 1 || item.contractVersion > HOST_PLUGIN_CONTRACT_VERSION) {
+              errors.push(`插件 ${item.id} registry.json contractVersion 无效: ${item.contractVersion}`);
+            } else if (manifest.contractVersion !== undefined && item.contractVersion !== manifest.contractVersion) {
+              errors.push(`插件 ${item.id} registry.json contractVersion (${item.contractVersion}) 与清单 (${manifest.contractVersion}) 不一致`);
+            }
+          }
+          if (item.sha256 !== undefined && String(item.sha256).trim() !== "" && !item.downloadUrl) {
+            const expectedSha = String(item.sha256).trim().toLowerCase();
+            if (!SHA256_HEX_RE.test(expectedSha)) {
+              errors.push(`插件 ${item.id} registry.json sha256 必须是 64 位十六进制摘要: ${item.sha256}`);
+            } else {
+              const actualSha = computePluginDirSha256(pluginDir);
+              if (actualSha !== expectedSha) {
+                errors.push(`插件 ${item.id} 目录确定性 SHA-256 不一致：期望 ${expectedSha}，实际 ${actualSha}`);
+              }
+            }
+          }
           if (manifest.id !== item.id) {
             errors.push(`插件 ${item.id} manifest.id 不一致: ${manifest.id}`);
           }
@@ -565,6 +842,7 @@ if (!fs.existsSync(registryPath)) {
 
           if (manifestKind === "worker" || manifestKind === "config") {
             validateManifestAuth(manifest.auth, item.id, item.authMethods);
+            validateManifestConfigSchema(manifest.configSchema, item.id);
             if (Array.isArray(manifest.slots)) {
               if (manifest.slots.length > 20) {
                 errors.push(`插件 ${item.id} 声明的 slots 超过 20 个上限`);

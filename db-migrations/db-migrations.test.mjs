@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { activate, auditSqlText, deactivate, slots, tools } from './index.mjs';
+import { activate, auditSqlText, deactivate, resolvePluginConfig, slots, tools } from './index.mjs';
 
 const tempDirs = [];
 
@@ -165,5 +165,85 @@ UPDATE users SET status = 'inactive' WHERE last_login < '2025-01-01';
     expect(panel.view.padding).toBeUndefined();
     const act = await slots.panel.action('run_full_audit', {}, { project: { rootPath: ws }, state: {} });
     expect(act.toast).toContain('迁移审计完成');
+  });
+
+  it('校验 contractVersion/configSchema 契约并验证 defaultDialect 与 strictLockChecks 配置行为', async () => {
+    const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
+    expect(manifest.contractVersion).toBe(1);
+    expect(manifest.configSchema.fields.map((f) => f.key)).toEqual([
+      'defaultDialect',
+      'strictLockChecks',
+    ]);
+    const dialectField = manifest.configSchema.fields[0];
+    expect(dialectField.type).toBe('select');
+    expect(dialectField.options.map((o) => o.value)).toEqual(['auto', 'postgres', 'mysql', 'sqlite']);
+    expect(resolvePluginConfig({ config: { defaultDialect: 'invalid' } })).toEqual({
+      defaultDialect: 'auto',
+      strictLockChecks: true,
+    });
+
+    const ws = createTempWorkspace();
+    mkdirSync(path.join(ws, 'migrations'), { recursive: true });
+    writeFileSync(
+      path.join(ws, 'migrations', '001_idx.sql'),
+      'CREATE INDEX idx_users_email ON users(email);\n',
+    );
+
+    // SQLite 方言下跳过 CONCURRENTLY 误报
+    const sqliteCtx = { project: { rootPath: ws }, config: { defaultDialect: 'sqlite', strictLockChecks: true } };
+    await activate(sqliteCtx);
+    const sqliteRes = await tools.audit_ddl_safety({}, sqliteCtx);
+    expect(sqliteRes.dialect).toBe('sqlite');
+    expect(sqliteRes.totalFindings).toBe(0);
+    expect(sqliteRes.safe).toBe(true);
+
+    // Postgres 宽松锁检查模式下，无 CONCURRENTLY 降级为 medium（不阻断 safe）
+    const relaxedCtx = { project: { rootPath: ws }, config: { defaultDialect: 'postgres', strictLockChecks: false } };
+    const relaxedRes = await tools.audit_ddl_safety({}, relaxedCtx);
+    expect(relaxedRes.totalFindings).toBe(1);
+    expect(relaxedRes.findings[0].severity).toBe('medium');
+    expect(relaxedRes.safe).toBe(true);
+
+    // 默认严格模式仍报 high 并标记 safe=false
+    const strictRes = await tools.audit_ddl_safety(
+      {},
+      { project: { rootPath: ws }, config: { defaultDialect: 'postgres', strictLockChecks: true } },
+    );
+    expect(strictRes.findings[0].severity).toBe('high');
+    expect(strictRes.safe).toBe(false);
+
+    // MySQL 方言：ALGORITHM=INPLACE, LOCK=NONE 通过在线 DDL 校验，未声明时给 MySQL 精准提示，且跳过 PG Alembic 专属告警
+    const wsMysql = createTempWorkspace();
+    mkdirSync(path.join(wsMysql, 'migrations'), { recursive: true });
+    writeFileSync(
+      path.join(wsMysql, 'migrations', '001_online.sql'),
+      [
+        'CREATE INDEX idx_ok ON users(email) ALGORITHM=INPLACE, LOCK=NONE;',
+        'DROP INDEX idx_old ON users ALGORITHM=INPLACE, LOCK=NONE;',
+      ].join('\n'),
+    );
+    const mysqlOnlineRes = await tools.audit_ddl_safety(
+      {},
+      { project: { rootPath: wsMysql }, config: { defaultDialect: 'mysql', strictLockChecks: true } },
+    );
+    expect(mysqlOnlineRes.totalFindings).toBe(0);
+    expect(mysqlOnlineRes.safe).toBe(true);
+
+    writeFileSync(
+      path.join(wsMysql, 'migrations', '002_blocking.sql'),
+      'CREATE INDEX idx_block ON users(status);\n',
+    );
+    mkdirSync(path.join(wsMysql, 'alembic', 'versions'), { recursive: true });
+    writeFileSync(
+      path.join(wsMysql, 'alembic', 'versions', '001_mysql.py'),
+      'revision = "001"\ndown_revision = None\ndef upgrade():\n    op.create_index("ix_m", "users", ["name"])\n',
+    );
+    const mysqlBlockRes = await tools.audit_ddl_safety(
+      {},
+      { project: { rootPath: wsMysql }, config: { defaultDialect: 'mysql', strictLockChecks: true } },
+    );
+    expect(mysqlBlockRes.totalFindings).toBe(1);
+    expect(mysqlBlockRes.findings[0].message).toContain('ALGORITHM=INPLACE');
+    expect(mysqlBlockRes.findings[0].message).not.toContain('CONCURRENTLY');
   });
 });

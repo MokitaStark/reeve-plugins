@@ -1,5 +1,6 @@
 {
   "manifestVersion": 1,
+  "contractVersion": 1,
   "id": "arch-lens",
   "name": "代码架构与依赖透视",
   "version": "1.0.0",
@@ -13,6 +14,36 @@
   "permissions": [
     "fs:project-read"
   ],
+  "configSchema": {
+    "summary": "自定义架构依赖图最大索引文件数、变更影响分析默认深度以及是否纳入测试文件",
+    "fields": [
+      {
+        "key": "maxFiles",
+        "label": "最大扫描源码文件数",
+        "description": "构建内部模块依赖图时的文件索引数量上限",
+        "type": "number",
+        "default": 1500,
+        "min": 100,
+        "max": 5000
+      },
+      {
+        "key": "defaultImpactDepth",
+        "label": "影响半径默认扩散深度",
+        "description": "analyze_impact 未显式传入 maxDepth 时的反向 BFS 跳数上限",
+        "type": "number",
+        "default": 4,
+        "min": 1,
+        "max": 10
+      },
+      {
+        "key": "includeTestsInGraph",
+        "label": "依赖图中包含测试文件",
+        "description": "关闭后构建依赖图与分析时自动排除 *.test.* / *_test.go 等测试文件",
+        "type": "boolean",
+        "default": true
+      }
+    ]
+  },
   "tools": [
     {
       "name": "build_dependency_graph",

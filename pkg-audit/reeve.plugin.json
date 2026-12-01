@@ -1,5 +1,6 @@
 {
   "manifestVersion": 1,
+  "contractVersion": 1,
   "id": "pkg-audit",
   "name": "依赖与安全审计",
   "version": "1.1.0",
@@ -14,6 +15,36 @@
     "fs:project-read",
     "network:osv"
   ],
+  "configSchema": {
+    "summary": "自定义 Monorepo 递归扫描深度、单次审计包数上限与锁文件精确版本优先策略",
+    "fields": [
+      {
+        "key": "maxDepth",
+        "label": "Monorepo 最大递归深度",
+        "description": "扫描子包清单与锁文件时的目录递归层数上限",
+        "type": "number",
+        "default": 4,
+        "min": 1,
+        "max": 10
+      },
+      {
+        "key": "maxPackages",
+        "label": "单次最大扫描/审计包数",
+        "description": "单次依赖列表返回与 OSV 批量漏洞查询的包数量上限",
+        "type": "number",
+        "default": 300,
+        "min": 50,
+        "max": 2000
+      },
+      {
+        "key": "preferLockfiles",
+        "label": "优先采用锁文件精确版本",
+        "description": "同目录下存在 lockfile 时优先以精确锁定版本覆盖 manifest 范围版本号",
+        "type": "boolean",
+        "default": true
+      }
+    ]
+  },
   "tools": [
     {
       "name": "scan_dependencies",
@@ -33,8 +64,8 @@
           "maxDepth": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 5,
-            "description": "可选：递归扫描最大目录层级，默认 3。"
+            "maximum": 10,
+            "description": "可选：递归扫描最大目录层级（省略时读取插件配置 maxDepth，默认 4，上限 10）。"
           }
         },
         "additionalProperties": false
@@ -58,8 +89,8 @@
           "maxDepth": {
             "type": "integer",
             "minimum": 0,
-            "maximum": 5,
-            "description": "可选：递归扫描最大目录层级，默认 3。"
+            "maximum": 10,
+            "description": "可选：递归扫描最大目录层级（省略时读取插件配置 maxDepth，默认 4，上限 10）。"
           }
         },
         "additionalProperties": false

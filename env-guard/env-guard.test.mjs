@@ -10,6 +10,7 @@ import {
   maskSecretValue,
   parseEnvContentSafe,
   parseGitignoreRules,
+  resolvePluginConfig,
   slots,
   tools,
 } from './index.mjs';
@@ -414,5 +415,79 @@ describe('Reeve 环境变量与密钥守卫插件 (env-guard)', () => {
     expect(capsuleRender.view.type).toBe('column');
     assertValidUiTree(capsuleRender.view);
     expect(existsSync(path.join(ws, '.env.example'))).toBe(true);
+  });
+
+  it('校验 contractVersion/configSchema 契约并验证 ctx.config（maxFileSizeKB/strictEntropyCheck/exampleTemplateName）与单次覆盖', async () => {
+    const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
+    expect(manifest.contractVersion).toBe(1);
+    expect(manifest.configSchema.fields.map((f) => f.key)).toEqual([
+      'maxFileSizeKB',
+      'strictEntropyCheck',
+      'exampleTemplateName',
+    ]);
+    for (const f of manifest.configSchema.fields) {
+      expect(f.key).toMatch(/^[a-z][a-zA-Z0-9_-]{0,47}$/);
+      expect(Buffer.byteLength(f.label, 'utf8')).toBeLessThanOrEqual(80);
+    }
+
+    // 非法模板名（含目录分隔符、尾部斜杠、空字节或指向 .env）必须安全回退到 .env.example
+    for (const badTpl of ['.env', 'sub/.env.example', 'sub\\.env.example', '.env.example/', '.env.example\0']) {
+      expect(resolvePluginConfig({ config: { exampleTemplateName: badTpl } }).exampleTemplateName).toBe('.env.example');
+    }
+    // 脏类型必须精确回退默认值而非误钳制到 min；数组 config 必须忽略且支持浅合并
+    for (const dirty of [null, undefined, '', '   ', false, true, [], {}]) {
+      expect(resolvePluginConfig({ config: { maxFileSizeKB: dirty } }).maxFileSizeKB).toBe(512);
+    }
+    expect(resolvePluginConfig({ config: [] }).maxFileSizeKB).toBe(512);
+    expect(resolvePluginConfig({ config: { maxFileSizeKB: 1 } }).maxFileSizeKB).toBe(64);
+    await activate({ config: { maxFileSizeKB: 128, strictEntropyCheck: false } });
+    expect(resolvePluginConfig({ config: { exampleTemplateName: '.env.template' } })).toMatchObject({
+      maxFileSizeKB: 128,
+      strictEntropyCheck: false,
+      exampleTemplateName: '.env.template',
+    });
+
+    const ws = mkdtempSync(path.join(os.tmpdir(), 'reeve-env-cfg-'));
+    tempDirs.push(ws);
+    mkdirSync(path.join(ws, 'src'), { recursive: true });
+    writeFileSync(
+      path.join(ws, 'src', 'app.js'),
+      [
+        'export const apiUrl = process.env.SERVICE_ENDPOINT;',
+        'const custom_secret_1 = "aB3dE9fG2hJ7kL4mN8pQ1rS6tU0vW5xY";',
+        'const custom_secret_2 = "zY9xW8vU7tS6rQ5pN4mL3kJ2hG1fE0dC";',
+        'const awsKey = "AKIAIOSFODNN7EXAMPLE";',
+      ].join('\n'),
+    );
+    // 构造一个 80KB 的大文件用于测试 maxFileSizeKB=64 跳过
+    writeFileSync(
+      path.join(ws, 'src', 'huge.js'),
+      `// ${'x'.repeat(80 * 1024)}\nconst k = process.env.HUGE_ONLY_KEY;\n`,
+    );
+
+    const ctx = {
+      project: { rootPath: ws },
+      config: {
+        maxFileSizeKB: 64,
+        strictEntropyCheck: false,
+        exampleTemplateName: '.env.template',
+      },
+    };
+    await activate(ctx);
+
+    // 即使 maxFindings 仅设为 1，前置高熵字面量也不得耗尽额度导致后续行 AWS 确定性密钥漏报
+    const secretsRelaxed = await tools.scan_secrets({ maxFindings: 1 }, ctx);
+    expect(secretsRelaxed.findings.some((f) => f.ruleId === 'high-entropy-secret-assignment')).toBe(false);
+    expect(secretsRelaxed.findings.some((f) => f.ruleId === 'aws-access-key-id')).toBe(true);
+    expect(secretsRelaxed.scannedFiles).toBe(1);
+
+    const syncDefault = await tools.sync_env_example({}, ctx);
+    expect(syncDefault.outputPath).toBe('.env.template');
+    expect(existsSync(path.join(ws, '.env.template'))).toBe(true);
+
+    // 单次入参 outputPath 优先覆盖 ctx.config.exampleTemplateName
+    const syncOverride = await tools.sync_env_example({ outputPath: '.env.sample' }, ctx);
+    expect(syncOverride.outputPath).toBe('.env.sample');
+    expect(existsSync(path.join(ws, '.env.sample'))).toBe(true);
   });
 });

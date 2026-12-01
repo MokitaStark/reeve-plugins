@@ -1,5 +1,6 @@
 {
   "manifestVersion": 1,
+  "contractVersion": 1,
   "id": "env-guard",
   "name": "环境变量与密钥守卫",
   "version": "1.0.0",
@@ -14,6 +15,35 @@
     "fs:project-read",
     "fs:project-write"
   ],
+  "configSchema": {
+    "summary": "自定义源码扫描单文件体积上限、高熵启发式密钥检测开关与默认环境模板文件名",
+    "fields": [
+      {
+        "key": "maxFileSizeKB",
+        "label": "单文件最大扫描体积（KB）",
+        "description": "超过该体积的文本文件将被安全跳过以保证扫描性能",
+        "type": "number",
+        "default": 512,
+        "min": 64,
+        "max": 2048
+      },
+      {
+        "key": "strictEntropyCheck",
+        "label": "启用高熵启发式密钥检测",
+        "description": "开启后除 15 类确定性密钥特征外，还会基于香农熵检出疑似硬编码高随机凭据",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "exampleTemplateName",
+        "label": "默认示例模板文件名",
+        "description": "sync_env_example 与漂移比对的默认目标模板（须为 *.example / *.sample / *.template / *.dist）",
+        "type": "string",
+        "default": ".env.example",
+        "placeholder": ".env.example"
+      }
+    ]
+  },
   "tools": [
     {
       "name": "scan_env_drift",

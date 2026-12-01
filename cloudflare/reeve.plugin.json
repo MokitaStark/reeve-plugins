@@ -1,5 +1,6 @@
 {
   "manifestVersion": 1,
+  "contractVersion": 1,
   "id": "cloudflare",
   "name": "Cloudflare 边缘连接",
   "version": "1.2.0",
@@ -72,6 +73,36 @@
             "required": false
           }
         ]
+      }
+    ]
+  },
+  "configSchema": {
+    "summary": "自定义 Cloudflare API 默认超时、D1 只读查询默认行数上限以及是否自动读取本地 wrangler 配置",
+    "fields": [
+      {
+        "key": "defaultTimeoutMs",
+        "label": "API 请求超时（毫秒）",
+        "description": "调用 Cloudflare API v4 时的单次请求超时上限",
+        "type": "number",
+        "default": 15000,
+        "min": 3000,
+        "max": 60000
+      },
+      {
+        "key": "d1MaxRows",
+        "label": "D1 只读查询默认最大行数",
+        "description": "未显式传入 limit 时 query_d1_readonly 返回的最大行数",
+        "type": "number",
+        "default": 100,
+        "min": 10,
+        "max": 500
+      },
+      {
+        "key": "autoDetectWrangler",
+        "label": "自动探测本地 wrangler 配置",
+        "description": "自动读取工作区根目录 wrangler.toml / wrangler.jsonc 以推断项目名与账户 ID",
+        "type": "boolean",
+        "default": true
       }
     ]
   },
@@ -221,8 +252,8 @@
           "limit": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 200,
-            "description": "最大返回行数，默认 50，上限 200。"
+            "maximum": 500,
+            "description": "最大返回行数（省略时读取插件配置 d1MaxRows，默认 100，上限 500）。"
           },
           "accountId": {
             "type": "string"
