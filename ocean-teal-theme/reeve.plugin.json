@@ -57,6 +57,25 @@
         "success": "#2DD4BF",
         "warning": "#FBBF24",
         "danger": "#FB7185"
+      },
+      "runningCardEffect": {
+        "snowStyle": "stream",
+        "frostRim": true,
+        "primary": "#67E8F9",
+        "secondary": "#22D3EE",
+        "glow": "#06B6D4",
+        "rimHead": "#ECFEFF",
+        "rimTail": "#0891B2"
+      },
+      "reasoningHud": {
+        "style": "aurora-rim",
+        "rimFlow": true,
+        "snowParticles": true,
+        "trackFrom": "#0891B2",
+        "trackMid": "#06B6D4",
+        "trackTo": "#22D3EE",
+        "rimHead": "#ECFEFF",
+        "rimTail": "#22D3EE"
       }
     }
   ]
