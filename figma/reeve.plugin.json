@@ -15,6 +15,55 @@
     "fs:project-read",
     "fs:project-write"
   ],
+  "auth": {
+    "summary": "支持 Figma OAuth 2.0 浏览器授权，或直接加密托管 Personal Access Token",
+    "docsUrl": "https://www.figma.com/developers/api#authentication",
+    "defaultMethod": "oauth2",
+    "methods": [
+      {
+        "id": "oauth2",
+        "type": "oauth2",
+        "label": "Figma OAuth 2.0 授权",
+        "description": "使用自建 Figma OAuth 应用通过浏览器完成 PKCE 授权；个人快速接入也可切换至 Token 连接",
+        "setupUrl": "https://www.figma.com/developers/apps",
+        "setupLabel": "前往 Figma 创建 OAuth 应用",
+        "oauth2": {
+          "authUrl": "https://www.figma.com/oauth",
+          "tokenUrl": "https://api.figma.com/v1/oauth/token",
+          "scopes": [
+            "file_content:read",
+            "file_metadata:read",
+            "file_variables:read"
+          ],
+          "pkce": true,
+          "clientId": "",
+          "clientIdEnv": "FIGMA_OAUTH_CLIENT_ID",
+          "clientSecretEnv": "FIGMA_OAUTH_CLIENT_SECRET",
+          "accessTokenEnv": "FIGMA_ACCESS_TOKEN",
+          "refreshTokenEnv": "FIGMA_REFRESH_TOKEN"
+        }
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Personal Access Token 连接",
+        "description": "在 Figma 账号安全设置中生成只读 Personal Access Token 并由 Reeve 加密托管",
+        "setupUrl": "https://www.figma.com/developers/api#access-tokens",
+        "setupLabel": "前往 Figma 获取 Access Token",
+        "fields": [
+          {
+            "key": "access_token",
+            "env": "FIGMA_ACCESS_TOKEN",
+            "label": "Figma Access Token",
+            "placeholder": "figd_xxxxxxxxxxxxxxxx",
+            "help": "仅需只读文件与变量权限（file_content:read / file_variables:read）",
+            "secret": true,
+            "required": true
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "get_me",

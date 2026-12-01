@@ -1062,10 +1062,12 @@ async function renderSupabasePanel(ctx = {}) {
   } else {
     listNodes.push({
       type: 'empty',
-      title: ready ? '点击同步表结构、RLS 与迁移状态' : '待配置 Supabase 凭据',
-      subtitle: target.projectRef
-        ? `项目引用：${target.projectRef}${localMigrations.length > 0 ? ` · 本地迁移 ${localMigrations.length} 个` : ''}`
-        : '支持识别 supabase/config.toml、migrations 与环境变量',
+      title: ready ? '点击同步表结构、RLS 与迁移状态' : '尚未连接 Supabase 账号',
+      subtitle: ready
+        ? target.projectRef
+          ? `项目引用：${target.projectRef}${localMigrations.length > 0 ? ` · 本地迁移 ${localMigrations.length} 个` : ''}`
+          : '支持识别 supabase/config.toml、migrations 与环境变量'
+        : '前往「插件详情页 → 账号授权与连接」一键通过 Supabase CLI 浏览器授权，或加密托管 Access Token（同时兼容 SUPABASE_ACCESS_TOKEN 环境变量）。',
     });
   }
 
@@ -1076,7 +1078,7 @@ async function renderSupabasePanel(ctx = {}) {
         : `${probe.tableCount} 表`
       : ready
         ? '已就绪'
-        : '待配置',
+        : '待授权',
     state,
     view: {
       type: 'column',
@@ -1101,7 +1103,7 @@ async function renderSupabasePanel(ctx = {}) {
                 ? `${probe.rlsDisabledCount} 表缺 RLS`
                 : ready
                   ? '凭据就绪'
-                  : '缺少环境变量',
+                  : '待授权连接',
               tone: probe?.ok && probe.rlsDisabledCount > 0 ? 'warning' : ready ? 'success' : 'warning',
             },
           ],

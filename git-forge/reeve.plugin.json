@@ -15,6 +15,81 @@
     "process:git",
     "fs:project-read"
   ],
+  "auth": {
+    "summary": "通过 GitHub CLI 一键浏览器授权、GitHub OAuth 2.0，或加密托管 GitHub / GitLab Token",
+    "docsUrl": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens",
+    "defaultMethod": "gh",
+    "methods": [
+      {
+        "id": "gh",
+        "type": "cli_session",
+        "label": "GitHub CLI 浏览器授权",
+        "description": "自动检测或唤起本机 gh CLI 浏览器授权登录，立即可查 PR、Issue 与 Actions 状态",
+        "cli": {
+          "provider": "gh",
+          "binary": "gh",
+          "loginArgs": [
+            "auth",
+            "login",
+            "--web"
+          ],
+          "targetEnv": "GITHUB_TOKEN",
+          "installHint": "brew install gh"
+        }
+      },
+      {
+        "id": "oauth2",
+        "type": "oauth2",
+        "label": "GitHub OAuth 2.0 授权",
+        "description": "通过自建 GitHub OAuth App 经浏览器完成 PKCE 授权，令牌加密托管于 Reeve",
+        "setupUrl": "https://github.com/settings/developers",
+        "setupLabel": "前往 GitHub 创建 OAuth App",
+        "oauth2": {
+          "authUrl": "https://github.com/login/oauth/authorize",
+          "tokenUrl": "https://github.com/login/oauth/access_token",
+          "scopes": [
+            "repo",
+            "read:org",
+            "workflow"
+          ],
+          "pkce": true,
+          "clientId": "",
+          "clientIdEnv": "GITHUB_OAUTH_CLIENT_ID",
+          "clientSecretEnv": "GITHUB_OAUTH_CLIENT_SECRET",
+          "accessTokenEnv": "GITHUB_TOKEN",
+          "refreshTokenEnv": "GITHUB_REFRESH_TOKEN"
+        }
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Personal Access Token 连接",
+        "description": "按项目托管平台加密保存 GitHub 或 GitLab 访问令牌（支持自建 GitLab）",
+        "setupUrl": "https://github.com/settings/tokens",
+        "setupLabel": "前往 GitHub 创建 Token",
+        "fields": [
+          {
+            "key": "github_token",
+            "env": "GITHUB_TOKEN",
+            "label": "GitHub Token（可选）",
+            "placeholder": "ghp_... 或 github_pat_...",
+            "help": "GitHub 仓库使用；建议仅授予 repo / read:org / actions:read 权限",
+            "secret": true,
+            "required": false
+          },
+          {
+            "key": "gitlab_token",
+            "env": "GITLAB_TOKEN",
+            "label": "GitLab Token（可选）",
+            "placeholder": "glpat-...",
+            "help": "GitLab / 自建实例仓库使用；建议勾选 read_api（写操作需 api）",
+            "secret": true,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "repo_info",

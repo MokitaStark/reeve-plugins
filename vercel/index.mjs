@@ -727,7 +727,7 @@ export const slots = {
       const hasToken = Boolean(resolveVercelToken());
       const lastProbe = state.lastProbe && typeof state.lastProbe === 'object' ? state.lastProbe : null;
 
-      let badgeText = '待配令牌';
+      let badgeText = '待授权';
       let badgeTone = 'warning';
       if (lastProbe?.ok) {
         if (lastProbe.errorCount > 0) {
@@ -771,7 +771,7 @@ export const slots = {
           },
           {
             type: 'text',
-            text: '请确认环境变量 VERCEL_TOKEN 有效，并核对本地 .vercel/project.json 项目绑定。',
+            text: '请前往「插件详情页 → 账号授权与连接」通过 Vercel CLI 浏览器一键授权，或更新已托管 Access Token 并核对本地 .vercel/project.json 项目绑定。',
             size: 'xs',
             tone: 'muted',
           },
@@ -801,8 +801,9 @@ export const slots = {
         listChildren = [
           {
             type: 'empty',
-            title: '尚未配置 VERCEL_TOKEN',
-            subtitle: '请在系统环境变量中设置 VERCEL_TOKEN 后点击上方按钮拉取部署概览。',
+            title: '尚未连接 Vercel 账号',
+            subtitle:
+              '前往「插件详情页 → 账号授权与连接」一键通过 Vercel CLI 浏览器授权，或加密托管 Access Token 后即可拉取部署概览（同时兼容 VERCEL_TOKEN 环境变量）。',
           },
         ];
       } else {
@@ -849,12 +850,12 @@ export const slots = {
                 {
                   type: 'stat',
                   label: '最近部署',
-                  value: lastProbe?.ok ? `${lastProbe.count ?? 0} 条` : hasToken ? '待拉取' : '缺令牌',
+                  value: lastProbe?.ok ? `${lastProbe.count ?? 0} 条` : hasToken ? '待拉取' : '待授权',
                   meta: lastProbe?.ok
                     ? `异常 ${lastProbe.errorCount ?? 0} 条`
                     : hasToken
-                      ? 'VERCEL_TOKEN 已配置'
-                      : '需配置 VERCEL_TOKEN',
+                      ? '授权凭据已就绪'
+                      : '支持 Vercel CLI 浏览器一键授权',
                   tone: lastProbe?.errorCount > 0 ? 'danger' : hasToken ? 'success' : 'warning',
                 },
               ],

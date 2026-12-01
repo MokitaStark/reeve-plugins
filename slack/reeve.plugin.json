@@ -13,6 +13,56 @@
   "permissions": [
     "network:slack"
   ],
+  "auth": {
+    "summary": "支持 Slack OAuth 2.0 浏览器授权，或加密托管 Slack Bot User OAuth Token",
+    "docsUrl": "https://api.slack.com/authentication/oauth-v2",
+    "defaultMethod": "oauth2",
+    "methods": [
+      {
+        "id": "oauth2",
+        "type": "oauth2",
+        "label": "Slack OAuth 2.0 授权",
+        "description": "使用 Slack App 通过浏览器完成 OAuth v2 授权并自动托管 Bot 令牌",
+        "setupUrl": "https://api.slack.com/apps",
+        "setupLabel": "前往 Slack 管理应用",
+        "oauth2": {
+          "authUrl": "https://slack.com/oauth/v2/authorize",
+          "tokenUrl": "https://slack.com/api/oauth.v2.access",
+          "scopes": [
+            "channels:read",
+            "channels:history",
+            "chat:write",
+            "users:read"
+          ],
+          "pkce": false,
+          "clientId": "",
+          "clientIdEnv": "SLACK_OAUTH_CLIENT_ID",
+          "clientSecretEnv": "SLACK_OAUTH_CLIENT_SECRET",
+          "accessTokenEnv": "SLACK_BOT_TOKEN",
+          "refreshTokenEnv": "SLACK_REFRESH_TOKEN"
+        }
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Bot Token 连接",
+        "description": "直接保存已安装 Slack App 的 Bot Token（xoxb-...）并由 Reeve 加密托管",
+        "setupUrl": "https://api.slack.com/apps",
+        "setupLabel": "前往 Slack 获取 Bot Token",
+        "fields": [
+          {
+            "key": "bot_token",
+            "env": "SLACK_BOT_TOKEN",
+            "label": "Slack Bot Token",
+            "placeholder": "xoxb-xxxxxxxxxxxx",
+            "help": "建议按需授予 channels:read / channels:history / chat:write 最小权限",
+            "secret": true,
+            "required": true
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "list_channels",

@@ -14,6 +14,67 @@
     "network:cloudflare",
     "fs:project-read"
   ],
+  "auth": {
+    "summary": "通过 Wrangler 浏览器一键授权，或保存最小权限 Cloudflare API Token",
+    "docsUrl": "https://developers.cloudflare.com/fundamentals/api/get-started/create-token/",
+    "defaultMethod": "wrangler",
+    "methods": [
+      {
+        "id": "wrangler",
+        "type": "cli_session",
+        "label": "Wrangler 浏览器授权",
+        "description": "自动复用或唤起本机 Wrangler CLI 浏览器 OAuth 登录，免手动复制令牌",
+        "cli": {
+          "provider": "wrangler",
+          "binary": "wrangler",
+          "loginArgs": [
+            "login"
+          ],
+          "targetEnv": "CLOUDFLARE_API_TOKEN",
+          "installHint": "npm i -g wrangler"
+        },
+        "fields": [
+          {
+            "key": "account_id",
+            "env": "CLOUDFLARE_ACCOUNT_ID",
+            "label": "Account ID（可选）",
+            "placeholder": "32 位 Cloudflare 账户 ID",
+            "help": "省略时优先读取本地 wrangler.toml 或自动选取首个可用账户",
+            "secret": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "API Token 连接",
+        "description": "在 Cloudflare 控制台创建最小权限 API Token 并由 Reeve 加密托管",
+        "setupUrl": "https://dash.cloudflare.com/profile/api-tokens",
+        "setupLabel": "前往 Cloudflare 创建 API Token",
+        "fields": [
+          {
+            "key": "api_token",
+            "env": "CLOUDFLARE_API_TOKEN",
+            "label": "API Token",
+            "placeholder": "粘贴 Cloudflare API Token",
+            "help": "建议按需勾选 Workers / Pages / D1 / R2 / KV / DNS 最小权限",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "account_id",
+            "env": "CLOUDFLARE_ACCOUNT_ID",
+            "label": "Account ID（可选）",
+            "placeholder": "32 位 Cloudflare 账户 ID",
+            "help": "多账户场景可显式指定目标账户 ID",
+            "secret": false,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "account_overview",
@@ -454,7 +515,7 @@
             "children": [
               {
                 "type": "text",
-                "text": "请配置环境变量 CLOUDFLARE_API_TOKEN 后使用边缘资源查询与受控运维能力。",
+                "text": "前往插件详情页「账号授权与连接」一键通过 Wrangler 浏览器授权，或加密保存 Cloudflare API Token（同时兼容 CLOUDFLARE_API_TOKEN 环境变量）。",
                 "size": "sm",
                 "tone": "muted"
               },

@@ -14,6 +14,65 @@
     "network:railway",
     "fs:project-read"
   ],
+  "auth": {
+    "summary": "通过 Railway CLI 浏览器一键授权，或加密保存 Railway API Token",
+    "docsUrl": "https://docs.railway.com/guides/public-api",
+    "defaultMethod": "railway",
+    "methods": [
+      {
+        "id": "railway",
+        "type": "cli_session",
+        "label": "Railway CLI 浏览器授权",
+        "description": "自动复用或唤起本机 Railway CLI 浏览器登录并安全注入当前插件",
+        "cli": {
+          "provider": "railway",
+          "binary": "railway",
+          "loginArgs": [
+            "login"
+          ],
+          "targetEnv": "RAILWAY_TOKEN",
+          "installHint": "npm i -g @railway/cli"
+        },
+        "fields": [
+          {
+            "key": "project_id",
+            "env": "RAILWAY_PROJECT_ID",
+            "label": "默认 Project ID（可选）",
+            "placeholder": "输入默认项目 UUID",
+            "secret": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "API Token 连接",
+        "description": "在 Railway 控制台生成账户或项目令牌并由 Reeve 加密托管",
+        "setupUrl": "https://railway.com/account/tokens",
+        "setupLabel": "前往 Railway 创建 Token",
+        "fields": [
+          {
+            "key": "token",
+            "env": "RAILWAY_TOKEN",
+            "label": "Railway Token",
+            "placeholder": "粘贴 Railway API Token",
+            "help": "支持 Account Token、Team Token 或 Project Token",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "project_id",
+            "env": "RAILWAY_PROJECT_ID",
+            "label": "默认 Project ID（可选）",
+            "placeholder": "输入默认项目 UUID",
+            "secret": false,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "list_projects",

@@ -900,7 +900,7 @@ export const slots = {
       const hasToken = Boolean(resolveApiToken());
       const lastProbe = state.lastProbe && typeof state.lastProbe === 'object' ? state.lastProbe : null;
 
-      let badgeText = '待配令牌';
+      let badgeText = '待授权';
       let badgeTone = 'warning';
       if (lastProbe?.ok) {
         badgeText = lastProbe.workerCount > 0 ? `${lastProbe.workerCount} Workers` : '已同步';
@@ -945,7 +945,7 @@ export const slots = {
           },
           {
             type: 'text',
-            text: '请确认环境变量 CLOUDFLARE_API_TOKEN 有效且具备账户与 Workers 只读权限。',
+            text: '请前往「插件详情页 → 账号授权与连接」通过 Wrangler 浏览器一键授权，或检查已托管 API Token 是否具备账户与 Workers 只读权限。',
             size: 'xs',
             tone: 'muted',
           },
@@ -988,8 +988,9 @@ export const slots = {
         listChildren = [
           {
             type: 'empty',
-            title: '尚未配置 CLOUDFLARE_API_TOKEN',
-            subtitle: '请在系统环境变量中设置 CLOUDFLARE_API_TOKEN 后点击上方按钮拉取边缘概览。',
+            title: '尚未连接 Cloudflare 账号',
+            subtitle:
+              '前往「插件详情页 → 账号授权与连接」一键通过 Wrangler 浏览器授权，或加密托管 API Token 后即可同步边缘概览（同时兼容 CLOUDFLARE_API_TOKEN 环境变量）。',
           },
         ];
       } else {
@@ -1040,12 +1041,12 @@ export const slots = {
                     ? `${lastProbe.workerCount ?? 0} / ${lastProbe.d1Count ?? 0} / ${lastProbe.r2Count ?? 0}`
                     : hasToken
                       ? '待同步'
-                      : '缺令牌',
+                      : '待授权',
                   meta: lastProbe?.ok
                     ? `Queues ${lastProbe.queueCount ?? 0} · 令牌 ${lastProbe.tokenStatus || 'active'}`
                     : hasToken
-                      ? 'CLOUDFLARE_API_TOKEN 已就绪'
-                      : '需配置 CLOUDFLARE_API_TOKEN',
+                      ? '授权凭据已就绪'
+                      : '支持 Wrangler 浏览器一键授权',
                   tone: lastProbe?.ok ? 'success' : hasToken ? 'neutral' : 'warning',
                 },
               ],

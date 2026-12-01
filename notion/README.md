@@ -17,3 +17,10 @@
 - `get_page_markdown`（只读）：读取页面并将 Blocks 转为 Markdown。
 - `query_database`（只读）：查询数据库条目。
 - `append_paragraph`：向页面追加段落块。
+
+## 账号授权与连接
+
+支持在 Reeve **插件详情页 → 账号授权与连接** 中通过 **Notion OAuth 2.0** 浏览器授权或加密托管 `NOTION_API_KEY`，同时兼容 `NOTION_TOKEN` 宿主机环境变量。
+
+- **单插件隔离注入**：所有通过 Reeve 保存的密钥与 OAuth 令牌均加密托管于本机 Vault，运行时仅注入当前插件独立进程，绝不泄露给其他插件或回传明文。
+- **热重载生效**：完成浏览器授权、更新凭据或断开连接后，正在运行的插件进程会自动热重载并立即生效。

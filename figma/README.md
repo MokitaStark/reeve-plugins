@@ -23,3 +23,10 @@
 - `post_comment`：发表设计评审评论或回复评论。
 - `export_design_tokens`：优先调用 Figma Local Variables API（遇 403/404 自动降级 Styles + 节点遍历），输出符合 Reeve `DesignTokensDocument`（`schemaVersion: "1.0"`）的 `.reeve/design-tokens.json`，支持 `merge` 与 `overwrite`。
 - `download_node_baseline`：下载指定节点 PNG 并校验 PNG 魔数与 `IHDR` 头部及尺寸后安全保存至 `.reeve/design-baselines/`（下载第三方图片链接时自动剥离 `X-Figma-Token`、完整保留 S3 预签名查询参数并拦截私网/元数据 SSRF）。
+
+## 账号授权与连接
+
+支持在 Reeve **插件详情页 → 账号授权与连接** 中通过 **Figma OAuth 2.0** 浏览器授权或直接加密托管 `FIGMA_ACCESS_TOKEN`，同时兼容 `FIGMA_TOKEN` / `FIGMA_PERSONAL_ACCESS_TOKEN` 宿主机环境变量。
+
+- **单插件隔离注入**：所有通过 Reeve 保存的密钥与 OAuth 令牌均加密托管于本机 Vault，运行时仅注入当前插件独立进程，绝不泄露给其他插件或回传明文。
+- **热重载生效**：完成浏览器授权、更新凭据或断开连接后，正在运行的插件进程会自动热重载并立即生效。

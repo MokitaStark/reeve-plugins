@@ -13,6 +13,41 @@
   "permissions": [
     "network:resend"
   ],
+  "auth": {
+    "summary": "加密托管 Resend API Key，用于诊断域名 DNS 验证、邮件投递与测试发信",
+    "docsUrl": "https://resend.com/docs/dashboard/api-keys/introduction",
+    "defaultMethod": "api-token",
+    "methods": [
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Resend API Key 连接",
+        "description": "在 Resend 控制台创建按域名隔离的 API Key 并由 Reeve 加密托管",
+        "setupUrl": "https://resend.com/api-keys",
+        "setupLabel": "前往 Resend 创建 API Key",
+        "fields": [
+          {
+            "key": "api_key",
+            "env": "RESEND_API_KEY",
+            "label": "Resend API Key",
+            "placeholder": "re_xxxxxxxxxxxxxxxx",
+            "help": "可限定为单域名或 Sending Access 权限以降低风险",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "from_email",
+            "env": "RESEND_FROM_EMAIL",
+            "label": "默认发件人邮箱（可选）",
+            "placeholder": "noreply@yourdomain.com",
+            "help": "发送测试邮件时的默认发件地址",
+            "secret": false,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "list_domains",

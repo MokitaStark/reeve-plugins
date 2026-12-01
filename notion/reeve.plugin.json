@@ -13,6 +13,54 @@
   "permissions": [
     "network:notion"
   ],
+  "auth": {
+    "summary": "支持 Notion OAuth 2.0 浏览器授权，或加密托管 Internal Integration Token",
+    "docsUrl": "https://developers.notion.com/docs/authorization",
+    "defaultMethod": "oauth2",
+    "methods": [
+      {
+        "id": "oauth2",
+        "type": "oauth2",
+        "label": "Notion OAuth 2.0 授权",
+        "description": "通过公开 Notion OAuth 集成完成浏览器授权，按页面粒度授权访问",
+        "setupUrl": "https://www.notion.so/profile/integrations",
+        "setupLabel": "前往 Notion 管理集成应用",
+        "oauth2": {
+          "authUrl": "https://api.notion.com/v1/oauth/authorize",
+          "tokenUrl": "https://api.notion.com/v1/oauth/token",
+          "scopes": [],
+          "pkce": false,
+          "clientId": "",
+          "clientIdEnv": "NOTION_OAUTH_CLIENT_ID",
+          "clientSecretEnv": "NOTION_OAUTH_CLIENT_SECRET",
+          "accessTokenEnv": "NOTION_API_KEY",
+          "refreshTokenEnv": "NOTION_REFRESH_TOKEN",
+          "extraAuthParams": {
+            "owner": "user"
+          }
+        }
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Integration Token 连接",
+        "description": "保存 Notion 内部集成 Secret 并由 Reeve 加密托管",
+        "setupUrl": "https://www.notion.so/profile/integrations",
+        "setupLabel": "前往 Notion 创建集成令牌",
+        "fields": [
+          {
+            "key": "api_key",
+            "env": "NOTION_API_KEY",
+            "label": "Notion Integration Secret",
+            "placeholder": "ntn_... 或 secret_...",
+            "help": "请记得在目标 Notion 页面右上角 Connections 中授权该集成",
+            "secret": true,
+            "required": true
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "search",

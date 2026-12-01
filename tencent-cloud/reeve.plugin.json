@@ -13,6 +13,57 @@
   "permissions": [
     "network:tencent-cloud"
   ],
+  "auth": {
+    "summary": "加密托管腾讯云 CAM 子账号只读密钥（支持临时 Token），用于原生 TC3 签名诊断",
+    "docsUrl": "https://cloud.tencent.com/document/product/598/40488",
+    "defaultMethod": "api-token",
+    "methods": [
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "CAM API 密钥连接",
+        "description": "填写腾讯云 CAM 最小只读权限 SecretId / SecretKey，由 Reeve 加密托管",
+        "setupUrl": "https://console.cloud.tencent.com/cam/capi",
+        "setupLabel": "前往腾讯云控制台管理密钥",
+        "fields": [
+          {
+            "key": "secret_id",
+            "env": "TENCENTCLOUD_SECRET_ID",
+            "label": "SecretId",
+            "placeholder": "AKIDxxxxxxxxxxxxxxxx",
+            "help": "建议使用仅具备 SCF / CLS / CVM / DNSPod 只读策略的子账号密钥",
+            "secret": false,
+            "required": true
+          },
+          {
+            "key": "secret_key",
+            "env": "TENCENTCLOUD_SECRET_KEY",
+            "label": "SecretKey",
+            "placeholder": "粘贴腾讯云 SecretKey",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "region",
+            "env": "TENCENTCLOUD_REGION",
+            "label": "默认地域（可选）",
+            "placeholder": "ap-guangzhou",
+            "help": "例如 ap-guangzhou / ap-shanghai / ap-beijing",
+            "secret": false,
+            "required": false
+          },
+          {
+            "key": "token",
+            "env": "TENCENTCLOUD_TOKEN",
+            "label": "临时会话 Token（可选）",
+            "placeholder": "使用 STS 临时密钥时填写",
+            "secret": true,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "account_self_check",

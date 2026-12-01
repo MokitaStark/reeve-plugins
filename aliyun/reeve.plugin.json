@@ -13,6 +13,57 @@
   "permissions": [
     "network:aliyun"
   ],
+  "auth": {
+    "summary": "加密托管阿里云 RAM 只读 AccessKey（支持 STS 临时令牌），用于原生 ACS3 签名诊断",
+    "docsUrl": "https://help.aliyun.com/zh/ram/user-guide/create-an-accesskey-pair",
+    "defaultMethod": "api-token",
+    "methods": [
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "RAM AccessKey 连接",
+        "description": "填写阿里云 RAM 子账号最小只读权限 AccessKey，由 Reeve 加密托管",
+        "setupUrl": "https://ram.console.aliyun.com/manage/ak",
+        "setupLabel": "前往阿里云 RAM 创建 AccessKey",
+        "fields": [
+          {
+            "key": "access_key_id",
+            "env": "ALIBABA_CLOUD_ACCESS_KEY_ID",
+            "label": "AccessKey ID",
+            "placeholder": "LTAIxxxxxxxxxxxxxxxx",
+            "help": "请勿使用主账号 AK，建议创建仅含 ECS/FC/SLS/DNS 只读权限的 RAM 子账号",
+            "secret": false,
+            "required": true
+          },
+          {
+            "key": "access_key_secret",
+            "env": "ALIBABA_CLOUD_ACCESS_KEY_SECRET",
+            "label": "AccessKey Secret",
+            "placeholder": "粘贴 AccessKey Secret",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "region_id",
+            "env": "ALIBABA_CLOUD_REGION_ID",
+            "label": "默认地域（可选）",
+            "placeholder": "cn-hangzhou",
+            "help": "例如 cn-hangzhou / cn-shanghai / cn-beijing",
+            "secret": false,
+            "required": false
+          },
+          {
+            "key": "security_token",
+            "env": "ALIBABA_CLOUD_SECURITY_TOKEN",
+            "label": "STS Security Token（可选）",
+            "placeholder": "使用 STS 临时凭据时填写",
+            "secret": true,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "account_self_check",

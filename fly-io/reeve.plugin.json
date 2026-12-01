@@ -14,6 +14,66 @@
     "network:fly-io",
     "fs:project-read"
   ],
+  "auth": {
+    "summary": "通过 Flyctl 浏览器一键授权，或加密保存 Fly.io API Token",
+    "docsUrl": "https://fly.io/docs/machines/api/",
+    "defaultMethod": "flyctl",
+    "methods": [
+      {
+        "id": "flyctl",
+        "type": "cli_session",
+        "label": "Flyctl 浏览器授权",
+        "description": "自动检测或唤起本机 flyctl 浏览器登录，配合 fly.toml 快速管理 Machines",
+        "cli": {
+          "provider": "flyctl",
+          "binary": "flyctl",
+          "loginArgs": [
+            "auth",
+            "login"
+          ],
+          "targetEnv": "FLY_API_TOKEN",
+          "installHint": "brew install flyctl"
+        },
+        "fields": [
+          {
+            "key": "org_slug",
+            "env": "FLY_ORG",
+            "label": "组织标识 Org Slug（可选）",
+            "placeholder": "personal 或团队组织名",
+            "secret": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "API Token 连接",
+        "description": "在 Fly.io 控制台创建组织或应用级访问令牌并由 Reeve 加密托管",
+        "setupUrl": "https://fly.io/user/personal_access_tokens",
+        "setupLabel": "前往 Fly.io 创建 Token",
+        "fields": [
+          {
+            "key": "api_token",
+            "env": "FLY_API_TOKEN",
+            "label": "Fly API Token",
+            "placeholder": "fo1_... 或 fm2_...",
+            "help": "推荐使用按组织或单应用隔离的最小权限 Deploy / Read Token",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "org_slug",
+            "env": "FLY_ORG",
+            "label": "组织标识 Org Slug（可选）",
+            "placeholder": "personal 或团队组织名",
+            "secret": false,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "inspect_local_config",

@@ -14,6 +14,85 @@
     "network:supabase",
     "fs:project-read"
   ],
+  "auth": {
+    "summary": "通过 Supabase CLI 浏览器一键授权，或保存 Management / 数据面凭据",
+    "docsUrl": "https://supabase.com/docs/reference/api/introduction",
+    "defaultMethod": "supabase",
+    "methods": [
+      {
+        "id": "supabase",
+        "type": "cli_session",
+        "label": "Supabase CLI 浏览器授权",
+        "description": "自动复用或唤起本机 Supabase CLI 浏览器登录，用于 Management API、RLS 审计与迁移比对",
+        "cli": {
+          "provider": "supabase",
+          "binary": "supabase",
+          "loginArgs": [
+            "login"
+          ],
+          "targetEnv": "SUPABASE_ACCESS_TOKEN",
+          "installHint": "brew install supabase/tap/supabase"
+        },
+        "fields": [
+          {
+            "key": "supabase_url",
+            "env": "SUPABASE_URL",
+            "label": "项目 URL（可选）",
+            "placeholder": "https://<project-ref>.supabase.co",
+            "help": "调用 Storage / Auth / Edge Functions 数据面时可按需填写",
+            "secret": false,
+            "required": false
+          },
+          {
+            "key": "service_role_key",
+            "env": "SUPABASE_SERVICE_ROLE_KEY",
+            "label": "Service Role Key（可选）",
+            "placeholder": "eyJhbGciOi...",
+            "help": "仅在查看 Storage 存储桶与 Auth 用户概览时需要，加密托管于 Reeve Vault",
+            "secret": true,
+            "required": false
+          }
+        ]
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Access Token 连接",
+        "description": "保存 Supabase Personal Access Token 及可选的数据面密钥",
+        "setupUrl": "https://supabase.com/dashboard/account/tokens",
+        "setupLabel": "前往 Supabase 创建 Access Token",
+        "fields": [
+          {
+            "key": "access_token",
+            "env": "SUPABASE_ACCESS_TOKEN",
+            "label": "Access Token",
+            "placeholder": "sbp_xxxxxxxxxxxxxxxx",
+            "help": "用于 Management API（表自省、RLS 审计、迁移对比、慢查询与分支管理）",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "supabase_url",
+            "env": "SUPABASE_URL",
+            "label": "项目 URL（可选）",
+            "placeholder": "https://<project-ref>.supabase.co",
+            "help": "省略时自动识别本地 supabase/config.toml 中的 project_id",
+            "secret": false,
+            "required": false
+          },
+          {
+            "key": "service_role_key",
+            "env": "SUPABASE_SERVICE_ROLE_KEY",
+            "label": "Service Role Key（可选）",
+            "placeholder": "粘贴项目 Service Role Key",
+            "help": "用于 Storage / Auth 管理与 Edge Function 调用",
+            "secret": true,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "project_info",

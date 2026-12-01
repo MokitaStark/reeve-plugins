@@ -14,6 +14,58 @@
     "network:sentry",
     "fs:project-read"
   ],
+  "auth": {
+    "summary": "加密托管 Sentry Auth Token（可选组织/项目及自建实例地址），快速拉取线上报错堆栈",
+    "docsUrl": "https://docs.sentry.io/api/auth/",
+    "defaultMethod": "api-token",
+    "methods": [
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Auth Token 连接",
+        "description": "在 Sentry 账号设置中生成只读 Auth Token 并由 Reeve 加密托管",
+        "setupUrl": "https://sentry.io/settings/account/api/auth-tokens/",
+        "setupLabel": "前往 Sentry 创建 Auth Token",
+        "fields": [
+          {
+            "key": "auth_token",
+            "env": "SENTRY_AUTH_TOKEN",
+            "label": "Sentry Auth Token",
+            "placeholder": "sntrys_xxxxxxxxxxxxxxxx",
+            "help": "建议勾选 event:read / project:read / org:read（变更 Issue 状态时加 event:write）",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "org",
+            "env": "SENTRY_ORG",
+            "label": "默认 Organization Slug（可选）",
+            "placeholder": "my-org",
+            "help": "省略时尝试读取项目内 .sentryclirc",
+            "secret": false,
+            "required": false
+          },
+          {
+            "key": "project",
+            "env": "SENTRY_PROJECT",
+            "label": "默认 Project Slug（可选）",
+            "placeholder": "my-web-app",
+            "secret": false,
+            "required": false
+          },
+          {
+            "key": "base_url",
+            "env": "SENTRY_BASE_URL",
+            "label": "自建实例地址（可选）",
+            "placeholder": "https://sentry.example.com",
+            "help": "Sentry SaaS 用户留空即可，自建实例需填 HTTPS 地址",
+            "secret": false,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "list_projects",

@@ -13,6 +13,32 @@
   "permissions": [
     "network:clerk"
   ],
+  "auth": {
+    "summary": "加密托管 Clerk Backend Secret Key，安全排查用户、组织与活跃会话",
+    "docsUrl": "https://clerk.com/docs/reference/backend-api",
+    "defaultMethod": "api-token",
+    "methods": [
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Secret Key 连接",
+        "description": "在 Clerk 控制台复制应用 Secret Key（sk_test_ / sk_live_）并由 Reeve 加密托管",
+        "setupUrl": "https://dashboard.clerk.com/last-active?path=api-keys",
+        "setupLabel": "前往 Clerk 获取 Secret Key",
+        "fields": [
+          {
+            "key": "secret_key",
+            "env": "CLERK_SECRET_KEY",
+            "label": "Clerk Secret Key",
+            "placeholder": "sk_test_... 或 sk_live_...",
+            "help": "凭据仅加密存于本机 Vault 并单插件隔离注入，返回结果自动对邮箱/手机号脱敏",
+            "secret": true,
+            "required": true
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "list_users",

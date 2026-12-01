@@ -15,6 +15,76 @@
     "fs:project-read",
     "fs:user-credentials"
   ],
+  "auth": {
+    "summary": "通过 Firebase CLI 浏览器一键授权，或保存项目 ID 与访问凭据",
+    "docsUrl": "https://firebase.google.com/docs/reference/rest",
+    "defaultMethod": "firebase",
+    "methods": [
+      {
+        "id": "firebase",
+        "type": "cli_session",
+        "label": "Firebase CLI 浏览器授权",
+        "description": "自动检测或唤起本机 Firebase CLI 浏览器登录，结合本地 firebase.json / .firebaserc 诊断项目",
+        "cli": {
+          "provider": "firebase",
+          "binary": "firebase",
+          "loginArgs": [
+            "login"
+          ],
+          "targetEnv": "FIREBASE_ACCESS_TOKEN",
+          "installHint": "npm i -g firebase-tools"
+        },
+        "fields": [
+          {
+            "key": "project_id",
+            "env": "FIREBASE_PROJECT_ID",
+            "label": "Firebase Project ID（可选）",
+            "placeholder": "my-firebase-app",
+            "help": "省略时自动读取项目内 .firebaserc 默认项目",
+            "secret": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "令牌 / 服务账号连接",
+        "description": "通过 OAuth Access Token 或 Service Account JSON 加密托管连接 Firebase",
+        "setupUrl": "https://console.firebase.google.com/",
+        "setupLabel": "前往 Firebase 控制台",
+        "fields": [
+          {
+            "key": "project_id",
+            "env": "FIREBASE_PROJECT_ID",
+            "label": "Firebase Project ID",
+            "placeholder": "my-firebase-app",
+            "help": "目标 Firebase 项目 ID",
+            "secret": false,
+            "required": true
+          },
+          {
+            "key": "access_token",
+            "env": "FIREBASE_ACCESS_TOKEN",
+            "label": "Access Token（可选）",
+            "placeholder": "ya29.xxxxxxxxxxxxxxxx",
+            "help": "与下方服务账号 JSON 二选一即可",
+            "secret": true,
+            "required": false
+          },
+          {
+            "key": "service_account_json",
+            "env": "FIREBASE_SERVICE_ACCOUNT_JSON",
+            "label": "Service Account JSON（可选）",
+            "placeholder": "{\"type\":\"service_account\",...}",
+            "help": "完整服务账号密钥 JSON，仅加密存于本机 Vault，绝不回显",
+            "secret": true,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "inspect_local_config",

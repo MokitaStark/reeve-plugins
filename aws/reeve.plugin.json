@@ -13,6 +13,57 @@
   "permissions": [
     "network:aws"
   ],
+  "auth": {
+    "summary": "加密托管 AWS IAM 最小只读访问密钥（支持 STS 临时会话令牌），用于原生 SigV4 诊断",
+    "docsUrl": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html",
+    "defaultMethod": "api-token",
+    "methods": [
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "IAM 访问密钥连接",
+        "description": "填写具备只读诊断权限的 AWS Access Key（推荐 STS 临时凭据），由 Reeve 加密托管",
+        "setupUrl": "https://console.aws.amazon.com/iam/home#/security_credentials",
+        "setupLabel": "前往 AWS IAM 管理访问密钥",
+        "fields": [
+          {
+            "key": "access_key_id",
+            "env": "AWS_ACCESS_KEY_ID",
+            "label": "Access Key ID",
+            "placeholder": "AKIA... 或 ASIA...",
+            "help": "强烈建议仅绑定 ReadOnlyAccess 或所需服务的只读策略",
+            "secret": false,
+            "required": true
+          },
+          {
+            "key": "secret_access_key",
+            "env": "AWS_SECRET_ACCESS_KEY",
+            "label": "Secret Access Key",
+            "placeholder": "粘贴 AWS Secret Access Key",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "region",
+            "env": "AWS_REGION",
+            "label": "默认 Region（可选）",
+            "placeholder": "us-east-1",
+            "help": "例如 us-east-1 / ap-northeast-1，默认 us-east-1",
+            "secret": false,
+            "required": false
+          },
+          {
+            "key": "session_token",
+            "env": "AWS_SESSION_TOKEN",
+            "label": "Session Token（可选）",
+            "placeholder": "使用 STS 临时凭据时填写",
+            "secret": true,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "get_caller_identity",

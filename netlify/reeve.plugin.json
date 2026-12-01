@@ -14,6 +14,41 @@
     "network:netlify",
     "fs:project-read"
   ],
+  "auth": {
+    "summary": "加密托管 Netlify Personal Access Token，配合本地 netlify.toml 管理站点与部署",
+    "docsUrl": "https://docs.netlify.com/api/get-started/",
+    "defaultMethod": "api-token",
+    "methods": [
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Personal Access Token 连接",
+        "description": "在 Netlify 用户设置中创建访问令牌并由 Reeve 加密托管",
+        "setupUrl": "https://app.netlify.com/user/applications#personal-access-tokens",
+        "setupLabel": "前往 Netlify 创建 Token",
+        "fields": [
+          {
+            "key": "auth_token",
+            "env": "NETLIFY_AUTH_TOKEN",
+            "label": "Netlify Access Token",
+            "placeholder": "nfp_xxxxxxxxxxxxxxxx",
+            "help": "用于查询站点、构建日志、脱敏环境变量及触发部署/回滚",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "site_id",
+            "env": "NETLIFY_SITE_ID",
+            "label": "默认 Site ID（可选）",
+            "placeholder": "站点 UUID",
+            "help": "省略时自动读取项目内 .netlify/state.json",
+            "secret": false,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "list_sites",

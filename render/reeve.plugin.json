@@ -14,6 +14,32 @@
     "network:render",
     "fs:project-read"
   ],
+  "auth": {
+    "summary": "加密托管 Render API Key，配合本地 render.yaml 蓝图管理服务与部署",
+    "docsUrl": "https://docs.render.com/api",
+    "defaultMethod": "api-token",
+    "methods": [
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "API Key 连接",
+        "description": "在 Render 账户设置中生成 API Key 并由 Reeve 加密托管",
+        "setupUrl": "https://dashboard.render.com/u/settings#api-keys",
+        "setupLabel": "前往 Render 创建 API Key",
+        "fields": [
+          {
+            "key": "api_key",
+            "env": "RENDER_API_KEY",
+            "label": "Render API Key",
+            "placeholder": "rnd_xxxxxxxxxxxxxxxx",
+            "help": "用于查询 Render 服务、部署历史、脱敏环境变量并受控触发部署",
+            "secret": true,
+            "required": true
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "inspect_blueprint",

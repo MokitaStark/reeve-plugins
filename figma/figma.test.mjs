@@ -678,4 +678,46 @@ describe('Reeve Figma 设计稿连接器', () => {
     // 中文图层 "登录卡片" 的阴影使用唯一 fallback 名 shadow-1，不再退化为碰撞名 "shadow"
     expect(partialDoc.shadows[0].name).toBe('shadow-1');
   });
+
+  it('manifest.auth 声明式授权配置合规且环境变量名与源码一致', () => {
+    const manifest = JSON.parse(readFileSync(path.join(import.meta.dir, 'reeve.plugin.json'), 'utf8'));
+    const src = readFileSync(path.join(import.meta.dir, 'index.mjs'), 'utf8');
+    const auth = manifest.auth;
+    expect(auth && typeof auth === 'object').toBe(true);
+    expect(Array.isArray(auth.methods)).toBe(true);
+    expect(auth.methods.length).toBeGreaterThanOrEqual(1);
+    expect(auth.methods.length).toBeLessThanOrEqual(6);
+    if (auth.docsUrl) {
+      expect(new URL(auth.docsUrl).protocol).toBe('https:');
+    }
+    const ids = new Set();
+    const providers = new Set(['wrangler', 'gh', 'vercel', 'supabase', 'gcloud', 'railway', 'flyctl', 'firebase', 'eas']);
+    for (const m of auth.methods) {
+      expect(m.id).toMatch(/^[a-z0-9][a-z0-9_-]{0,47}$/);
+      expect(ids.has(m.id)).toBe(false);
+      ids.add(m.id);
+      expect(['cli_session', 'oauth2', 'token']).toContain(m.type);
+      if (m.setupUrl) expect(new URL(m.setupUrl).protocol).toBe('https:');
+      if (m.type === 'cli_session') {
+        expect(providers.has(m.cli?.provider)).toBe(true);
+        expect(m.cli?.targetEnv).toMatch(/^[A-Z][A-Z0-9_]{1,63}$/);
+        expect(src).toContain(m.cli.targetEnv);
+      }
+      if (m.type === 'oauth2') {
+        expect(new URL(m.oauth2?.authUrl).protocol).toBe('https:');
+        expect(new URL(m.oauth2?.tokenUrl).protocol).toBe('https:');
+        expect(m.oauth2?.accessTokenEnv).toMatch(/^[A-Z][A-Z0-9_]{1,63}$/);
+        expect(src).toContain(m.oauth2.accessTokenEnv);
+      }
+      for (const f of m.fields || []) {
+        expect(f.key).toMatch(/^[a-z0-9][a-z0-9_-]{0,47}$/);
+        expect(f.env).toMatch(/^[A-Z][A-Z0-9_]{1,63}$/);
+        expect(src).toContain(f.env);
+      }
+    }
+    if (auth.defaultMethod) {
+      expect(ids.has(auth.defaultMethod)).toBe(true);
+    }
+  });
 });
+

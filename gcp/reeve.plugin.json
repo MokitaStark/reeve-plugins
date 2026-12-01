@@ -14,6 +14,84 @@
     "network:gcp",
     "process:gcloud"
   ],
+  "auth": {
+    "summary": "通过 gcloud CLI 浏览器一键授权，或保存 GCP Project 与 Access Token",
+    "docsUrl": "https://cloud.google.com/docs/authentication",
+    "defaultMethod": "gcloud",
+    "methods": [
+      {
+        "id": "gcloud",
+        "type": "cli_session",
+        "label": "gcloud 浏览器授权",
+        "description": "自动检测本机 gcloud 登录态或唤起浏览器登录并提取访问令牌",
+        "cli": {
+          "provider": "gcloud",
+          "binary": "gcloud",
+          "loginArgs": [
+            "auth",
+            "login"
+          ],
+          "targetEnv": "GCP_ACCESS_TOKEN",
+          "installHint": "brew install --cask google-cloud-sdk"
+        },
+        "fields": [
+          {
+            "key": "project",
+            "env": "GCP_PROJECT",
+            "label": "GCP Project ID（可选）",
+            "placeholder": "my-gcp-project-id",
+            "help": "省略时回退至 gcloud 默认项目配置",
+            "secret": false,
+            "required": false
+          },
+          {
+            "key": "region",
+            "env": "GCP_REGION",
+            "label": "默认区域（可选）",
+            "placeholder": "us-central1",
+            "secret": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Access Token 连接",
+        "description": "填写目标 GCP Project ID 与 OAuth Access Token 由 Reeve 加密托管",
+        "setupUrl": "https://console.cloud.google.com/iam-admin/serviceaccounts",
+        "setupLabel": "前往 GCP 控制台管理凭据",
+        "fields": [
+          {
+            "key": "project",
+            "env": "GCP_PROJECT",
+            "label": "GCP Project ID",
+            "placeholder": "my-gcp-project-id",
+            "help": "用于定位 Cloud Run / Cloud Logging / GKE / Compute 资源",
+            "secret": false,
+            "required": true
+          },
+          {
+            "key": "access_token",
+            "env": "GCP_ACCESS_TOKEN",
+            "label": "GCP Access Token",
+            "placeholder": "ya29.xxxxxxxxxxxxxxxx",
+            "help": "可通过 gcloud auth print-access-token 获取短期只读令牌",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "region",
+            "env": "GCP_REGION",
+            "label": "默认区域（可选）",
+            "placeholder": "us-central1",
+            "secret": false,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "project_identity_check",

@@ -14,6 +14,67 @@
     "network:vercel",
     "fs:project-read"
   ],
+  "auth": {
+    "summary": "通过 Vercel CLI 浏览器一键授权，或加密保存 Vercel Personal Access Token",
+    "docsUrl": "https://vercel.com/docs/rest-api",
+    "defaultMethod": "vercel",
+    "methods": [
+      {
+        "id": "vercel",
+        "type": "cli_session",
+        "label": "Vercel CLI 浏览器授权",
+        "description": "自动检测或唤起本机 Vercel CLI 浏览器登录并注入当前插件隔离进程",
+        "cli": {
+          "provider": "vercel",
+          "binary": "vercel",
+          "loginArgs": [
+            "login"
+          ],
+          "targetEnv": "VERCEL_TOKEN",
+          "installHint": "npm i -g vercel"
+        },
+        "fields": [
+          {
+            "key": "team_id",
+            "env": "VERCEL_TEAM_ID",
+            "label": "Team ID（可选）",
+            "placeholder": "team_xxxxxxxx",
+            "help": "团队项目可填写，省略时自动尝试读取本地 .vercel/project.json",
+            "secret": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Access Token 连接",
+        "description": "在 Vercel 账号设置中创建访问令牌并由 Reeve 加密托管",
+        "setupUrl": "https://vercel.com/account/tokens",
+        "setupLabel": "前往 Vercel 创建 Token",
+        "fields": [
+          {
+            "key": "token",
+            "env": "VERCEL_TOKEN",
+            "label": "Vercel Token",
+            "placeholder": "粘贴 Vercel Personal Access Token",
+            "help": "可限定作用范围（Scope）与有效期以遵循最小权限原则",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "team_id",
+            "env": "VERCEL_TEAM_ID",
+            "label": "Team ID（可选）",
+            "placeholder": "team_xxxxxxxx",
+            "help": "省略时自动读取本地 .vercel/project.json 中的 orgId",
+            "secret": false,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "list_projects",
@@ -393,7 +454,7 @@
             "children": [
               {
                 "type": "text",
-                "text": "请在环境变量中配置 VERCEL_TOKEN 后使用部署同步、域名诊断与受控回滚能力。",
+                "text": "前往插件详情页「账号授权与连接」一键通过 Vercel CLI 浏览器授权，或加密保存 Access Token（同时兼容 VERCEL_TOKEN 环境变量）。",
                 "size": "sm",
                 "tone": "muted"
               },

@@ -15,6 +15,66 @@
     "fs:project-read",
     "process:eas"
   ],
+  "auth": {
+    "summary": "通过 EAS CLI 浏览器一键授权，或加密保存 Expo Access Token",
+    "docsUrl": "https://docs.expo.dev/accounts/programmatic-access/",
+    "defaultMethod": "eas",
+    "methods": [
+      {
+        "id": "eas",
+        "type": "cli_session",
+        "label": "EAS CLI 浏览器授权",
+        "description": "自动复用或唤起本机 EAS CLI 浏览器登录，排查 Builds、Updates 与提审记录",
+        "cli": {
+          "provider": "eas",
+          "binary": "eas",
+          "loginArgs": [
+            "login"
+          ],
+          "targetEnv": "EXPO_TOKEN",
+          "installHint": "npm i -g eas-cli"
+        },
+        "fields": [
+          {
+            "key": "project_id",
+            "env": "EXPO_PROJECT_ID",
+            "label": "Expo Project ID（可选）",
+            "placeholder": "EAS 项目 UUID",
+            "help": "省略时自动从项目 app.json / eas.json 识别",
+            "secret": false,
+            "required": false
+          }
+        ]
+      },
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Expo Token 连接",
+        "description": "在 Expo 账号设置中创建 Robot / Personal Access Token 并由 Reeve 加密托管",
+        "setupUrl": "https://expo.dev/settings/access-tokens",
+        "setupLabel": "前往 Expo 创建 Access Token",
+        "fields": [
+          {
+            "key": "expo_token",
+            "env": "EXPO_TOKEN",
+            "label": "Expo Access Token",
+            "placeholder": "粘贴 Expo Access Token",
+            "help": "团队项目推荐使用最小只读权限的 Robot Token",
+            "secret": true,
+            "required": true
+          },
+          {
+            "key": "project_id",
+            "env": "EXPO_PROJECT_ID",
+            "label": "Expo Project ID（可选）",
+            "placeholder": "EAS 项目 UUID",
+            "secret": false,
+            "required": false
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "inspect_local_config",

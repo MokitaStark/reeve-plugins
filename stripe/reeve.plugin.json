@@ -13,6 +13,32 @@
   "permissions": [
     "network:stripe"
   ],
+  "auth": {
+    "summary": "加密托管 Stripe API Key（强烈推荐使用最小只读权限 Restricted Key）",
+    "docsUrl": "https://docs.stripe.com/keys",
+    "defaultMethod": "api-token",
+    "methods": [
+      {
+        "id": "api-token",
+        "type": "token",
+        "label": "Stripe API Key 连接",
+        "description": "在 Stripe 控制台创建受限密钥（Restricted Key）并由 Reeve 加密托管",
+        "setupUrl": "https://dashboard.stripe.com/apikeys",
+        "setupLabel": "前往 Stripe 获取 API Key",
+        "fields": [
+          {
+            "key": "api_key",
+            "env": "STRIPE_API_KEY",
+            "label": "Stripe API Key",
+            "placeholder": "rk_test_... 或 sk_test_...",
+            "help": "生产排障请优先创建仅具备只读权限的 rk_live_ 受限密钥",
+            "secret": true,
+            "required": true
+          }
+        ]
+      }
+    ]
+  },
   "tools": [
     {
       "name": "list_events",
