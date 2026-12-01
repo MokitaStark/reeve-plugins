@@ -25,7 +25,7 @@ const MAX_BITMAP_PIXELS = 16000000;
 const MAX_SVG_ELEMENTS = 2000;
 const MAX_SVG_USE_ELEMENTS = 32;
 const MAX_CONFIG_STRING_BYTES = 4096;
-const LOCALE_TAG_RE = /^[a-z]{2}(?:-(?:[A-Z][a-z]{3}|[A-Z]{2}|[0-9]{3}))?(?:-(?:[A-Z]{2}|[0-9]{3}))?$/;
+const LOCALE_TAG_RE = /^[a-z]{2}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$/;
 const ALLOWED_LOCALE_FIELDS = new Set(["title", "description", "detail"]);
 const MAX_LOCALE_FILE_BYTES = 32 * 1024;
 const MAX_LOCALE_TITLE_BYTES = 120;
@@ -385,18 +385,23 @@ function parseBitmapDimensions(ext, buf) {
     return null;
   }
   if (ext === ".webp") {
-    if (buf.length < 30) return null;
+    if (buf.length < 25) return null;
+    const riffSize = buf.readUInt32LE(4);
+    if (riffSize < 16 || riffSize + 8 > buf.length) return null;
     const chunk = buf.subarray(12, 16).toString("ascii");
+    const chunkSize = buf.readUInt32LE(16);
+    if (chunkSize === 0 || 20 + chunkSize > buf.length) return null;
     if (chunk === "VP8 ") {
-      if (buf[23] !== 0x9d || buf[24] !== 0x01 || buf[25] !== 0x2a) return null;
+      if (buf.length < 30 || chunkSize < 10 || (buf[20] & 0x01) !== 0 || buf[23] !== 0x9d || buf[24] !== 0x01 || buf[25] !== 0x2a) return null;
       return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
     }
     if (chunk === "VP8L") {
-      if (buf[20] !== 0x2f) return null;
+      if (chunkSize < 5 || buf[20] !== 0x2f) return null;
       const bits = buf.readUInt32LE(21);
       return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
     }
     if (chunk === "VP8X") {
+      if (buf.length < 38 || chunkSize !== 10 || (buf[20] & 0xc1) !== 0 || buf[21] !== 0 || buf[22] !== 0 || buf[23] !== 0) return null;
       const width = (buf[24] | (buf[25] << 8) | (buf[26] << 16)) + 1;
       const height = (buf[27] | (buf[28] << 8) | (buf[29] << 16)) + 1;
       return { width, height };
@@ -478,9 +483,16 @@ function validatePluginLocales(pluginDir, manifest, pluginId) {
       if (entries.length > MAX_LOCALES_COUNT) {
         errors.push(`插件 ${pluginId} manifest.locales 超过 ${MAX_LOCALES_COUNT} 种语言上限`);
       }
+      const inlineSeen = new Set();
       for (const [lang, meta] of entries) {
         const norm = validateSingleLocaleMeta(lang, meta, pluginId, "manifest.locales");
-        if (norm) allLangs.add(norm);
+        if (norm) {
+          if (inlineSeen.has(norm)) {
+            errors.push(`插件 ${pluginId} manifest.locales 存在同义重复语言键（规范化后冲突）: ${norm}`);
+          }
+          inlineSeen.add(norm);
+          allLangs.add(norm);
+        }
       }
     }
   }
@@ -691,8 +703,15 @@ function validateRegistryItemStep3Fields(item, manifest, manifestKind) {
       if (entries.length > MAX_LOCALES_COUNT) {
         errors.push(`插件 ${item.id} registry.json locales 超过 ${MAX_LOCALES_COUNT} 种语言上限`);
       }
+      const regLocaleSeen = new Set();
       for (const [lang, meta] of entries) {
-        validateSingleLocaleMeta(lang, meta, item.id, "registry.json locales", { forbidDetail: true });
+        const norm = validateSingleLocaleMeta(lang, meta, item.id, "registry.json locales", { forbidDetail: true });
+        if (norm) {
+          if (regLocaleSeen.has(norm)) {
+            errors.push(`插件 ${item.id} registry.json locales 存在同义重复语言键（规范化后冲突）: ${norm}`);
+          }
+          regLocaleSeen.add(norm);
+        }
       }
     }
   }
