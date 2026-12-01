@@ -3,7 +3,7 @@ import http from 'node:http';
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { activate, deactivate, slots, tools } from './index.mjs';
+import { activate, deactivate, resolveSentryBaseUrl, slots, tools } from './index.mjs';
 
 const servers = [];
 
@@ -19,11 +19,11 @@ function startMockSentry() {
         res.writeHead(401).end(JSON.stringify({ detail: 'Invalid token' }));
         return;
       }
-      if (req.method === 'GET' && url.pathname === '/organizations/acme/projects/') {
+      if (req.method === 'GET' && url.pathname === '/api/0/organizations/acme/projects/') {
         res.end(JSON.stringify([{ id: '1', slug: 'web', name: 'Web App', platform: 'javascript' }]));
         return;
       }
-      if (req.method === 'GET' && url.pathname === '/projects/acme/web/issues/') {
+      if (req.method === 'GET' && url.pathname === '/api/0/projects/acme/web/issues/') {
         res.end(
           JSON.stringify([
             { id: '9001', shortId: 'WEB-1', title: 'TypeError: undefined', level: 'error', status: 'unresolved', count: '12', userCount: 4 },
@@ -31,11 +31,11 @@ function startMockSentry() {
         );
         return;
       }
-      if (req.method === 'GET' && url.pathname === '/issues/9001/') {
+      if (req.method === 'GET' && url.pathname === '/api/0/issues/9001/') {
         res.end(JSON.stringify({ id: '9001', shortId: 'WEB-1', title: 'TypeError: undefined', status: 'unresolved', level: 'error' }));
         return;
       }
-      if (req.method === 'GET' && url.pathname === '/issues/9001/events/latest/') {
+      if (req.method === 'GET' && url.pathname === '/api/0/issues/9001/events/latest/') {
         res.end(
           JSON.stringify({
             eventID: 'evt_1',
@@ -58,11 +58,11 @@ function startMockSentry() {
         );
         return;
       }
-      if (req.method === 'GET' && url.pathname === '/organizations/acme/releases/') {
+      if (req.method === 'GET' && url.pathname === '/api/0/organizations/acme/releases/') {
         res.end(JSON.stringify([{ version: '1.2.0', newGroups: 1 }]));
         return;
       }
-      if (req.method === 'PUT' && url.pathname === '/issues/9001/') {
+      if (req.method === 'PUT' && url.pathname === '/api/0/issues/9001/') {
         const payload = JSON.parse(bodyRaw);
         res.end(JSON.stringify({ id: '9001', status: payload.status }));
         return;
@@ -180,7 +180,7 @@ describe('Reeve Sentry 错误监控插件', () => {
       process.env.SENTRY_BASE_URL = okBase;
       const res = await tools.list_projects({}, { project: { rootPath: ws } });
       expect(res.org).toBeNull();
-      expect(requestedPath).toBe('/projects/');
+      expect(requestedPath).toBe('/api/0/projects/');
     } finally {
       rmSync(ws, { recursive: true, force: true });
       rmSync(outside, { recursive: true, force: true });
@@ -226,6 +226,15 @@ describe('Reeve Sentry 错误监控插件', () => {
     if (auth.defaultMethod) {
       expect(ids.has(auth.defaultMethod)).toBe(true);
     }
+    const baseField = auth.methods[0].fields.find((f) => f.env === 'SENTRY_BASE_URL');
+    expect(baseField.placeholder).toBe('https://sentry.example.com/api/0');
+  });
+
+  it('自动为缺失 /api/0 的自定义 SENTRY_BASE_URL 补齐 /api/0 且不重复拼接', () => {
+    expect(resolveSentryBaseUrl('https://sentry.example.com')).toBe('https://sentry.example.com/api/0');
+    expect(resolveSentryBaseUrl('https://sentry.example.com/')).toBe('https://sentry.example.com/api/0');
+    expect(resolveSentryBaseUrl('https://sentry.example.com/api/0/')).toBe('https://sentry.example.com/api/0');
+    expect(resolveSentryBaseUrl('')).toBe('https://sentry.io/api/0');
   });
 });
 

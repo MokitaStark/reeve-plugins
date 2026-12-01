@@ -550,6 +550,10 @@ describe('Reeve Expo 与 EAS 官方插件', () => {
     if (auth.defaultMethod) {
       expect(ids.has(auth.defaultMethod)).toBe(true);
     }
+    expect(auth.defaultMethod).toBe('api-token');
+    const cli = auth.methods.find((m) => m.id === 'eas');
+    expect(cli.label).not.toContain('浏览器授权');
+    expect(cli.description).toContain('登录态');
   });
 });
 

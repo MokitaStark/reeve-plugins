@@ -59,6 +59,15 @@
             "placeholder": "使用 STS 临时凭据时填写",
             "secret": true,
             "required": false
+          },
+          {
+            "key": "account_id",
+            "env": "ALIBABA_CLOUD_ACCOUNT_ID",
+            "label": "主账号 ID（可选）",
+            "placeholder": "1234567890123456",
+            "help": "用于函数计算 FC v3 端点拼接，省略时自动通过 STS 查询或按需传入",
+            "secret": false,
+            "required": false
           }
         ]
       }

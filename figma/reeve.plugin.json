@@ -16,15 +16,15 @@
     "fs:project-write"
   ],
   "auth": {
-    "summary": "支持 Figma OAuth 2.0 浏览器授权，或直接加密托管 Personal Access Token",
+    "summary": "加密托管 Figma Personal Access Token，或通过自建 OAuth 2.0 应用完成浏览器授权",
     "docsUrl": "https://www.figma.com/developers/api#authentication",
-    "defaultMethod": "oauth2",
+    "defaultMethod": "api-token",
     "methods": [
       {
         "id": "oauth2",
         "type": "oauth2",
         "label": "Figma OAuth 2.0 授权",
-        "description": "使用自建 Figma OAuth 应用通过浏览器完成 PKCE 授权；个人快速接入也可切换至 Token 连接",
+        "description": "使用自建 Figma OAuth 应用通过浏览器完成 PKCE 授权（需先在应用后台配置回调地址 http://127.0.0.1:43825/callback）",
         "setupUrl": "https://www.figma.com/developers/apps",
         "setupLabel": "前往 Figma 创建 OAuth 应用",
         "oauth2": {
@@ -32,15 +32,17 @@
           "tokenUrl": "https://api.figma.com/v1/oauth/token",
           "scopes": [
             "file_content:read",
-            "file_metadata:read",
-            "file_variables:read"
+            "file_metadata:read"
           ],
           "pkce": true,
           "clientId": "",
           "clientIdEnv": "FIGMA_OAUTH_CLIENT_ID",
           "clientSecretEnv": "FIGMA_OAUTH_CLIENT_SECRET",
           "accessTokenEnv": "FIGMA_ACCESS_TOKEN",
-          "refreshTokenEnv": "FIGMA_REFRESH_TOKEN"
+          "refreshTokenEnv": "FIGMA_REFRESH_TOKEN",
+          "tokenAuthMethod": "basic",
+          "tokenContentType": "form",
+          "redirectPort": 43825
         }
       },
       {
@@ -56,7 +58,7 @@
             "env": "FIGMA_ACCESS_TOKEN",
             "label": "Figma Access Token",
             "placeholder": "figd_xxxxxxxxxxxxxxxx",
-            "help": "仅需只读文件与变量权限（file_content:read / file_variables:read）",
+            "help": "支持 Personal Access Token（figd_ 开头，走 X-Figma-Token）或 OAuth 令牌（走 Bearer）",
             "secret": true,
             "required": true
           }

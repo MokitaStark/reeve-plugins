@@ -423,6 +423,10 @@ describe('Reeve Supabase 连接器', () => {
       expect(ids.has(auth.defaultMethod)).toBe(true);
     }
     expect(auth.defaultMethod).toBe('supabase');
+    expect(Buffer.byteLength(auth.summary, 'utf8')).toBeLessThanOrEqual(300);
+    for (const m of auth.methods) {
+      expect(Buffer.byteLength(m.label, 'utf8')).toBeLessThanOrEqual(80);
+    }
   });
 
   it('未授权状态下右侧栏面板引导用户在账号授权与连接页一键登录', async () => {

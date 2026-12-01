@@ -26,7 +26,7 @@
 
 ## 账号授权与连接
 
-支持在 Reeve **插件详情页 → 账号授权与连接** 中通过 **Figma OAuth 2.0** 浏览器授权或直接加密托管 `FIGMA_ACCESS_TOKEN`，同时兼容 `FIGMA_TOKEN` / `FIGMA_PERSONAL_ACCESS_TOKEN` 宿主机环境变量。
+支持在 Reeve **插件详情页 → 账号授权与连接** 中默认加密托管 `FIGMA_ACCESS_TOKEN`（优先于旧别名 `FIGMA_TOKEN`；`figd_` 前缀自动使用 `X-Figma-Token`，OAuth 令牌自动使用 `Authorization: Bearer`），亦支持通过自建 **Figma OAuth 2.0** 应用（预注册回调地址 `http://127.0.0.1:43825/callback`）完成浏览器 PKCE 授权。
 
 - **单插件隔离注入**：所有通过 Reeve 保存的密钥与 OAuth 令牌均加密托管于本机 Vault，运行时仅注入当前插件独立进程，绝不泄露给其他插件或回传明文。
 - **热重载生效**：完成浏览器授权、更新凭据或断开连接后，正在运行的插件进程会自动热重载并立即生效。

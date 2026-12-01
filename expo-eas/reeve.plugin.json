@@ -16,15 +16,15 @@
     "process:eas"
   ],
   "auth": {
-    "summary": "通过 EAS CLI 浏览器一键授权，或加密保存 Expo Access Token",
+    "summary": "优先加密托管 Expo Access Token；亦可检测本机 EAS CLI 登录态并查看终端登录指引",
     "docsUrl": "https://docs.expo.dev/accounts/programmatic-access/",
-    "defaultMethod": "eas",
+    "defaultMethod": "api-token",
     "methods": [
       {
         "id": "eas",
         "type": "cli_session",
-        "label": "EAS CLI 浏览器授权",
-        "description": "自动复用或唤起本机 EAS CLI 浏览器登录，排查 Builds、Updates 与提审记录",
+        "label": "本机 EAS CLI 登录态检测",
+        "description": "仅检测本机 eas CLI 登录态并提供终端登录指引（Expo 需在终端登录或使用 Access Token，不支持直接注入 sessionSecret）",
         "cli": {
           "provider": "eas",
           "binary": "eas",

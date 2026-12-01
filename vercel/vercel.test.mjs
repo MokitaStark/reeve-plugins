@@ -471,5 +471,33 @@ describe('Reeve Vercel 部署连接器', () => {
     expect(JSON.stringify(unauth.view)).toContain('账号授权与连接');
     expect(JSON.stringify(unauth.view)).toContain('Vercel CLI');
   });
+
+  it('VERCEL_TEAM_ID 优先于旧别名 VERCEL_ORG_ID', async () => {
+    let seenTeamId = '';
+    const srv = http.createServer((req, res) => {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      seenTeamId = url.searchParams.get('teamId') || '';
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ projects: [] }));
+    });
+    const baseUrl = await new Promise((resolve) => {
+      srv.listen(0, '127.0.0.1', () => {
+        servers.push(srv);
+        resolve(`http://127.0.0.1:${srv.address().port}`);
+      });
+    });
+
+    process.env.VERCEL_TOKEN = 'vercel_test_token';
+    process.env.VERCEL_API_BASE_URL = baseUrl;
+    process.env.VERCEL_ORG_ID = 'team_old_org';
+    process.env.VERCEL_TEAM_ID = 'team_preferred_vault';
+    try {
+      await tools.list_projects({}, {});
+      expect(seenTeamId).toBe('team_preferred_vault');
+    } finally {
+      delete process.env.VERCEL_TEAM_ID;
+      delete process.env.VERCEL_ORG_ID;
+    }
+  });
 });
 

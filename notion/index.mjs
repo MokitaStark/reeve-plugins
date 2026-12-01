@@ -42,13 +42,13 @@ function blockToMarkdown(block) {
 
 /** 仅做环境变量布尔就绪检查，绝不读取或返回明文令牌。 */
 function inspectNotionEnvStatus() {
-  const hasNotionToken = Boolean(String(process.env.NOTION_TOKEN || '').trim());
   const hasNotionApiKey = Boolean(String(process.env.NOTION_API_KEY || '').trim());
-  const ready = hasNotionToken || hasNotionApiKey;
-  const sourceLabel = hasNotionToken
-    ? 'NOTION_TOKEN'
-    : hasNotionApiKey
-      ? 'NOTION_API_KEY'
+  const hasNotionToken = Boolean(String(process.env.NOTION_TOKEN || '').trim());
+  const ready = hasNotionApiKey || hasNotionToken;
+  const sourceLabel = hasNotionApiKey
+    ? 'NOTION_API_KEY'
+    : hasNotionToken
+      ? 'NOTION_TOKEN'
       : '未配置';
   const hasCustomBase = Boolean(String(process.env.NOTION_API_BASE_URL || '').trim());
   return { ready, sourceLabel, hasCustomBase };
@@ -338,9 +338,9 @@ function sanitizeNotionMessage(raw) {
 }
 
 async function notionRequest(_args, method, apiPath, body) {
-  const token = String(process.env.NOTION_TOKEN || process.env.NOTION_API_KEY || '').trim();
+  const token = String(process.env.NOTION_API_KEY || process.env.NOTION_TOKEN || '').trim();
   if (!token) {
-    throw new Error('缺少 Notion 访问令牌，请配置环境变量 NOTION_TOKEN');
+    throw new Error('缺少 Notion 访问令牌，请配置环境变量 NOTION_API_KEY（或 NOTION_TOKEN）');
   }
   const url = buildSafeHttpUrl(
     process.env.NOTION_API_BASE_URL || 'https://api.notion.com/v1',

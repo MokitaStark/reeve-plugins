@@ -112,12 +112,17 @@ async function linearGraphql(_args, query, variables = {}) {
     throw new Error('缺少 Linear 访问密钥，请配置环境变量 LINEAR_API_KEY');
   }
   const url = assertSafeHttpBaseUrl(process.env.LINEAR_API_URL || 'https://api.linear.app/graphql', 'LINEAR_API_URL');
+  const authorization = apiKey.startsWith('lin_api_')
+    ? apiKey
+    : /^Bearer\s+/i.test(apiKey)
+      ? apiKey
+      : `Bearer ${apiKey}`;
   let res;
   try {
     res = await fetch(url, {
       method: 'POST',
       headers: {
-        Authorization: apiKey,
+        Authorization: authorization,
         'Content-Type': 'application/json',
         Accept: 'application/json',
         'User-Agent': 'Reeve-Linear-Plugin/1.0',

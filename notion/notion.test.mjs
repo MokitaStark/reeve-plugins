@@ -205,6 +205,40 @@ describe('Reeve Notion 知识库连接器', () => {
     if (auth.defaultMethod) {
       expect(ids.has(auth.defaultMethod)).toBe(true);
     }
+    expect(auth.defaultMethod).toBe('api-token');
+    const oauth = auth.methods.find((m) => m.id === 'oauth2');
+    expect(oauth.oauth2.tokenAuthMethod).toBe('basic');
+    expect(oauth.oauth2.tokenContentType).toBe('json');
+    expect(oauth.oauth2.redirectPort).toBe(43825);
+  });
+
+  it('NOTION_API_KEY 优先于旧别名 NOTION_TOKEN', async () => {
+    let seenAuth = '';
+    const srv = http.createServer((req, res) => {
+      seenAuth = req.headers.authorization || '';
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ results: [] }));
+    });
+    const baseUrl = await new Promise((resolve) => {
+      srv.listen(0, '127.0.0.1', () => {
+        servers.push(srv);
+        resolve(`http://127.0.0.1:${srv.address().port}`);
+      });
+    });
+
+    process.env.NOTION_API_BASE_URL = baseUrl;
+    process.env.NOTION_TOKEN = 'ntn_old_alias';
+    process.env.NOTION_API_KEY = 'ntn_primary_vault_key';
+    try {
+      await tools.search({ query: 'roadmap' });
+      expect(seenAuth).toBe('Bearer ntn_primary_vault_key');
+      const rendered = await slots.panel.render({ state: {} });
+      expect(JSON.stringify(rendered.view)).toContain('NOTION_API_KEY');
+    } finally {
+      delete process.env.NOTION_API_KEY;
+      delete process.env.NOTION_TOKEN;
+      delete process.env.NOTION_API_BASE_URL;
+    }
   });
 });
 

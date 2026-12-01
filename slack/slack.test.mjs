@@ -177,6 +177,12 @@ describe('Reeve Slack 消息协同连接器', () => {
     if (auth.defaultMethod) {
       expect(ids.has(auth.defaultMethod)).toBe(true);
     }
+    expect(auth.defaultMethod).toBe('api-token');
+    const oauth = auth.methods.find((m) => m.id === 'oauth2');
+    expect(oauth.oauth2.scopeSeparator).toBe(',');
+    expect(oauth.oauth2.redirectPort).toBe(43825);
+    expect(oauth.oauth2.scopes).toContain('groups:read');
+    expect(oauth.oauth2.scopes).toContain('groups:history');
   });
 });
 

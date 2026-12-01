@@ -57,8 +57,8 @@
             "key": "base_url",
             "env": "SENTRY_BASE_URL",
             "label": "自建实例地址（可选）",
-            "placeholder": "https://sentry.example.com",
-            "help": "Sentry SaaS 用户留空即可，自建实例需填 HTTPS 地址",
+            "placeholder": "https://sentry.example.com/api/0",
+            "help": "Sentry SaaS 用户留空即可；自建实例填 HTTPS 地址（缺失 /api/0 时插件会自动补齐）",
             "secret": false,
             "required": false
           }

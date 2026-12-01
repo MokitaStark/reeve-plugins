@@ -14,15 +14,15 @@
     "network:notion"
   ],
   "auth": {
-    "summary": "支持 Notion OAuth 2.0 浏览器授权，或加密托管 Internal Integration Token",
+    "summary": "加密托管 Notion Internal Integration Token，或通过 OAuth 2.0 应用完成浏览器授权",
     "docsUrl": "https://developers.notion.com/docs/authorization",
-    "defaultMethod": "oauth2",
+    "defaultMethod": "api-token",
     "methods": [
       {
         "id": "oauth2",
         "type": "oauth2",
         "label": "Notion OAuth 2.0 授权",
-        "description": "通过公开 Notion OAuth 集成完成浏览器授权，按页面粒度授权访问",
+        "description": "通过公开 Notion OAuth 集成完成浏览器授权（回调地址 http://127.0.0.1:43825/callback），按页面粒度授权访问",
         "setupUrl": "https://www.notion.so/profile/integrations",
         "setupLabel": "前往 Notion 管理集成应用",
         "oauth2": {
@@ -37,7 +37,10 @@
           "refreshTokenEnv": "NOTION_REFRESH_TOKEN",
           "extraAuthParams": {
             "owner": "user"
-          }
+          },
+          "tokenAuthMethod": "basic",
+          "tokenContentType": "json",
+          "redirectPort": 43825
         }
       },
       {

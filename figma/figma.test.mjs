@@ -718,6 +718,54 @@ describe('Reeve Figma 设计稿连接器', () => {
     if (auth.defaultMethod) {
       expect(ids.has(auth.defaultMethod)).toBe(true);
     }
+    expect(auth.defaultMethod).toBe('api-token');
+    const oauth = auth.methods.find((m) => m.id === 'oauth2');
+    expect(oauth.oauth2.tokenAuthMethod).toBe('basic');
+    expect(oauth.oauth2.tokenContentType).toBe('form');
+    expect(oauth.oauth2.redirectPort).toBe(43825);
+    expect(oauth.oauth2.scopes).not.toContain('file_variables:read');
+  });
+
+  it('FIGMA_ACCESS_TOKEN 优先于旧别名 FIGMA_TOKEN，且 OAuth 令牌使用 Bearer 鉴权头', async () => {
+    const received = [];
+    const srv = http.createServer((req, res) => {
+      received.push({
+        xFigmaToken: req.headers['x-figma-token'] || null,
+        authorization: req.headers.authorization || null,
+      });
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ id: 'u_oauth', handle: 'OAuth 设计师', email: 'oauth@example.com' }));
+    });
+    const baseUrl = await new Promise((resolve) => {
+      srv.listen(0, '127.0.0.1', () => {
+        servers.push(srv);
+        resolve(`http://127.0.0.1:${srv.address().port}`);
+      });
+    });
+
+    process.env.FIGMA_API_BASE_URL = baseUrl;
+    process.env.FIGMA_TOKEN = 'figd_legacy_stale';
+    process.env.FIGMA_ACCESS_TOKEN = 'figu_oauth_token_123';
+    try {
+      const me1 = await tools.get_me({});
+      expect(me1.id).toBe('u_oauth');
+      expect(received[0]).toEqual({
+        xFigmaToken: null,
+        authorization: 'Bearer figu_oauth_token_123',
+      });
+
+      process.env.FIGMA_ACCESS_TOKEN = 'figd_personal_token_456';
+      const me2 = await tools.get_me({});
+      expect(me2.id).toBe('u_oauth');
+      expect(received[1]).toEqual({
+        xFigmaToken: 'figd_personal_token_456',
+        authorization: null,
+      });
+    } finally {
+      delete process.env.FIGMA_ACCESS_TOKEN;
+      delete process.env.FIGMA_TOKEN;
+      delete process.env.FIGMA_API_BASE_URL;
+    }
   });
 });
 

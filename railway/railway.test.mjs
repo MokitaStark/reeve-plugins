@@ -525,6 +525,8 @@ describe('Reeve Railway 云托管插件', () => {
     if (auth.defaultMethod) {
       expect(ids.has(auth.defaultMethod)).toBe(true);
     }
+    const cli = auth.methods.find((m) => m.id === 'railway');
+    expect(cli.cli.loginArgs).toEqual(['login', '--browserless']);
   });
 });
 

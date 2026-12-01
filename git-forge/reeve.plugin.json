@@ -31,7 +31,12 @@
           "loginArgs": [
             "auth",
             "login",
-            "--web"
+            "--web",
+            "--hostname",
+            "github.com",
+            "--git-protocol",
+            "https",
+            "--skip-ssh-key"
           ],
           "targetEnv": "GITHUB_TOKEN",
           "installHint": "brew install gh"
@@ -41,7 +46,7 @@
         "id": "oauth2",
         "type": "oauth2",
         "label": "GitHub OAuth 2.0 授权",
-        "description": "通过自建 GitHub OAuth App 经浏览器完成 PKCE 授权，令牌加密托管于 Reeve",
+        "description": "通过自建 GitHub OAuth App 完成 PKCE 授权（回调地址 http://127.0.0.1:43825/callback），令牌加密托管于 Reeve",
         "setupUrl": "https://github.com/settings/developers",
         "setupLabel": "前往 GitHub 创建 OAuth App",
         "oauth2": {
@@ -57,7 +62,10 @@
           "clientIdEnv": "GITHUB_OAUTH_CLIENT_ID",
           "clientSecretEnv": "GITHUB_OAUTH_CLIENT_SECRET",
           "accessTokenEnv": "GITHUB_TOKEN",
-          "refreshTokenEnv": "GITHUB_REFRESH_TOKEN"
+          "refreshTokenEnv": "GITHUB_REFRESH_TOKEN",
+          "tokenAuthMethod": "body",
+          "tokenContentType": "form",
+          "redirectPort": 43825
         }
       },
       {
@@ -84,6 +92,15 @@
             "placeholder": "glpat-...",
             "help": "GitLab / 自建实例仓库使用；建议勾选 read_api（写操作需 api）",
             "secret": true,
+            "required": false
+          },
+          {
+            "key": "gitlab_api_base_url",
+            "env": "GITLAB_API_BASE_URL",
+            "label": "自建 GitLab API 基址（可选）",
+            "placeholder": "https://gitlab.example.com/api/v4",
+            "help": "连接私有部署 GitLab 实例时填写（须为 HTTPS），GitLab.com 留空即可",
+            "secret": false,
             "required": false
           }
         ]

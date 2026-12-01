@@ -616,6 +616,13 @@ describe('Reeve Firebase 官方插件', () => {
     if (auth.defaultMethod) {
       expect(ids.has(auth.defaultMethod)).toBe(true);
     }
+    const cli = auth.methods.find((m) => m.id === 'firebase');
+    expect(cli.cli.loginArgs).toEqual(['login', '--no-localhost']);
+    const tok = auth.methods.find((m) => m.id === 'api-token');
+    const projField = tok.fields.find((f) => f.env === 'FIREBASE_PROJECT_ID');
+    expect(projField.required).toBe(false);
+    expect(tok.fields.some((f) => f.env === 'GOOGLE_APPLICATION_CREDENTIALS')).toBe(true);
+    expect(tok.fields.some((f) => f.env === 'FIREBASE_ACCESS_TOKEN' && f.secret === true)).toBe(true);
   });
 });
 

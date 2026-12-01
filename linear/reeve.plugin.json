@@ -14,15 +14,15 @@
     "network:linear"
   ],
   "auth": {
-    "summary": "支持 Linear OAuth 2.0 浏览器授权，或加密托管 Linear Personal API Key",
+    "summary": "加密托管 Linear Personal API Key，或通过 OAuth 2.0 应用完成浏览器授权",
     "docsUrl": "https://linear.app/developers/oauth-2-0-authentication",
-    "defaultMethod": "oauth2",
+    "defaultMethod": "api-token",
     "methods": [
       {
         "id": "oauth2",
         "type": "oauth2",
         "label": "Linear OAuth 2.0 授权",
-        "description": "使用 Linear OAuth 应用通过浏览器完成 PKCE 授权，令牌加密托管于 Reeve",
+        "description": "使用 Linear OAuth 应用完成 PKCE 授权（需预注册回调地址 http://127.0.0.1:43825/callback），令牌加密托管于 Reeve",
         "setupUrl": "https://linear.app/settings/api/applications",
         "setupLabel": "前往 Linear 创建 OAuth 应用",
         "oauth2": {
@@ -37,7 +37,10 @@
           "clientIdEnv": "LINEAR_OAUTH_CLIENT_ID",
           "clientSecretEnv": "LINEAR_OAUTH_CLIENT_SECRET",
           "accessTokenEnv": "LINEAR_API_KEY",
-          "refreshTokenEnv": "LINEAR_REFRESH_TOKEN"
+          "refreshTokenEnv": "LINEAR_REFRESH_TOKEN",
+          "tokenAuthMethod": "body",
+          "tokenContentType": "form",
+          "redirectPort": 43825
         }
       },
       {
@@ -53,7 +56,7 @@
             "env": "LINEAR_API_KEY",
             "label": "Linear API Key",
             "placeholder": "lin_api_xxxxxxxxxxxxxxxx",
-            "help": "个人研发协同推荐方式，保存后仅向 Linear 插件进程注入",
+            "help": "支持个人密钥（lin_api_ 开头）与 OAuth 令牌（自动加 Bearer 前缀），仅注入 Linear 隔离进程",
             "secret": true,
             "required": true
           }

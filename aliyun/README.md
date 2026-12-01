@@ -39,7 +39,7 @@
 
 ## 账号授权与连接
 
-支持在 Reeve **插件详情页 → 账号授权与连接** 中加密托管 `ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET` 及可选 `ALIBABA_CLOUD_REGION_ID` / `ALIBABA_CLOUD_SECURITY_TOKEN`，同时兼容宿主机环境变量。
+支持在 Reeve **插件详情页 → 账号授权与连接** 中加密托管 `ALIBABA_CLOUD_ACCESS_KEY_ID`、`ALIBABA_CLOUD_ACCESS_KEY_SECRET` 及可选 `ALIBABA_CLOUD_REGION_ID` / `ALIBABA_CLOUD_SECURITY_TOKEN` / `ALIBABA_CLOUD_ACCOUNT_ID`，同时兼容宿主机环境变量。
 
 - **单插件隔离注入**：所有通过 Reeve 保存的密钥与 OAuth 令牌均加密托管于本机 Vault，运行时仅注入当前插件独立进程，绝不泄露给其他插件或回传明文。
 - **热重载生效**：完成浏览器授权、更新凭据或断开连接后，正在运行的插件进程会自动热重载并立即生效。

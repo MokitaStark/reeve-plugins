@@ -29,7 +29,8 @@
           "provider": "firebase",
           "binary": "firebase",
           "loginArgs": [
-            "login"
+            "login",
+            "--no-localhost"
           ],
           "targetEnv": "FIREBASE_ACCESS_TOKEN",
           "installHint": "npm i -g firebase-tools"
@@ -50,25 +51,16 @@
         "id": "api-token",
         "type": "token",
         "label": "令牌 / 服务账号连接",
-        "description": "通过 OAuth Access Token 或 Service Account JSON 加密托管连接 Firebase",
+        "description": "填写 Access Token、Service Account JSON 或密钥文件路径（需至少提供一项鉴权凭据）",
         "setupUrl": "https://console.firebase.google.com/",
         "setupLabel": "前往 Firebase 控制台",
         "fields": [
           {
-            "key": "project_id",
-            "env": "FIREBASE_PROJECT_ID",
-            "label": "Firebase Project ID",
-            "placeholder": "my-firebase-app",
-            "help": "目标 Firebase 项目 ID",
-            "secret": false,
-            "required": true
-          },
-          {
             "key": "access_token",
             "env": "FIREBASE_ACCESS_TOKEN",
-            "label": "Access Token（可选）",
+            "label": "OAuth Access Token（可选）",
             "placeholder": "ya29.xxxxxxxxxxxxxxxx",
-            "help": "与下方服务账号 JSON 二选一即可",
+            "help": "与下方服务账号 JSON 或密钥文件路径三选一即可",
             "secret": true,
             "required": false
           },
@@ -79,6 +71,24 @@
             "placeholder": "{\"type\":\"service_account\",...}",
             "help": "完整服务账号密钥 JSON，仅加密存于本机 Vault，绝不回显",
             "secret": true,
+            "required": false
+          },
+          {
+            "key": "service_account_path",
+            "env": "GOOGLE_APPLICATION_CREDENTIALS",
+            "label": "服务账号 JSON 路径（可选）",
+            "placeholder": "/path/to/service-account.json",
+            "help": "指向本机服务账号密钥文件的绝对路径（须在权限允许范围内）",
+            "secret": false,
+            "required": false
+          },
+          {
+            "key": "project_id",
+            "env": "FIREBASE_PROJECT_ID",
+            "label": "Firebase Project ID（可选）",
+            "placeholder": "my-firebase-app",
+            "help": "省略时自动读取项目内 .firebaserc 默认项目（仅填此项不视为已授权）",
+            "secret": false,
             "required": false
           }
         ]

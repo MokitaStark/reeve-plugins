@@ -467,5 +467,54 @@ describe('Reeve Cloudflare 边缘连接器', () => {
     expect(JSON.stringify(unauth.view)).toContain('账号授权与连接');
     expect(JSON.stringify(unauth.view)).toContain('Wrangler');
   });
+
+  it('兼容 Wrangler OAuth 令牌在 /user/tokens/verify 失败时降级，且面板 probe 优先使用 CLOUDFLARE_ACCOUNT_ID', async () => {
+    const queriedAccountIds = [];
+    const srv = http.createServer((req, res) => {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      res.setHeader('Content-Type', 'application/json');
+      if (url.pathname === '/user/tokens/verify') {
+        res.writeHead(403).end(JSON.stringify({ success: false, errors: [{ message: 'OAuth token cannot verify' }] }));
+        return;
+      }
+      if (url.pathname === '/accounts') {
+        res.end(
+          JSON.stringify({
+            success: true,
+            result: [
+              { id: 'acc_first', name: 'First Account' },
+              { id: 'acc_env_target', name: 'Target Account' },
+            ],
+          }),
+        );
+        return;
+      }
+      const m = url.pathname.match(/^\/accounts\/([^/]+)\//);
+      if (m) queriedAccountIds.push(m[1]);
+      res.end(JSON.stringify({ success: true, result: [] }));
+    });
+    const baseUrl = await new Promise((resolve) => {
+      srv.listen(0, '127.0.0.1', () => {
+        servers.push(srv);
+        resolve(`http://127.0.0.1:${srv.address().port}`);
+      });
+    });
+
+    process.env.CLOUDFLARE_API_TOKEN = 'wrangler_oauth_token_demo';
+    process.env.CLOUDFLARE_API_BASE_URL = baseUrl;
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'acc_env_target';
+    try {
+      const overview = await tools.account_overview({}, {});
+      expect(overview.tokenVerified).toBe(false);
+      expect(overview.accounts.length).toBe(2);
+
+      const probed = await slots.panel.action('probe', {}, { project: { rootPath: '' }, state: {} });
+      expect(probed.state.lastProbe.ok).toBe(true);
+      expect(queriedAccountIds.length).toBeGreaterThan(0);
+      expect(queriedAccountIds.every((id) => id === 'acc_env_target')).toBe(true);
+    } finally {
+      delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    }
+  });
 });
 

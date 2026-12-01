@@ -180,12 +180,22 @@ async function readLocalSentryHints(rootPath) {
   return hints;
 }
 
+/** 规范化 Sentry API 基址，对缺失 `/api/0` 的自定义自建地址自动安全补齐 `/api/0`。 */
+export function resolveSentryBaseUrl(rawUrl = process.env.SENTRY_BASE_URL) {
+  const safe = assertSafeHttpBaseUrl(rawUrl || 'https://sentry.io/api/0', 'SENTRY_BASE_URL');
+  const parsed = new URL(safe);
+  if (!/\/api\/\d+(?:\/|$)/i.test(parsed.pathname)) {
+    return `${safe}/api/0`;
+  }
+  return safe;
+}
+
 async function sentryRequest(_args, method, apiPath, options = {}) {
   const token = String(process.env.SENTRY_AUTH_TOKEN || '').trim();
   if (!token) {
     throw new Error('缺少 Sentry 访问令牌，请配置环境变量 SENTRY_AUTH_TOKEN');
   }
-  const base = assertSafeHttpBaseUrl(process.env.SENTRY_BASE_URL || 'https://sentry.io/api/0', 'SENTRY_BASE_URL');
+  const base = resolveSentryBaseUrl(process.env.SENTRY_BASE_URL);
   const url = buildSafeHttpUrl(base, apiPath, 'SENTRY_BASE_URL');
   if (options.query) {
     for (const [k, v] of Object.entries(options.query)) {

@@ -443,13 +443,14 @@ export const tools = {
   async account_overview(args = {}, ctx = {}) {
     const local = await readLocalWranglerConfig(projectRootFrom(ctx));
     const [tokenInfo, accounts] = await Promise.all([
-      cfRequest(args, 'GET', '/user/tokens/verify'),
+      cfRequest(args, 'GET', '/user/tokens/verify').catch(() => null),
       cfRequest(args, 'GET', '/accounts', { query: { per_page: 20 } }),
     ]);
     const list = Array.isArray(accounts) ? accounts : [];
     return {
       localConfig: local,
       tokenStatus: tokenInfo?.status || 'active',
+      tokenVerified: Boolean(tokenInfo?.status),
       accounts: list.map((a) => ({
         id: a.id,
         name: a.name,
@@ -1117,6 +1118,7 @@ export const slots = {
         const accounts = Array.isArray(overview?.accounts) ? overview.accounts : [];
         const preferredAccountId =
           payload?.accountId ||
+          String(process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CF_ACCOUNT_ID || '').trim() ||
           overview?.localConfig?.accountId ||
           accounts[0]?.id ||
           undefined;

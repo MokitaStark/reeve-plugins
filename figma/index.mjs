@@ -327,8 +327,8 @@ async function ensureDirInsideWorkspace(rootPath, dirPath) {
 
 function resolveFigmaToken() {
   return String(
-    process.env.FIGMA_TOKEN ||
-      process.env.FIGMA_ACCESS_TOKEN ||
+    process.env.FIGMA_ACCESS_TOKEN ||
+      process.env.FIGMA_TOKEN ||
       process.env.FIGMA_PERSONAL_ACCESS_TOKEN ||
       '',
   ).trim();
@@ -355,14 +355,14 @@ function sanitizeFigmaMessage(raw) {
 }
 
 function inspectFigmaEnvStatus() {
-  const hasFigmaToken = Boolean(String(process.env.FIGMA_TOKEN || '').trim());
   const hasAccessToken = Boolean(String(process.env.FIGMA_ACCESS_TOKEN || '').trim());
+  const hasFigmaToken = Boolean(String(process.env.FIGMA_TOKEN || '').trim());
   const hasPAT = Boolean(String(process.env.FIGMA_PERSONAL_ACCESS_TOKEN || '').trim());
-  const ready = hasFigmaToken || hasAccessToken || hasPAT;
-  const sourceLabel = hasFigmaToken
-    ? 'FIGMA_TOKEN'
-    : hasAccessToken
-      ? 'FIGMA_ACCESS_TOKEN'
+  const ready = hasAccessToken || hasFigmaToken || hasPAT;
+  const sourceLabel = hasAccessToken
+    ? 'FIGMA_ACCESS_TOKEN'
+    : hasFigmaToken
+      ? 'FIGMA_TOKEN'
       : hasPAT
         ? 'FIGMA_PERSONAL_ACCESS_TOKEN'
         : '未配置';
@@ -605,8 +605,11 @@ async function figmaRequest(method, apiPath, options = {}) {
     }
   }
 
+  const authHeaders = token.startsWith('figd_')
+    ? { 'X-Figma-Token': token }
+    : { Authorization: `Bearer ${token}` };
   const headers = {
-    'X-Figma-Token': token,
+    ...authHeaders,
     Accept: 'application/json',
     'User-Agent': 'Reeve-Figma-Plugin/1.2',
   };

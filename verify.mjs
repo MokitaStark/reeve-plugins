@@ -19,11 +19,15 @@ const AUTH_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
 const AUTH_ENV_RE = /^[A-Z][A-Z0-9_]{1,63}$/;
 const ALLOWED_AUTH_TYPES = new Set(["cli_session", "oauth2", "token"]);
 const BLOCKED_AUTH_ENV_EXACT = new Set([
-  "PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "TMPDIR", "TEMP", "TMP", "PWD",
+  "PATH", "HOME", "USER", "LOGNAME", "SHELL", "TERM", "TMPDIR", "TEMP", "TMP", "PWD", "LANG", "TZ",
   "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
   "GOPATH", "GOROOT", "GOMODCACHE", "GOCACHE", "GOENV", "GOFLAGS", "GOPROXY",
   "ENV", "IFS", "SSLKEYLOGFILE", "NODE_EXTRA_CA_CERTS", "REEVE_HOME",
   "SSL_CERT_FILE", "SSL_CERT_DIR", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE",
+  "COMSPEC", "WINDIR", "PATHEXT", "APPDATA", "LOCALAPPDATA", "USERPROFILE",
+  "SYSTEMROOT", "HOMEDRIVE", "HOMEPATH", "PROGRAMFILES", "PROGRAMFILES(X86)",
+  "COMMONPROGRAMFILES", "SYSTEMDRIVE", "NUMBER_OF_PROCESSORS", "OS", "PROCESSOR_ARCHITECTURE",
+  "CHROME_PATH",
 ]);
 const BLOCKED_AUTH_ENV_PREFIXES = [
   "DYLD_", "LD_", "NODE_OPTIONS", "NODE_PATH", "NODE_REPL_", "BUN_",
@@ -32,13 +36,21 @@ const BLOCKED_AUTH_ENV_PREFIXES = [
 ];
 const ALLOWED_CLI_AUTH_PROVIDERS = {
   wrangler: { binaries: ["wrangler"], args: [["login"]] },
-  gh: { binaries: ["gh"], args: [["auth", "login", "--web"], ["auth", "login"]] },
+  gh: {
+    binaries: ["gh"],
+    args: [
+      ["auth", "login", "--web", "--hostname", "github.com", "--git-protocol", "https", "--skip-ssh-key"],
+      ["auth", "login", "--web", "--hostname", "github.com"],
+      ["auth", "login", "--web"],
+      ["auth", "login"],
+    ],
+  },
   vercel: { binaries: ["vercel"], args: [["login"]] },
   supabase: { binaries: ["supabase"], args: [["login"]] },
   gcloud: { binaries: ["gcloud"], args: [["auth", "login"], ["auth", "application-default", "login"]] },
-  railway: { binaries: ["railway"], args: [["login"]] },
+  railway: { binaries: ["railway"], args: [["login", "--browserless"], ["login"]] },
   flyctl: { binaries: ["flyctl", "fly"], args: [["auth", "login"]] },
-  firebase: { binaries: ["firebase"], args: [["login"]] },
+  firebase: { binaries: ["firebase"], args: [["login", "--no-localhost"], ["login"]] },
   eas: { binaries: ["eas"], args: [["login"]] },
 };
 
@@ -49,17 +61,35 @@ function isAllowedAuthEnvName(raw) {
   return !BLOCKED_AUTH_ENV_PREFIXES.some((p) => name.startsWith(p));
 }
 
+function isNonStandardOrPrivateIPv4Host(host) {
+  if (/^0x[0-9a-f]+$/i.test(host) || /^\d+$/.test(host)) return true;
+  const parts = host.split(".");
+  if (parts.length >= 2 && parts.length <= 4 && parts.every((p) => /^(\d+|0x[0-9a-f]+)$/i.test(p))) {
+    const nums = parts.map((p) => (p.toLowerCase().startsWith("0x") ? parseInt(p, 16) : parseInt(p, 10)));
+    if (parts.length !== 4 || nums.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+    const [a, b] = nums;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b === 100 && nums[2] === 100 && nums[3] === 200) return true;
+  }
+  return false;
+}
+
 function isSafeHttpsAuthUrl(raw) {
   try {
     const u = new URL(String(raw || "").trim());
     if (u.protocol !== "https:" || !u.hostname) return false;
     const host = u.hostname.toLowerCase().replace(/\.$/, "");
     if (
-      host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]" ||
+      host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "0.0.0.0" ||
+      host === "::1" || host === "[::1]" ||
       host === "169.254.169.254" || host === "100.100.100.200" ||
       host === "metadata.google.internal" || host.endsWith(".metadata.google.internal") ||
       host === "metadata.goog" || host === "metadata.azure.internal" ||
-      host === "metadata" || host === "instance-data"
+      host === "metadata" || host === "instance-data" || host === "instance-data.ec2.internal" ||
+      isNonStandardOrPrivateIPv4Host(host)
     ) {
       return false;
     }
@@ -69,116 +99,141 @@ function isSafeHttpsAuthUrl(raw) {
   }
 }
 
-function validateManifestAuth(auth, pluginId) {
-  if (auth === undefined || auth === null) return;
-  if (typeof auth !== "object" || Array.isArray(auth)) {
-    errors.push(`插件 ${pluginId} manifest.auth 必须是对象`);
-    return;
-  }
-  if (auth.docsUrl !== undefined && String(auth.docsUrl).trim() !== "" && !isSafeHttpsAuthUrl(auth.docsUrl)) {
-    errors.push(`插件 ${pluginId} auth.docsUrl 必须是安全的 https:// 地址: ${auth.docsUrl}`);
-  }
-  if (!Array.isArray(auth.methods) || auth.methods.length === 0 || auth.methods.length > 6) {
-    errors.push(`插件 ${pluginId} auth.methods 必须包含 1~6 种授权方式`);
-    return;
-  }
-  const seenMethods = new Set();
-  for (const m of auth.methods) {
-    const mid = String(m?.id || "").trim();
-    const mtype = String(m?.type || "").trim();
-    if (!AUTH_ID_RE.test(mid)) {
-      errors.push(`插件 ${pluginId} 授权方式 id 无效: ${mid}`);
-    } else if (seenMethods.has(mid)) {
-      errors.push(`插件 ${pluginId} 授权方式 id 重复: ${mid}`);
-    } else {
-      seenMethods.add(mid);
+function validateManifestAuth(auth, pluginId, registryAuthMethods) {
+  const expectedMethods = [];
+  if (auth !== undefined && auth !== null) {
+    if (typeof auth !== "object" || Array.isArray(auth)) {
+      errors.push(`插件 ${pluginId} manifest.auth 必须是对象`);
+      return;
     }
-    if (!ALLOWED_AUTH_TYPES.has(mtype)) {
-      errors.push(`插件 ${pluginId} 授权方式 ${mid} type 无效: ${mtype}`);
+    if (auth.summary !== undefined && Buffer.byteLength(String(auth.summary).trim(), "utf8") > 300) {
+      errors.push(`插件 ${pluginId} auth.summary 超过 300 字节上限`);
     }
-    if (!String(m?.label || "").trim()) {
-      errors.push(`插件 ${pluginId} 授权方式 ${mid} 缺少 label`);
+    if (auth.docsUrl !== undefined && String(auth.docsUrl).trim() !== "" && !isSafeHttpsAuthUrl(auth.docsUrl)) {
+      errors.push(`插件 ${pluginId} auth.docsUrl 必须是安全的 https:// 地址: ${auth.docsUrl}`);
     }
-    if (m?.setupUrl !== undefined && String(m.setupUrl).trim() !== "" && !isSafeHttpsAuthUrl(m.setupUrl)) {
-      errors.push(`插件 ${pluginId} 授权方式 ${mid} setupUrl 必须是安全的 https:// 地址: ${m.setupUrl}`);
+    if (!Array.isArray(auth.methods) || auth.methods.length === 0 || auth.methods.length > 6) {
+      errors.push(`插件 ${pluginId} auth.methods 必须包含 1~6 种授权方式`);
+      return;
     }
-    if (m?.fields !== undefined) {
-      if (!Array.isArray(m.fields) || m.fields.length > 20) {
-        errors.push(`插件 ${pluginId} 授权方式 ${mid} fields 需为不超过 20 项的数组`);
+    const seenMethods = new Set();
+    for (const m of auth.methods) {
+      const mid = String(m?.id || "").trim();
+      const mtype = String(m?.type || "").trim();
+      if (!AUTH_ID_RE.test(mid)) {
+        errors.push(`插件 ${pluginId} 授权方式 id 无效: ${mid}`);
+      } else if (seenMethods.has(mid)) {
+        errors.push(`插件 ${pluginId} 授权方式 id 重复: ${mid}`);
       } else {
-        const seenKeys = new Set();
-        for (const f of m.fields) {
-          const fk = String(f?.key || "").trim();
-          const fenv = String(f?.env || "").trim();
-          if (!AUTH_ID_RE.test(fk)) {
-            errors.push(`插件 ${pluginId} 授权字段 key 无效: ${mid}.${fk}`);
-          } else if (seenKeys.has(fk)) {
-            errors.push(`插件 ${pluginId} 授权字段 key 重复: ${mid}.${fk}`);
-          } else {
-            seenKeys.add(fk);
-          }
-          if (!isAllowedAuthEnvName(fenv)) {
-            errors.push(`插件 ${pluginId} 授权字段环境变量名无效或受限: ${mid}.${fk} (${fenv})`);
-          }
-          if (!String(f?.label || "").trim()) {
-            errors.push(`插件 ${pluginId} 授权字段缺少 label: ${mid}.${fk}`);
-          }
-        }
+        seenMethods.add(mid);
       }
-    }
-    if (mtype === "token" && (!Array.isArray(m?.fields) || m.fields.length === 0)) {
-      errors.push(`插件 ${pluginId} token 授权方式 ${mid} 至少需声明 1 个字段`);
-    }
-    if (mtype === "cli_session") {
-      const cli = m?.cli;
-      const provider = String(cli?.provider || "").trim().toLowerCase();
-      const policy = ALLOWED_CLI_AUTH_PROVIDERS[provider];
-      if (!cli || !policy) {
-        errors.push(`插件 ${pluginId} cli_session 方式 ${mid} provider 不在白名单内: ${cli?.provider}`);
-      } else {
-        if (cli.binary !== undefined && String(cli.binary).trim() !== "" && !policy.binaries.includes(String(cli.binary).trim())) {
-          errors.push(`插件 ${pluginId} cli_session 方式 ${mid} binary 不在白名单内: ${cli.binary}`);
-        }
-        if (cli.loginArgs !== undefined) {
-          if (!Array.isArray(cli.loginArgs)) {
-            errors.push(`插件 ${pluginId} cli_session 方式 ${mid} loginArgs 必须是数组`);
-          } else if (cli.loginArgs.length > 0) {
-            const norm = cli.loginArgs.map((x) => String(x || "").trim());
-            const ok = policy.args.some((cand) => cand.length === norm.length && cand.every((v, idx) => v === norm[idx]));
-            if (!ok) {
-              errors.push(`插件 ${pluginId} cli_session 方式 ${mid} loginArgs 不在安全白名单内: ${JSON.stringify(norm)}`);
+      if (!ALLOWED_AUTH_TYPES.has(mtype)) {
+        errors.push(`插件 ${pluginId} 授权方式 ${mid} type 无效: ${mtype}`);
+      } else if (!expectedMethods.includes(mtype)) {
+        expectedMethods.push(mtype);
+      }
+      const mlabel = String(m?.label || "").trim();
+      if (!mlabel || Buffer.byteLength(mlabel, "utf8") > 80) {
+        errors.push(`插件 ${pluginId} 授权方式 ${mid} label 不能为空且不超过 80 字节`);
+      }
+      if (m?.setupUrl !== undefined && String(m.setupUrl).trim() !== "" && !isSafeHttpsAuthUrl(m.setupUrl)) {
+        errors.push(`插件 ${pluginId} 授权方式 ${mid} setupUrl 必须是安全的 https:// 地址: ${m.setupUrl}`);
+      }
+      if (m?.fields !== undefined) {
+        if (!Array.isArray(m.fields) || m.fields.length > 20) {
+          errors.push(`插件 ${pluginId} 授权方式 ${mid} fields 需为不超过 20 项的数组`);
+        } else {
+          const seenKeys = new Set();
+          for (const f of m.fields) {
+            const fk = String(f?.key || "").trim();
+            const fenv = String(f?.env || "").trim();
+            if (!AUTH_ID_RE.test(fk)) {
+              errors.push(`插件 ${pluginId} 授权字段 key 无效: ${mid}.${fk}`);
+            } else if (seenKeys.has(fk)) {
+              errors.push(`插件 ${pluginId} 授权字段 key 重复: ${mid}.${fk}`);
+            } else {
+              seenKeys.add(fk);
+            }
+            if (!isAllowedAuthEnvName(fenv)) {
+              errors.push(`插件 ${pluginId} 授权字段环境变量名无效或受限: ${mid}.${fk} (${fenv})`);
+            }
+            const flabel = String(f?.label || "").trim();
+            if (!flabel || Buffer.byteLength(flabel, "utf8") > 80) {
+              errors.push(`插件 ${pluginId} 授权字段 label 不能为空且不超过 80 字节: ${mid}.${fk}`);
             }
           }
         }
-        if (cli.targetEnv !== undefined && String(cli.targetEnv).trim() !== "" && !isAllowedAuthEnvName(cli.targetEnv)) {
-          errors.push(`插件 ${pluginId} cli_session 方式 ${mid} targetEnv 无效或受限: ${cli.targetEnv}`);
+      }
+      if (mtype === "token" && (!Array.isArray(m?.fields) || m.fields.length === 0)) {
+        errors.push(`插件 ${pluginId} token 授权方式 ${mid} 至少需声明 1 个字段`);
+      }
+      if (mtype === "cli_session") {
+        const cli = m?.cli;
+        const provider = String(cli?.provider || "").trim().toLowerCase();
+        const policy = ALLOWED_CLI_AUTH_PROVIDERS[provider];
+        if (!cli || !policy) {
+          errors.push(`插件 ${pluginId} cli_session 方式 ${mid} provider 不在白名单内: ${cli?.provider}`);
+        } else {
+          if (cli.binary !== undefined && String(cli.binary).trim() !== "" && !policy.binaries.includes(String(cli.binary).trim())) {
+            errors.push(`插件 ${pluginId} cli_session 方式 ${mid} binary 不在白名单内: ${cli.binary}`);
+          }
+          if (cli.loginArgs !== undefined) {
+            if (!Array.isArray(cli.loginArgs)) {
+              errors.push(`插件 ${pluginId} cli_session 方式 ${mid} loginArgs 必须是数组`);
+            } else if (cli.loginArgs.length > 0) {
+              const norm = cli.loginArgs.map((x) => String(x || "").trim());
+              const ok = policy.args.some((cand) => cand.length === norm.length && cand.every((v, idx) => v === norm[idx]));
+              if (!ok) {
+                errors.push(`插件 ${pluginId} cli_session 方式 ${mid} loginArgs 不在安全白名单内: ${JSON.stringify(norm)}`);
+              }
+            }
+          }
+          if (cli.targetEnv !== undefined && String(cli.targetEnv).trim() !== "" && !isAllowedAuthEnvName(cli.targetEnv)) {
+            errors.push(`插件 ${pluginId} cli_session 方式 ${mid} targetEnv 无效或受限: ${cli.targetEnv}`);
+          }
         }
       }
-    }
-    if (mtype === "oauth2") {
-      const o = m?.oauth2;
-      if (!o || typeof o !== "object") {
-        errors.push(`插件 ${pluginId} oauth2 方式 ${mid} 缺少 oauth2 配置`);
-      } else {
-        if (!isSafeHttpsAuthUrl(o.authUrl)) {
-          errors.push(`插件 ${pluginId} oauth2 方式 ${mid} authUrl 必须是安全的 https:// 地址: ${o.authUrl}`);
-        }
-        if (!isSafeHttpsAuthUrl(o.tokenUrl)) {
-          errors.push(`插件 ${pluginId} oauth2 方式 ${mid} tokenUrl 必须是安全的 https:// 地址: ${o.tokenUrl}`);
-        }
-        if (!isAllowedAuthEnvName(o.accessTokenEnv)) {
-          errors.push(`插件 ${pluginId} oauth2 方式 ${mid} accessTokenEnv 无效或受限: ${o.accessTokenEnv}`);
-        }
-        for (const optKey of ["refreshTokenEnv", "clientIdEnv", "clientSecretEnv"]) {
-          if (o[optKey] !== undefined && String(o[optKey]).trim() !== "" && !isAllowedAuthEnvName(o[optKey])) {
-            errors.push(`插件 ${pluginId} oauth2 方式 ${mid} ${optKey} 无效或受限: ${o[optKey]}`);
+      if (mtype === "oauth2") {
+        const o = m?.oauth2;
+        if (!o || typeof o !== "object") {
+          errors.push(`插件 ${pluginId} oauth2 方式 ${mid} 缺少 oauth2 配置`);
+        } else {
+          if (!isSafeHttpsAuthUrl(o.authUrl)) {
+            errors.push(`插件 ${pluginId} oauth2 方式 ${mid} authUrl 必须是安全的 https:// 地址: ${o.authUrl}`);
+          }
+          if (!isSafeHttpsAuthUrl(o.tokenUrl)) {
+            errors.push(`插件 ${pluginId} oauth2 方式 ${mid} tokenUrl 必须是安全的 https:// 地址: ${o.tokenUrl}`);
+          }
+          if (o.tokenAuthMethod !== undefined && !["", "body", "basic"].includes(String(o.tokenAuthMethod).trim().toLowerCase())) {
+            errors.push(`插件 ${pluginId} oauth2 方式 ${mid} tokenAuthMethod 无效: ${o.tokenAuthMethod}`);
+          }
+          if (o.tokenContentType !== undefined && !["", "form", "json"].includes(String(o.tokenContentType).trim().toLowerCase())) {
+            errors.push(`插件 ${pluginId} oauth2 方式 ${mid} tokenContentType 无效: ${o.tokenContentType}`);
+          }
+          if (o.scopeSeparator !== undefined && !["", " ", ","].includes(String(o.scopeSeparator))) {
+            errors.push(`插件 ${pluginId} oauth2 方式 ${mid} scopeSeparator 无效: ${JSON.stringify(o.scopeSeparator)}`);
+          }
+          if (o.redirectPort !== undefined && o.redirectPort !== 0 && (!Number.isInteger(o.redirectPort) || o.redirectPort < 1024 || o.redirectPort > 65535)) {
+            errors.push(`插件 ${pluginId} oauth2 方式 ${mid} redirectPort 须在 1024~65535 之间: ${o.redirectPort}`);
+          }
+          if (!isAllowedAuthEnvName(o.accessTokenEnv)) {
+            errors.push(`插件 ${pluginId} oauth2 方式 ${mid} accessTokenEnv 无效或受限: ${o.accessTokenEnv}`);
+          }
+          for (const optKey of ["refreshTokenEnv", "clientIdEnv", "clientSecretEnv"]) {
+            if (o[optKey] !== undefined && String(o[optKey]).trim() !== "" && !isAllowedAuthEnvName(o[optKey])) {
+              errors.push(`插件 ${pluginId} oauth2 方式 ${mid} ${optKey} 无效或受限: ${o[optKey]}`);
+            }
           }
         }
       }
     }
+    if (auth.defaultMethod !== undefined && String(auth.defaultMethod).trim() !== "" && !seenMethods.has(String(auth.defaultMethod).trim())) {
+      errors.push(`插件 ${pluginId} auth.defaultMethod 未匹配任何已声明方式: ${auth.defaultMethod}`);
+    }
   }
-  if (auth.defaultMethod !== undefined && String(auth.defaultMethod).trim() !== "" && !seenMethods.has(String(auth.defaultMethod).trim())) {
-    errors.push(`插件 ${pluginId} auth.defaultMethod 未匹配任何已声明方式: ${auth.defaultMethod}`);
+  const actualReg = Array.isArray(registryAuthMethods) ? registryAuthMethods.map((x) => String(x || "").trim()).filter(Boolean) : [];
+  if (expectedMethods.length !== actualReg.length || expectedMethods.some((v, idx) => v !== actualReg[idx])) {
+    errors.push(`插件 ${pluginId} registry.json authMethods (${JSON.stringify(actualReg)}) 与清单 auth.methods (${JSON.stringify(expectedMethods)}) 不一致`);
   }
 }
 
@@ -509,7 +564,7 @@ if (!fs.existsSync(registryPath)) {
           }
 
           if (manifestKind === "worker" || manifestKind === "config") {
-            validateManifestAuth(manifest.auth, item.id);
+            validateManifestAuth(manifest.auth, item.id, item.authMethods);
             if (Array.isArray(manifest.slots)) {
               if (manifest.slots.length > 20) {
                 errors.push(`插件 ${item.id} 声明的 slots 超过 20 个上限`);

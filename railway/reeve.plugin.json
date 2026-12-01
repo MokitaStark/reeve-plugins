@@ -28,7 +28,8 @@
           "provider": "railway",
           "binary": "railway",
           "loginArgs": [
-            "login"
+            "login",
+            "--browserless"
           ],
           "targetEnv": "RAILWAY_TOKEN",
           "installHint": "npm i -g @railway/cli"

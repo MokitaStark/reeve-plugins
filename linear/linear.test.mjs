@@ -165,6 +165,35 @@ describe('Reeve Linear 研发协同连接器', () => {
     if (auth.defaultMethod) {
       expect(ids.has(auth.defaultMethod)).toBe(true);
     }
+    expect(auth.defaultMethod).toBe('api-token');
+    const oauth = auth.methods.find((m) => m.id === 'oauth2');
+    expect(oauth.oauth2.tokenAuthMethod).toBe('body');
+    expect(oauth.oauth2.tokenContentType).toBe('form');
+    expect(oauth.oauth2.redirectPort).toBe(43825);
+  });
+
+  it('lin_api_ 前缀保持裸 Authorization，OAuth 令牌自动附带 Bearer 前缀', async () => {
+    const authHeaders = [];
+    const srv = http.createServer((req, res) => {
+      authHeaders.push(req.headers.authorization || '');
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ data: { teams: { nodes: [] } } }));
+    });
+    const apiUrl = await new Promise((resolve) => {
+      srv.listen(0, '127.0.0.1', () => {
+        servers.push(srv);
+        resolve(`http://127.0.0.1:${srv.address().port}`);
+      });
+    });
+
+    process.env.LINEAR_API_URL = apiUrl;
+    process.env.LINEAR_API_KEY = 'lin_api_personal_key';
+    await tools.list_teams({});
+    expect(authHeaders[0]).toBe('lin_api_personal_key');
+
+    process.env.LINEAR_API_KEY = 'linear_oauth_access_token_xyz';
+    await tools.list_teams({});
+    expect(authHeaders[1]).toBe('Bearer linear_oauth_access_token_xyz');
   });
 });
 

@@ -391,6 +391,8 @@ describe('Reeve 阿里云 ACS3 诊断连接器', () => {
     if (auth.defaultMethod) {
       expect(ids.has(auth.defaultMethod)).toBe(true);
     }
+    const tok = auth.methods.find((m) => m.id === 'api-token');
+    expect(tok.fields.some((f) => f.env === 'ALIBABA_CLOUD_ACCOUNT_ID')).toBe(true);
   });
 });
 

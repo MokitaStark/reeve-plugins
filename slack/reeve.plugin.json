@@ -14,15 +14,15 @@
     "network:slack"
   ],
   "auth": {
-    "summary": "支持 Slack OAuth 2.0 浏览器授权，或加密托管 Slack Bot User OAuth Token",
+    "summary": "加密托管 Slack Bot User OAuth Token，或通过 Slack App OAuth 2.0 完成浏览器授权",
     "docsUrl": "https://api.slack.com/authentication/oauth-v2",
-    "defaultMethod": "oauth2",
+    "defaultMethod": "api-token",
     "methods": [
       {
         "id": "oauth2",
         "type": "oauth2",
         "label": "Slack OAuth 2.0 授权",
-        "description": "使用 Slack App 通过浏览器完成 OAuth v2 授权并自动托管 Bot 令牌",
+        "description": "使用 Slack App 完成 OAuth v2 授权（回调地址 http://127.0.0.1:43825/callback）并自动托管 Bot 令牌",
         "setupUrl": "https://api.slack.com/apps",
         "setupLabel": "前往 Slack 管理应用",
         "oauth2": {
@@ -31,6 +31,8 @@
           "scopes": [
             "channels:read",
             "channels:history",
+            "groups:read",
+            "groups:history",
             "chat:write",
             "users:read"
           ],
@@ -39,7 +41,9 @@
           "clientIdEnv": "SLACK_OAUTH_CLIENT_ID",
           "clientSecretEnv": "SLACK_OAUTH_CLIENT_SECRET",
           "accessTokenEnv": "SLACK_BOT_TOKEN",
-          "refreshTokenEnv": "SLACK_REFRESH_TOKEN"
+          "refreshTokenEnv": "SLACK_REFRESH_TOKEN",
+          "scopeSeparator": ",",
+          "redirectPort": 43825
         }
       },
       {
@@ -55,7 +59,7 @@
             "env": "SLACK_BOT_TOKEN",
             "label": "Slack Bot Token",
             "placeholder": "xoxb-xxxxxxxxxxxx",
-            "help": "建议按需授予 channels:read / channels:history / chat:write 最小权限",
+            "help": "建议按需授予 channels:read / channels:history / groups:read / groups:history / chat:write 最小权限",
             "secret": true,
             "required": true
           }

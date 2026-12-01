@@ -223,8 +223,8 @@ async function resolveScope(args = {}, ctx = {}) {
   const projectId = String(args.projectId || local?.projectId || '').trim();
   const teamId = String(
     args.teamId ||
-      process.env.VERCEL_ORG_ID ||
       process.env.VERCEL_TEAM_ID ||
+      process.env.VERCEL_ORG_ID ||
       (local?.orgId?.startsWith('team_') ? local.orgId : '') ||
       '',
   ).trim();

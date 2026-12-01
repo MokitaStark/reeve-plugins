@@ -293,6 +293,21 @@ describe('Reeve GitHub / GitLab 协同插件', () => {
     if (auth.defaultMethod) {
       expect(ids.has(auth.defaultMethod)).toBe(true);
     }
+    const gh = auth.methods.find((m) => m.id === 'gh');
+    expect(gh.cli.loginArgs).toEqual([
+      'auth',
+      'login',
+      '--web',
+      '--hostname',
+      'github.com',
+      '--git-protocol',
+      'https',
+      '--skip-ssh-key',
+    ]);
+    const oauth = auth.methods.find((m) => m.id === 'oauth2');
+    expect(oauth.oauth2.redirectPort).toBe(43825);
+    const tok = auth.methods.find((m) => m.id === 'api-token');
+    expect(tok.fields.some((f) => f.env === 'GITLAB_API_BASE_URL')).toBe(true);
   });
 });
 
