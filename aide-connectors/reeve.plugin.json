@@ -1,0 +1,204 @@
+{
+  "manifestVersion": 1,
+  "contractVersion": 1,
+  "id": "aide-connectors",
+  "name": "Aide 个人连接器",
+  "version": "1.0.0",
+  "description": "面向 Cloud Aide 的个人外部信息流连接器：支持 RSS/Atom 订阅解析、iCalendar (.ics) 日历日程提取、Telegram 机器人消息发送，以及 GitHub/CI、Slack、飞书、邮件与通用 Webhook 签名校验。",
+  "kind": "worker",
+  "engines": {
+    "reeve": ">=0.1.050"
+  },
+  "entry": "index.mjs",
+  "icon": "icon.svg",
+  "permissions": [
+    "network:rss",
+    "network:calendar",
+    "network:telegram"
+  ],
+  "auth": {
+    "summary": "可选加密托管 Telegram Bot Token，用于向个人或群聊主动推送 Aide 提醒与每日简报",
+    "docsUrl": "https://core.telegram.org/bots#how-do-i-create-a-bot",
+    "defaultMethod": "telegram-bot-token",
+    "methods": [
+      {
+        "id": "telegram-bot-token",
+        "type": "token",
+        "label": "Telegram Bot Token",
+        "description": "填写通过 BotFather 创建的 Telegram Bot Token，由 Reeve 加密托管，仅在调用 telegram_send_message 时注入",
+        "setupUrl": "https://t.me/BotFather",
+        "setupLabel": "前往 BotFather 获取 Token",
+        "fields": [
+          {
+            "key": "telegram_bot_token",
+            "env": "TELEGRAM_BOT_TOKEN",
+            "label": "Telegram Bot Token",
+            "placeholder": "123456789:AAxxxxxxxxxxxxxxxxxxxxxxxx",
+            "help": "可选：未配置时仍可正常使用 RSS/Atom、ICS 日历与 Webhook 验签工具",
+            "secret": true,
+            "required": true
+          }
+        ]
+      }
+    ]
+  },
+  "configSchema": {
+    "summary": "配置默认的 RSS/Atom 订阅源与 iCalendar (.ics) 日历链接，便于 Aide 一键巡检外部信息流",
+    "fields": [
+      {
+        "key": "defaultRssUrl",
+        "env": "DEFAULT_RSS_URL",
+        "label": "默认 RSS 订阅地址",
+        "description": "可选：默认拉取的 RSS 2.0 / Atom 1.0 订阅 URL",
+        "type": "string",
+        "placeholder": "https://example.com/feed.xml"
+      },
+      {
+        "key": "defaultIcsUrl",
+        "env": "DEFAULT_ICS_URL",
+        "label": "默认日历 ICS 订阅地址",
+        "description": "可选：默认拉取的公开或私有 iCalendar (.ics) 日程链接",
+        "type": "string",
+        "placeholder": "https://calendar.example.com/basic.ics"
+      }
+    ]
+  },
+  "tools": [
+    {
+      "name": "parse_rss",
+      "description": "解析 RSS 2.0 或 Atom 1.0 订阅内容（可直接传入 xml 文本，或传入 https url 拉取解析）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "xml": {
+            "type": "string",
+            "description": "可选：待解析的 RSS/Atom XML 原文。"
+          },
+          "url": {
+            "type": "string",
+            "description": "可选：待拉取的 HTTPS RSS/Atom 订阅地址。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回条目数上限，默认 10。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parse_calendar_ics",
+      "description": "解析 RFC 5545 iCalendar (.ics) 日历事件列表（支持直接传 ics 文本或拉取 https 订阅地址）。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ics": {
+            "type": "string",
+            "description": "可选：iCalendar (.ics) 原文。"
+          },
+          "url": {
+            "type": "string",
+            "description": "可选：待拉取的 HTTPS .ics 日历地址。"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "返回日程数上限，默认 20。"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "telegram_send_message",
+      "description": "通过 Telegram Bot API 向指定会话发送 Aide 通知或简报摘要。",
+      "readOnly": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "chatId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "目标 Telegram chat_id 或频道用户名。"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "要发送的消息正文。"
+          },
+          "parseMode": {
+            "type": "string",
+            "enum": [
+              "Markdown",
+              "MarkdownV2",
+              "HTML"
+            ],
+            "description": "可选消息排版模式。"
+          }
+        },
+        "required": [
+          "chatId",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "verify_webhook_signature",
+      "description": "校验 GitHub (X-Hub-Signature-256)、Slack (v0) 或通用 Reeve (sha256) Webhook 签名是否合法。",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "github",
+              "slack",
+              "reeve"
+            ],
+            "description": "Webhook 来源平台。"
+          },
+          "secret": {
+            "type": "string",
+            "minLength": 1,
+            "description": "签名密钥。"
+          },
+          "payload": {
+            "type": "string",
+            "description": "原始请求体字符串。"
+          },
+          "signature": {
+            "type": "string",
+            "minLength": 1,
+            "description": "请求头中的签名值。"
+          },
+          "timestamp": {
+            "type": "string",
+            "description": "Slack 验签所需的 X-Slack-Request-Timestamp。"
+          }
+        },
+        "required": [
+          "provider",
+          "secret",
+          "payload",
+          "signature"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "slots": [
+    {
+      "id": "aide-connectors-hub",
+      "slot": "right_panel",
+      "title": "Aide 个人连接器",
+      "description": "快速查看邮件、日历、RSS、IM 机器人与 GitHub/CI Webhook 触发器状态与接入指南。"
+    }
+  ]
+}

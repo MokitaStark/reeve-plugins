@@ -2645,6 +2645,40 @@
       "featured": false,
       "sha256": "aa6a6578a8aaaabc2b98d50af717f6c443b1fea743dec2d7ce0e51f75eacf19f",
       "permissionRisk": "low"
+    },
+    {
+      "id": "aide-connectors",
+      "name": "Aide 个人连接器",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.050",
+      "description": "面向 Cloud Aide 的个人外部信息流连接器：支持 RSS/Atom 订阅解析、iCalendar (.ics) 日历日程提取、Telegram 机器人消息发送，以及 GitHub/CI、Slack、飞书、邮件与通用 Webhook 签名校验。",
+      "category": "消息通知",
+      "tags": [
+        "aide",
+        "rss",
+        "calendar",
+        "ics",
+        "telegram",
+        "webhook",
+        "email"
+      ],
+      "author": "Reeve Official",
+      "kind": "worker",
+      "path": "./aide-connectors",
+      "permissions": [
+        "network:rss",
+        "network:calendar",
+        "network:telegram"
+      ],
+      "skillsCount": 0,
+      "slotsCount": 1,
+      "authMethods": [
+        "token"
+      ],
+      "updatedAt": "2026-12-06",
+      "featured": true,
+      "sha256": "9ba33ae884483218df591eca93fa3d2500ad37859f7ef4977b4beb0315995f70",
+      "permissionRisk": "medium"
     }
   ]
 }
