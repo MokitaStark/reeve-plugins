@@ -5,6 +5,12 @@
   "name": "数据库迁移安全审计",
   "version": "1.0.0",
   "description": "100% 只读零外部依赖的本地数据库迁移审计插件：自动识别 Prisma / Drizzle / Goose / Flyway / Alembic / TypeORM / Knex / SQL 迁移目录，检测高危锁表与破坏性 DDL、版本序号冲突及回滚脚本覆盖率。",
+  "locales": {
+    "en": {
+      "title": "DB Migration Safety Audit",
+      "description": "100% read-only, zero-dependency local database migration auditor: detects Prisma, Drizzle, Goose, Flyway, Alembic, TypeORM, Knex, and raw SQL migrations to flag table-locking or destructive DDL, version collisions, and rollback coverage."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

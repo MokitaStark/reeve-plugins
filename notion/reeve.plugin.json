@@ -4,6 +4,12 @@
   "name": "Notion 知识库连接",
   "version": "1.1.0",
   "description": "接入 Notion REST API，提供页面与数据库搜索、页面正文 Markdown 提取、数据库查询与段落追加能力。",
+  "locales": {
+    "en": {
+      "title": "Notion Knowledge Base",
+      "description": "Connect to the Notion REST API to search pages and databases, extract page body as Markdown, query databases, and append content blocks."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

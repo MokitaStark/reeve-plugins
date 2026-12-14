@@ -4,6 +4,12 @@
   "name": "ArgoCD GitOps 交付诊断",
   "version": "1.0.0",
   "description": "接入 ArgoCD REST API（Bearer Token），提供 Applications 健康与同步状态巡检、资源树与 Live/Target Diff 漂移分析（Secret 自动脱敏）、同步历史与操作日志追溯以及受控触发 Refresh / Sync 能力。",
+  "locales": {
+    "en": {
+      "title": "ArgoCD GitOps",
+      "description": "Connect to the ArgoCD REST API (Bearer Token) to inspect Application health and sync status, analyze resource trees and Live/Target Diffs (Secrets redacted), trace sync history, and trigger controlled Refresh or Sync."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

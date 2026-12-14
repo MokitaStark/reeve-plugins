@@ -4,6 +4,12 @@
   "name": "Slack 消息协同",
   "version": "1.1.0",
   "description": "接入 Slack Web API，提供频道列表查询、历史消息读取与消息/线程回复发送能力。",
+  "locales": {
+    "en": {
+      "title": "Slack Messaging",
+      "description": "Connect to the Slack Web API to list channels, read conversation history, and post messages or thread replies."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

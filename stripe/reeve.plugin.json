@@ -4,6 +4,12 @@
   "name": "Stripe 支付调试",
   "version": "1.1.0",
   "description": "接入 Stripe REST API，提供最近事件流、PaymentIntents、订阅状态与 Webhook 端点只读排查，以及受控退款能力。",
+  "locales": {
+    "en": {
+      "title": "Stripe Payments",
+      "description": "Connect to the Stripe REST API for read-only inspection of recent events, PaymentIntents, subscription statuses, and webhook endpoints, plus controlled refunds."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

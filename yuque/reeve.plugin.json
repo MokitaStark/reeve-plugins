@@ -4,6 +4,12 @@
   "name": "语雀知识库连接",
   "version": "1.1.0",
   "description": "接入语雀 OpenAPI v2（支持 yuque.com 与企业私有空间），提供个人与团队知识库浏览、文档目录、全文检索、Markdown 正文读取及新建/更新发布能力。",
+  "locales": {
+    "en": {
+      "title": "Yuque Knowledge Base",
+      "description": "Connect to Yuque OpenAPI v2 (yuque.com and private enterprise spaces) to browse personal/team repos, inspect doc trees, run full-text search, read Markdown bodies, and create, update, or publish docs."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

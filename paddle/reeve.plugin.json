@@ -4,6 +4,12 @@
   "name": "Paddle Billing 支付与订阅",
   "version": "1.0.0",
   "description": "接入 Paddle Billing API v2（支持 Sandbox 与 Live 环境自动切换），提供商品与价格、客户、订阅、交易账单及 Notification 投递日志只读排查能力。",
+  "locales": {
+    "en": {
+      "title": "Paddle Billing",
+      "description": "Connect to Paddle Billing API v2 (with automatic Sandbox/Live switching) for read-only diagnostics across products, prices, customers, subscriptions, transactions, and notification delivery logs."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

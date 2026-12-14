@@ -4,6 +4,12 @@
   "name": "OpenAPI 契约治理",
   "version": "1.0.0",
   "description": "零外部依赖纯本地 OpenAPI 3.x / Swagger 2.0 规范治理插件（原生支持 JSON 与内建 YAML 解析）：提供规范结构与 $ref 校验、端点检索、两版本 Breaking Change 破坏性变更检测以及鉴权与文档覆盖率体检。",
+  "locales": {
+    "en": {
+      "title": "OpenAPI Governance",
+      "description": "Zero-dependency local OpenAPI 3.x / Swagger 2.0 linter (supporting JSON and built-in YAML parsing): validates structure and $ref links, searches endpoints, detects breaking changes across versions, and scores auth/doc coverage."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

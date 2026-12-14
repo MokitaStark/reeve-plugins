@@ -4,6 +4,12 @@
   "name": "RabbitMQ 队列诊断",
   "version": "1.0.0",
   "description": "接入 RabbitMQ Management HTTP API，提供集群节点与内存/磁盘告警巡检、Queues 积压与死信排查、Exchanges/Bindings 路由拓扑、Connections 阻塞诊断、只读 Peek 消息采样及受控 Purge 清空能力。",
+  "locales": {
+    "en": {
+      "title": "RabbitMQ Diagnostics",
+      "description": "Connect to the RabbitMQ Management HTTP API to inspect cluster nodes and memory/disk alarms, queue backlogs and dead-letter queues, Exchange/Binding routing topologies, blocked connections, read-only message peeks, and controlled queue purges."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

@@ -4,6 +4,12 @@
   "name": "Auth0 身份治理连接",
   "version": "1.0.0",
   "description": "接入 Auth0 Management API v2（支持直接令牌与 M2M Client Credentials 自动换取内存缓存），提供只读用户检索、角色与权限审计、应用 Clients 脱敏列表及 Tenant 认证日志异常登录排查。",
+  "locales": {
+    "en": {
+      "title": "Auth0 Identity Governance",
+      "description": "Connect to Auth0 Management API v2 (supporting direct tokens or M2M Client Credentials with in-memory caching) for read-only user search, role and permission audits, redacted client listings, and tenant auth anomaly log checks."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

@@ -4,6 +4,12 @@
   "name": "AWS 云诊断连接",
   "version": "1.0.0",
   "description": "零依赖原生 AWS SigV4 签名实现，提供 STS 身份自检、Lambda 函数列表与脱敏配置查看、CloudWatch Logs 日志组与关键词过滤检索、ECS 集群/服务概览及 EC2 实例状态诊断能力。",
+  "locales": {
+    "en": {
+      "title": "AWS Cloud Diagnostics",
+      "description": "Zero-dependency native AWS SigV4 implementation for STS identity verification, Lambda function listing and redacted config inspection, CloudWatch Logs filtering, ECS cluster/service overviews, and EC2 instance status diagnostics."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

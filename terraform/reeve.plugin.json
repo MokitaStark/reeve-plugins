@@ -4,6 +4,12 @@
   "name": "Terraform / OpenTofu IaC 审计",
   "version": "1.0.0",
   "description": "封装本机 terraform / tofu CLI 并内置零依赖本地 .tf / .tfvars 静态扫描器（自动脱敏敏感变量），提供工作区与版本检查、State 资源清单、只读 validate 与 plan 漂移检测以及 Provider/模块依赖审计。",
+  "locales": {
+    "en": {
+      "title": "Terraform / OpenTofu IaC",
+      "description": "Wraps local terraform / tofu CLI with a built-in zero-dependency .tf/.tfvars static scanner (redacting sensitive variables) for workspace/version checks, State resource lists, read-only validate/plan drift detection, and provider/module audits."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

@@ -4,6 +4,12 @@
   "name": "gRPC 与 Protobuf 契约治理",
   "version": "1.0.0",
   "description": "零外部依赖纯本地 .proto（proto2/proto3）解析、Service/RPC/Message/Enum 清单提取、向后兼容性 Breaking Change 检测，以及可选本机 grpcurl（execFile）只读反射探测插件。",
+  "locales": {
+    "en": {
+      "title": "gRPC & Protobuf Governance",
+      "description": "Zero-dependency local .proto (proto2/proto3) parser for Service/RPC/Message/Enum extraction, backward-compatibility breaking-change checks, and optional local grpcurl (execFile) read-only server reflection."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

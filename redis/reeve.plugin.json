@@ -4,6 +4,12 @@
   "name": "Redis 缓存连接",
   "version": "1.1.0",
   "description": "零依赖原生 RESP2 协议 Redis 连接器（支持 redis:// 与 rediss://），提供服务状态探测、安全 SCAN 键扫描、多类型键值读取（敏感字段脱敏）与受控键删除能力。",
+  "locales": {
+    "en": {
+      "title": "Redis Cache",
+      "description": "Zero-dependency native RESP2 Redis connector (redis:// and rediss://) offering server diagnostics, non-blocking SCAN key inspection, multi-type value reads with secret redaction, and controlled key deletion."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

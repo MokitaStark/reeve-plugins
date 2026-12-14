@@ -4,6 +4,12 @@
   "name": "Design Engineer Kit（设计工程规范套件）",
   "version": "1.0.0",
   "description": "面向 AI 设计工程师的零开销纯声明式规范与 Skills 套件：内置 Design DNA 初始化、UI 质感打磨、WCAG 无障碍修复与多视角 UX 启发式评审 4 套 Skills，并提供输入框快捷条与新对话引导卡片。",
+  "locales": {
+    "en": {
+      "title": "Design Engineer Kit",
+      "description": "Zero-overhead declarative specification and Skills kit for AI design engineers, bundling 4 Skills (Design DNA bootstrap, UI craft polish, WCAG A11y fix, and UX persona critique) plus composer dock shortcuts and starter cards."
+    }
+  },
   "kind": "config",
   "engines": {
     "reeve": ">=0.1.020"

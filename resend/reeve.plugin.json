@@ -4,6 +4,12 @@
   "name": "Resend 邮件与域名诊断",
   "version": "1.0.0",
   "description": "接入 Resend REST API，提供发信域名与 DKIM/SPF/DMARC 记录验证诊断、发信历史与退信/投递事件查询、API Keys 脱敏元信息，以及受控发送测试或通知邮件能力。",
+  "locales": {
+    "en": {
+      "title": "Resend Email & DNS",
+      "description": "Connect to the Resend REST API to verify sending domains and DKIM/SPF/DMARC records, inspect email history and bounce/delivery events, view redacted API key metadata, and send controlled test or notification emails."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

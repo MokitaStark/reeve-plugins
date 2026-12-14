@@ -4,6 +4,12 @@
   "name": "Google Cloud（GCP）诊断",
   "version": "1.0.0",
   "description": "支持 GCP REST API（Bearer / Access Token）与本机 gcloud CLI（execFile 安全调用）双路径，提供项目与身份自检、Cloud Run 服务与修订版排查、Cloud Logging 日志过滤检索、GKE 集群与 Compute Engine 实例概览能力。",
+  "locales": {
+    "en": {
+      "title": "Google Cloud (GCP)",
+      "description": "Dual-path GCP REST API (Bearer / Access Token) and local gcloud CLI (safe execFile) integration for project/identity checks, Cloud Run services and revisions, Cloud Logging search, and GKE/Compute Engine overviews."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

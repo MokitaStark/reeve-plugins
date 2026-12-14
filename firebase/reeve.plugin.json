@@ -4,6 +4,12 @@
   "name": "Firebase 移动与后端连接",
   "version": "1.0.0",
   "description": "自动识别本地 firebase.json 与 .firebaserc（经 lstat/realpath 防符号链接越界），零依赖接入 Firebase REST API，提供项目与本地配置自检、Firestore 只读文档/集合查询、Hosting 站点与发布版本查询、Remote Config 模板拉取以及 Auth 用户概览能力。",
+  "locales": {
+    "en": {
+      "title": "Firebase Mobile & Backend",
+      "description": "Auto-detect local firebase.json and .firebaserc (with lstat/realpath symlink guards) and connect zero-dependency to Firebase REST APIs for project/config checks, read-only Firestore queries, Hosting sites/releases, Remote Config templates, and Auth user overviews."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

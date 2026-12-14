@@ -4,6 +4,12 @@
   "name": "MongoDB 连接",
   "version": "1.0.0",
   "description": "支持 MongoDB Atlas Admin/Data API 与本地 mongosh CLI（execFile 安全调用，无 CLI 自动降级），提供集群/库/集合自省、受控只读 find 与 aggregate 管道查询（严禁 $out/$merge/$where/$function）及索引与慢查询诊断。",
+  "locales": {
+    "en": {
+      "title": "MongoDB",
+      "description": "Supports MongoDB Atlas Admin/Data API and local mongosh CLI (safe execFile with automatic fallback) for cluster/database/collection introspection, controlled read-only find and aggregate queries (blocking $out/$merge/$where/$function), and index/slow-query diagnostics."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

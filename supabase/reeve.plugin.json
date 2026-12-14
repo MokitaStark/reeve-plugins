@@ -4,6 +4,12 @@
   "name": "Supabase 连接",
   "version": "1.2.0",
   "description": "接入 Supabase Management API 与项目数据面（PostgREST / Storage / Auth / Edge Functions），自动识别 supabase/config.toml、migrations 与 .env，提供表结构自省、RLS 安全策略审计、迁移历史与本地对比、Postgres 慢查询/日志诊断、Database Branching 分支查询与只读安全 SQL 能力。",
+  "locales": {
+    "en": {
+      "title": "Supabase Connector",
+      "description": "Integrate Supabase Management and data-plane APIs with local config.toml and migration detection for schema introspection, RLS audits, migration diffs, Postgres slow-query diagnostics, and branches."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

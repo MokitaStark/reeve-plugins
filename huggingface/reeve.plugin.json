@@ -4,6 +4,12 @@
   "name": "Hugging Face 模型与空间",
   "version": "1.0.0",
   "description": "接入 Hugging Face Hub 与 Inference Endpoints REST API（无 Token 也可检索公开模型、数据集与 Spaces），提供模型检索、Model Card 摘要读取、数据集查询、Spaces 运行态查看与 Inference Endpoints 概览能力。",
+  "locales": {
+    "en": {
+      "title": "Hugging Face Hub",
+      "description": "Connect to Hugging Face Hub and Inference Endpoints REST APIs (works without a token for public models, datasets, and Spaces) for model search, Model Card summaries, dataset queries, Space runtime status, and Inference Endpoint overviews."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

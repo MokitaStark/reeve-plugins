@@ -4,6 +4,12 @@
   "name": "HTTP 接口调试",
   "version": "1.1.0",
   "description": "面向 REST 与 GraphQL 的接口调试插件：支持 GET/HEAD 只读探测、全方法 HTTP 请求、OpenAPI 文档摘要、环境预设（${ENV} 占位符）及请求/响应凭据脱敏。",
+  "locales": {
+    "en": {
+      "title": "HTTP Client",
+      "description": "REST and GraphQL API debugging plugin supporting read-only GET/HEAD probes, full HTTP methods, OpenAPI spec summaries, environment presets (${ENV} placeholders), and credential redaction."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

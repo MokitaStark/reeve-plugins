@@ -4,6 +4,12 @@
   "name": "Fly.io 边缘机器",
   "version": "1.0.0",
   "description": "接入 Fly.io Machines API 与本地 fly.toml 配置，提供应用查询、Machines 状态与多区域分布巡检、单机健康检查与事件诊断、脱敏 Secrets 键名核查以及受控启停重启能力。",
+  "locales": {
+    "en": {
+      "title": "Fly.io Machines",
+      "description": "Connect to the Fly.io Machines API and local fly.toml configs to inspect apps, check multi-region machine status, diagnose machine health and events, audit redacted secret keys, and perform controlled start/stop/restart actions."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

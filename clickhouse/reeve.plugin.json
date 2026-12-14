@@ -4,6 +4,12 @@
   "name": "ClickHouse 连接",
   "version": "1.0.0",
   "description": "零依赖原生 ClickHouse HTTP 接口只读分析与诊断插件：支持库表与分区/Parts 自省、白名单门禁+服务端 readonly=1 双重防护的只读 SELECT 查询，以及 system.query_log 慢查询与 system.merges 合并积压诊断。",
+  "locales": {
+    "en": {
+      "title": "ClickHouse",
+      "description": "Zero-dependency native ClickHouse HTTP analytics and diagnostics plugin: database, table, and parts introspection, allowlist + readonly=1 guarded SELECT queries, plus system.query_log slow queries and system.merges backlog checks."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

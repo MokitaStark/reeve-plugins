@@ -4,6 +4,12 @@
   "name": "Render 云服务连接",
   "version": "1.0.0",
   "description": "接入 Render REST API v1 与本地 render.yaml 蓝图配置，提供蓝图解析、云服务检索、部署历史监控、环境变量键名脱敏巡检以及受控触发重新部署能力。",
+  "locales": {
+    "en": {
+      "title": "Render Cloud",
+      "description": "Connect to Render REST API v1 and local render.yaml blueprints to parse blueprints, search cloud services, monitor deploy history, inspect redacted env var keys, and trigger controlled redeployments."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

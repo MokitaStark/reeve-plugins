@@ -4,6 +4,12 @@
   "name": "App Store Connect 连接",
   "version": "1.0.0",
   "description": "零依赖原生 node:crypto ES256 JWT（P-256 .p8 私钥签名）接入 App Store Connect API v1，提供 Apps 列表、Builds 与 TestFlight 处理状态、App Store 版本审核状态、Beta 测试组概览以及受控构建下线能力。",
+  "locales": {
+    "en": {
+      "title": "App Store Connect",
+      "description": "Zero-dependency native node:crypto ES256 JWT (P-256 .p8 signing) integration with App Store Connect API v1 for Apps listing, Builds and TestFlight processing status, App Store review states, Beta tester groups, and controlled build expiration."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

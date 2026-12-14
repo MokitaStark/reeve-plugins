@@ -4,6 +4,12 @@
   "name": "Upstash Redis / QStash 连接",
   "version": "1.0.0",
   "description": "接入 Upstash Serverless Redis REST API 与 QStash REST API：提供 Redis 只读状态/内存指标、非阻塞 SCAN 键扫描、多类型脱敏值查询，以及 QStash 定时任务、消息投递事件与死信队列（DLQ）排查能力。",
+  "locales": {
+    "en": {
+      "title": "Upstash Redis & QStash",
+      "description": "Connect to Upstash Serverless Redis and QStash REST APIs for read-only Redis status/memory stats, non-blocking SCAN key inspection, redacted multi-type value reads, plus QStash schedules, delivery events, and DLQ diagnostics."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

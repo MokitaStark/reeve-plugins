@@ -5,6 +5,12 @@
   "name": "Aide 个人连接器",
   "version": "1.0.0",
   "description": "面向 Cloud Aide 的个人外部信息流连接器：支持 RSS/Atom 订阅解析、iCalendar (.ics) 日历日程提取、Telegram 机器人消息发送，以及 GitHub/CI、Slack、飞书、邮件与通用 Webhook 签名校验。",
+  "locales": {
+    "en": {
+      "title": "Aide Personal Connectors",
+      "description": "Personal external feed connectors for Cloud Aide: RSS/Atom feed parsing, iCalendar (.ics) event extraction, Telegram bot messaging, and webhook signature verification for GitHub/CI, Slack, Feishu, email, and generic webhooks."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.050"

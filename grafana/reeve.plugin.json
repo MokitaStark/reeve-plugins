@@ -4,6 +4,12 @@
   "name": "Grafana 与 Prometheus",
   "version": "1.1.0",
   "description": "接入 Grafana（Cloud / 自建）与 Prometheus / Loki，提供看板与数据源列举、统一告警排查，以及支持 Grafana 数据源代理或直连端点的 PromQL 指标与 Loki LogQL 日志只读查询能力。",
+  "locales": {
+    "en": {
+      "title": "Grafana & Prometheus",
+      "description": "Connect to Grafana (Cloud / self-hosted), Prometheus, and Loki to list dashboards and data sources, triage unified alerts, and run read-only PromQL metric and Loki LogQL log queries via Grafana proxy or direct endpoints."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

@@ -4,6 +4,12 @@
   "name": "Lemon Squeezy 支付与订阅",
   "version": "1.0.0",
   "description": "接入 Lemon Squeezy JSON:API v1，提供店铺、商品与价格变体、订单、订阅状态、脱敏 License Key 与 Webhook 端点只读排查能力。",
+  "locales": {
+    "en": {
+      "title": "Lemon Squeezy Store",
+      "description": "Connect to Lemon Squeezy JSON:API v1 for read-only inspection of stores, products and variants, orders, subscription statuses, redacted license keys, and webhook endpoints."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

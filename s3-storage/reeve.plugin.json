@@ -4,6 +4,12 @@
   "name": "S3 兼容对象存储",
   "version": "1.1.0",
   "description": "零依赖原生 AWS SigV4 签名实现，兼容 AWS S3、Cloudflare R2、MinIO 与阿里云 OSS，提供存储桶列表、对象检索、元数据检查、预签名 URL 生成与受控删除能力。",
+  "locales": {
+    "en": {
+      "title": "S3-Compatible Storage",
+      "description": "Zero-dependency native AWS SigV4 implementation compatible with AWS S3, Cloudflare R2, MinIO, and Aliyun OSS for bucket listing, object search, metadata inspection, presigned URL generation, and controlled deletion."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

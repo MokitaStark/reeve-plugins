@@ -5,6 +5,12 @@
   "name": "代码架构与依赖透视",
   "version": "1.0.0",
   "description": "零外部依赖、纯只读离线的代码架构与依赖图谱分析插件：支持 JS/TS、Go、Python、Rust 内部依赖解析、Tarjan 循环依赖检测、变更影响半径（Blast Radius）分析、耦合热点体检与 Mermaid 图谱导出，100% 适配 plan 只读规划模式。",
+  "locales": {
+    "en": {
+      "title": "Architecture & Dependency Lens",
+      "description": "Offline, read-only architecture analyzer for JS/TS, Go, Python, and Rust repositories featuring dependency graphs, Tarjan cycle detection, change blast-radius tracing, coupling hotspots, and Mermaid export."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

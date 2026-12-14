@@ -4,6 +4,12 @@
   "name": "Docker 连接",
   "version": "1.1.0",
   "description": "接入本地或远程 Docker 守护进程（支持 Unix Socket、Docker Context、TCP/TLS 与 Named Pipe），提供连通性检查、容器启停与命令执行、日志流解复用、资源监控及 Compose 状态编排工具。",
+  "locales": {
+    "en": {
+      "title": "Docker",
+      "description": "Connect to local or remote Docker daemons (Unix socket, Docker Context, TCP/TLS, and Named Pipe) for health checks, container lifecycle and exec, demuxed log streaming, resource stats, and Compose status."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

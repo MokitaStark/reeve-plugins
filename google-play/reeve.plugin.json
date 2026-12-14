@@ -4,6 +4,12 @@
   "name": "Google Play 发布连接",
   "version": "1.0.0",
   "description": "零依赖原生 node:crypto Service Account RS256 JWT 换取 OAuth2 Access Token（内存缓存）接入 Android Publisher API v3，提供发布轨道状态查询、版本号与版本码聚合检查、App Bundles 检查、编辑态只读巡检与受控灰度暂停能力。",
+  "locales": {
+    "en": {
+      "title": "Google Play Console",
+      "description": "Zero-dependency native node:crypto Service Account RS256 JWT to OAuth2 Access Token integration with Android Publisher API v3 for release track status, version code checks, App Bundle inspection, read-only edit audits, and controlled rollout halts."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

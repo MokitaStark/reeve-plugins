@@ -4,6 +4,12 @@
   "name": "Meilisearch 连接",
   "version": "1.0.0",
   "description": "接入 Meilisearch REST API 的零依赖只读检索引擎插件：提供服务健康/版本/全局统计、索引列表与 Settings 自省、受控只读全文检索以及异步 Tasks 队列与错误排查能力。",
+  "locales": {
+    "en": {
+      "title": "Meilisearch",
+      "description": "Zero-dependency read-only Meilisearch REST API plugin for server health/version/stats, index listing and settings introspection, controlled full-text search, and async task queue/error inspection."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

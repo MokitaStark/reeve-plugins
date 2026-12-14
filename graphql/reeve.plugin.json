@@ -4,6 +4,12 @@
   "name": "GraphQL 契约与查询调试",
   "version": "1.0.0",
   "description": "零外部依赖的 GraphQL SDL 静态解析、两版本 Schema Breaking Change 检测以及远端 Introspection 与严格只读 Query 调试插件（硬拦截 mutation 与 subscription 保障只读门禁）。",
+  "locales": {
+    "en": {
+      "title": "GraphQL Schema & Query",
+      "description": "Zero-dependency GraphQL SDL static parser, two-version schema breaking-change detector, and remote Introspection + strictly read-only Query debugger (hard-blocking mutations and subscriptions)."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

@@ -4,6 +4,12 @@
   "name": "Jira 与 Confluence 协同",
   "version": "1.1.0",
   "description": "接入 Atlassian Jira（REST v3/v2）与 Confluence（Cloud & Server/DC，支持 Basic Auth 与 PAT），提供 JQL 需求/缺陷检索、Jira 单据创建/评论/状态流转，以及 Confluence CQL 搜索与正文 Markdown 提取能力。",
+  "locales": {
+    "en": {
+      "title": "Jira & Confluence",
+      "description": "Connect to Atlassian Jira (REST v3/v2) and Confluence (Cloud & Server/DC via Basic Auth or PAT) for JQL issue search, Jira ticket creation/comments/transitions, CQL search, and Confluence Markdown extraction."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

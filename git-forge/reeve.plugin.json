@@ -4,6 +4,12 @@
   "name": "GitHub / GitLab 协同",
   "version": "1.1.0",
   "description": "自动识别项目 Git 远端（GitHub / GitLab / 自建实例），提供远端仓库信息、Issue 与 PR/MR 查询、CI 流水线状态查看以及创建 PR 与评论协同能力。",
+  "locales": {
+    "en": {
+      "title": "GitHub & GitLab Forge",
+      "description": "Auto-detect GitHub, GitLab, and self-hosted Git remotes to inspect repositories, pull/merge requests, issues, and CI pipelines, plus create PRs/MRs and post review comments."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

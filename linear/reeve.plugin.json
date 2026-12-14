@@ -4,6 +4,12 @@
   "name": "Linear 研发协同",
   "version": "1.1.0",
   "description": "接入 Linear GraphQL API，提供团队与工作流状态查询、Issue 检索、详情与评论读取以及创建/更新 Issue 能力。",
+  "locales": {
+    "en": {
+      "title": "Linear Issue Tracking",
+      "description": "Connect to the Linear GraphQL API to inspect teams and workflow states, search issues, read issue details and comments, and create or update issues."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

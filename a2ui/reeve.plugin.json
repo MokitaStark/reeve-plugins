@@ -4,6 +4,12 @@
   "name": "Google A2UI 生成式 UI",
   "version": "1.1.0",
   "description": "兼容 Google A2UI（v0.8 / v0.9 / v1.0）生成式界面协议：提供多版本 JSONL 解析校验、RFC 6901 数据模型绑定、Reeve 原生插件槽实时画布、render_ui 对话卡片编译及双向 userAction 事件闭环。",
+  "locales": {
+    "en": {
+      "title": "Google A2UI Generative UI",
+      "description": "Native Google A2UI (v0.8 / v0.9 / v1.0) runtime with JSONL validation, RFC 6901 data-model binding, live Reeve canvas slots, render_ui card compilation, and bidirectional userAction round-trips."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

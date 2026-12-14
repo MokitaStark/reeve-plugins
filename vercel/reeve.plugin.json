@@ -4,6 +4,12 @@
   "name": "Vercel 部署连接",
   "version": "1.2.0",
   "description": "接入 Vercel REST API 与本地 .vercel/project.json、vercel.json 配置，提供项目与 Cron Jobs 配置概览、部署状态监控、构建日志排查、域名与 DNS/SSL 诊断、Edge Config 列表、脱敏环境变量管理以及受控重部署与 Instant Rollback / Promote 能力。",
+  "locales": {
+    "en": {
+      "title": "Vercel Deployments",
+      "description": "Connect to the Vercel REST API alongside local .vercel/project.json and vercel.json configs for deployment monitoring, build log triage, DNS/SSL diagnostics, Edge Config, redacted env vars, and instant rollbacks."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

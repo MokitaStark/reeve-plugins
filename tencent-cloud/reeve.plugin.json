@@ -4,6 +4,12 @@
   "name": "腾讯云诊断连接",
   "version": "1.0.0",
   "description": "零依赖原生腾讯云 TC3-HMAC-SHA256 签名实现，提供 STS 账号配置自检、云函数 SCF 列表、日志服务 CLS 日志检索、CVM 云服务器实例状态查询与 DNSPod 域名解析诊断能力。",
+  "locales": {
+    "en": {
+      "title": "Tencent Cloud",
+      "description": "Zero-dependency native Tencent Cloud TC3-HMAC-SHA256 signing for STS identity checks, SCF function lists, CLS log search, CVM instance status inspection, and DNSPod DNS diagnostics."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

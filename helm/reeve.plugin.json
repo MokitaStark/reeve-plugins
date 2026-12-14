@@ -4,6 +4,12 @@
   "name": "Helm Chart 与发布审计",
   "version": "1.0.0",
   "description": "封装本机 helm CLI 并内置零依赖本地 Chart.yaml / values.yaml 静态检查：支持 Releases 列表与历史修订追踪、自动脱敏 Values 审阅、helm lint 校验及 Secret 自动脱敏的 Manifest 渲染预览。",
+  "locales": {
+    "en": {
+      "title": "Helm Chart & Release Audit",
+      "description": "Wraps local helm CLI with built-in zero-dependency Chart.yaml / values.yaml static checks: list Releases and revision history, inspect redacted Values, run helm lint, and preview Secret-redacted manifest renders."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

@@ -4,6 +4,12 @@
   "name": "NATS 与 JetStream 诊断",
   "version": "1.0.0",
   "description": "接入 NATS HTTP Monitoring（/varz、/jsz、/connz、/subsz）与本地 nats CLI，提供服务器健康与慢消费者诊断、客户端连接与主题订阅巡检以及 JetStream Streams/Consumers 滞后分析。",
+  "locales": {
+    "en": {
+      "title": "NATS & JetStream",
+      "description": "Connect to NATS HTTP Monitoring (/varz, /jsz, /connz, /subsz) and local nats CLI for server health and slow-consumer diagnostics, client connection and subscription inspection, and JetStream Stream/Consumer lag analysis."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

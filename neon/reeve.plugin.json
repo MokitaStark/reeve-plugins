@@ -4,6 +4,12 @@
   "name": "Neon Postgres 连接",
   "version": "1.0.0",
   "description": "接入 Neon Serverless Postgres REST API v2：提供 Projects、Branches 分支拓扑、Endpoints 计算节点与 Databases 只读自省，以及受控创建与重置开发分支（硬拦截主分支/受保护分支误重置，凭据全脱敏）。",
+  "locales": {
+    "en": {
+      "title": "Neon Postgres",
+      "description": "Connect to Neon Serverless Postgres REST API v2 for read-only inspection of Projects, Branches, compute Endpoints, and Databases, plus controlled dev branch creation and reset (blocking main/protected branches, with redacted credentials)."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

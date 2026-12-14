@@ -4,6 +4,12 @@
   "name": "阿里云诊断连接",
   "version": "1.0.0",
   "description": "零依赖原生阿里云 ACS3-HMAC-SHA256 / OpenAPI 签名实现，提供 STS 账号配置自检、ECS 实例状态查询、函数计算 FC 函数列表、日志服务 SLS 日志检索以及云解析 DNS 与 CDN 域名概览能力。",
+  "locales": {
+    "en": {
+      "title": "Alibaba Cloud (Aliyun)",
+      "description": "Zero-dependency native Alibaba Cloud ACS3-HMAC-SHA256 / OpenAPI signing for STS identity checks, ECS instance inspection, Function Compute (FC) function lists, SLS log search, and DNS / CDN domain overviews."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

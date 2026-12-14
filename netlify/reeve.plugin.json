@@ -4,6 +4,12 @@
   "name": "Netlify 部署连接",
   "version": "1.0.0",
   "description": "接入 Netlify REST API 与本地 netlify.toml / .netlify/state.json 配置，提供站点查询、部署状态监控、构建日志脱敏排查、环境变量元数据检查（严禁明文）以及受控触发构建与版本回滚能力。",
+  "locales": {
+    "en": {
+      "title": "Netlify Deployments",
+      "description": "Connect to the Netlify REST API and local netlify.toml / .netlify/state.json configs to inspect sites, monitor deployments, triage redacted build logs, audit env var metadata without exposing secrets, and trigger builds or rollbacks."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

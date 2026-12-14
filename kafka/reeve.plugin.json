@@ -4,6 +4,12 @@
   "name": "Kafka 消息队列诊断",
   "version": "1.0.0",
   "description": "支持 Kafka REST Proxy HTTP API 与本地 kcat / kafka-topics / kafka-consumer-groups CLI 双模诊断：查询 Brokers 与 Topics 分区副本健康、分析 Consumer Groups 与消费滞后（Lag）并提供受控只读消息采样。",
+  "locales": {
+    "en": {
+      "title": "Kafka Diagnostics",
+      "description": "Dual-mode Kafka diagnostics via REST Proxy HTTP API and local kcat / kafka CLI tools: inspect Broker and Topic partition/replica health, analyze Consumer Group lag, and perform controlled read-only message sampling."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

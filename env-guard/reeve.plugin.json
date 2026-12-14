@@ -5,6 +5,12 @@
   "name": "环境变量与密钥守卫",
   "version": "1.0.0",
   "description": "零外部依赖、纯本地离线的环境变量漂移治理与源码防泄密插件：脱敏比对跨语言代码与 .env* 配置差异、校验 .gitignore 防护、扫描硬编码密钥并安全同步 .env.example 模板，永不向模型暴露明文密钥。",
+  "locales": {
+    "en": {
+      "title": "Env & Secret Guard",
+      "description": "Zero-dependency, offline environment drift auditor and secret scanner that diffs cross-language code against .env files, verifies .gitignore rules, flags hardcoded secrets, and safely syncs .env.example templates."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

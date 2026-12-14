@@ -4,6 +4,12 @@
   "name": "Railway 云托管",
   "version": "1.0.0",
   "description": "接入 Railway GraphQL API 与本地 railway.json / railway.toml 配置，提供项目与服务查询、部署列表监控、构建与运行日志排查（自动脱敏）、环境变量键名核查以及受控重部署能力。",
+  "locales": {
+    "en": {
+      "title": "Railway Cloud",
+      "description": "Connect to the Railway GraphQL API and local railway.json / railway.toml configs to inspect projects and services, monitor deployments, triage redacted build/runtime logs, check env var keys, and trigger controlled redeployments."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

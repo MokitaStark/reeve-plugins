@@ -4,6 +4,12 @@
   "name": "LangSmith 链路与评测",
   "version": "1.0.0",
   "description": "接入 LangSmith REST API（支持 Cloud 与自部署实例），提供 API Key 连通校验、Tracing Projects 统计、Runs 链路查询与异常堆栈脱敏、Datasets 评测集与 Feedback 评分聚合分析能力。",
+  "locales": {
+    "en": {
+      "title": "LangSmith Tracing & Evals",
+      "description": "Connect to the LangSmith REST API (Cloud and self-hosted) for API key checks, Tracing Project stats, Run queries with redacted stack traces, Dataset inspection, and Feedback score aggregation."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

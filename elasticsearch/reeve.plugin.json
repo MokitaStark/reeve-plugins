@@ -4,6 +4,12 @@
   "name": "Elasticsearch / OpenSearch 连接",
   "version": "1.0.0",
   "description": "兼容 Elasticsearch 与 OpenSearch REST API 的只读检索与运维诊断插件：支持集群健康检查、索引与分片状态巡检、Mapping 字段自省、受控只读 _search DSL 查询（禁用脚本与自动脱敏）及文档计数。",
+  "locales": {
+    "en": {
+      "title": "Elasticsearch / OpenSearch",
+      "description": "Read-only search and ops diagnostics for Elasticsearch and OpenSearch REST APIs: cluster health checks, index and shard inspection, mapping introspection, controlled _search DSL queries (scripts blocked, sensitive fields redacted), and document counts."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"

@@ -4,6 +4,12 @@
   "name": "Clerk 身份认证连接",
   "version": "1.0.0",
   "description": "接入 Clerk Backend API v1，提供用户检索与详情、组织与成员列表、Session 会话状态排查，以及受控吊销 Session 与发起组织邀请能力。",
+  "locales": {
+    "en": {
+      "title": "Clerk Authentication",
+      "description": "Connect to Clerk Backend API v1 to search users and details, list organizations and memberships, inspect active sessions, revoke sessions, and send organization invitations."
+    }
+  },
   "kind": "worker",
   "engines": {
     "reeve": ">=0.1.020"
