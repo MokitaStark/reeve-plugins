@@ -158,7 +158,7 @@ describe('Reeve Clerk 身份认证连接器', () => {
     expect(manifest.id).toBe('clerk');
     expect(manifest.version).toBe('1.0.0');
     expect(manifest.engines?.reeve).toBe('>=0.1.020');
-    expect(manifest.permissions).toEqual(['network:clerk']);
+    expect(manifest.permissions).toEqual(['network:api.clerk.com']);
     expect(Object.keys(tools).sort()).toEqual(manifest.tools.map((t) => t.name).sort());
     expect(manifest.tools.find((t) => t.name === 'revoke_session')?.readOnly).toBe(false);
     expect(manifest.tools.find((t) => t.name === 'create_organization_invitation')?.readOnly).toBe(false);

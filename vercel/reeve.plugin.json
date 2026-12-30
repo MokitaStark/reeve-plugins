@@ -17,7 +17,7 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:vercel",
+    "network:api.vercel.com",
     "fs:project-read"
   ],
   "auth": {

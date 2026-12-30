@@ -318,7 +318,7 @@ describe('Reeve Figma 设计稿连接器', () => {
     expect(manifest.id).toBe('figma');
     expect(manifest.version).toBe('1.2.0');
     expect(manifest.icon).toBe('icon.svg');
-    expect(manifest.permissions).toEqual(['network:figma', 'fs:project-read', 'fs:project-write']);
+    expect(manifest.permissions).toEqual(['network:api.figma.com', 'network:*.figma.com', 'network:*.amazonaws.com', 'fs:project-read', 'fs:project-write']);
     expect(Object.keys(tools).sort()).toEqual(manifest.tools.map((t) => t.name).sort());
     expect(manifest.slots.length).toBe(1);
     expect(manifest.slots[0].slot).toBe('right_panel');

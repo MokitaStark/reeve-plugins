@@ -17,7 +17,7 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:resend"
+    "network:api.resend.com"
   ],
   "auth": {
     "summary": "加密托管 Resend API Key，用于诊断域名 DNS 验证、邮件投递与测试发信",

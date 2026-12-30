@@ -19,7 +19,7 @@
   "icon": "icon.svg",
   "permissions": [
     "fs:project-read",
-    "network:osv"
+    "network:api.osv.dev"
   ],
   "configSchema": {
     "summary": "自定义 Monorepo 递归扫描深度、单次审计包数上限与锁文件精确版本优先策略",

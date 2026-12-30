@@ -1,4 +1,14 @@
-const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
+import {
+  isLoopbackHost,
+  isBlockedMetadataOrLinkLocalHost,
+  buildSafeHttpUrl as _sharedBuildSafeHttpUrl,
+  readBoundedText,
+} from '../_shared/http.mjs';
+export { isBlockedMetadataOrLinkLocalHost };
+function buildSafeHttpUrl(baseUrl, apiPath, label = 'ELASTICSEARCH_URL') {
+  return _sharedBuildSafeHttpUrl(baseUrl, apiPath, label);
+}
+
 const HTTP_TIMEOUT_MS = 15_000;
 const MAX_OBJECT_DEPTH = 16;
 
@@ -7,36 +17,7 @@ const SENSITIVE_FIELD_RE =
 const INDEX_PATTERN_RE = /^[A-Za-z0-9._,*+][A-Za-z0-9._,*+-]{0,254}$/;
 const FORBIDDEN_DSL_KEYS = new Set(['script', 'script_fields', 'runtime_mappings']);
 
-function isLoopbackHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
-}
-
 /** 纵深拦截云元数据、链路本地、保留 IPv4/IPv6 与映射地址。 */
-export function isBlockedMetadataOrLinkLocalHost(hostname) {
-  const h = String(hostname || '')
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .split('%')[0];
-  if (!h) return true;
-  if (
-    h === '169.254.169.254' ||
-    h === '100.100.100.200' ||
-    h === 'metadata.google.internal' ||
-    h === 'metadata.goog' ||
-    h === '0.0.0.0' ||
-    h === '::'
-  ) {
-    return true;
-  }
-  if (h.startsWith('169.254.') || h.startsWith('0.')) {
-    return true;
-  }
-  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) {
-    return true;
-  }
-  return false;
-}
 
 export function assertSafeHttpBaseUrl(rawUrl, label = 'ELASTICSEARCH_URL') {
   let u;
@@ -59,31 +40,6 @@ export function assertSafeHttpBaseUrl(rawUrl, label = 'ELASTICSEARCH_URL') {
     return u.toString().replace(/\/+$/, '');
   }
   throw new Error(`${label} 仅支持 HTTPS（仅本机回环地址允许 HTTP）`);
-}
-
-function buildSafeHttpUrl(baseUrl, apiPath, label = 'ELASTICSEARCH_URL') {
-  const safeBase = assertSafeHttpBaseUrl(baseUrl, label);
-  const raw = String(apiPath || '');
-  if (!raw.startsWith('/') || /[\x00-\x1f\x7f\\]/.test(raw) || raw.startsWith('//')) {
-    throw new Error('API 路径非法');
-  }
-  const pathOnly = raw.split('?')[0].split('#')[0];
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathOnly);
-  } catch {
-    throw new Error('API 路径包含无效编码');
-  }
-  const hasTraversal = (p) => p.split('/').some((seg) => seg === '..' || seg === '.');
-  if (hasTraversal(pathOnly) || hasTraversal(decoded)) {
-    throw new Error('API 路径禁止包含目录穿越段');
-  }
-  const baseObj = new URL(safeBase);
-  const url = new URL(`${safeBase}${raw}`);
-  if (url.origin !== baseObj.origin) {
-    throw new Error('API 路径企图跨越目标域源');
-  }
-  return url;
 }
 
 function sanitizeMessage(raw) {
@@ -153,35 +109,6 @@ function redactObject(value, depth = 0) {
     }
   }
   return out;
-}
-
-async function readBoundedText(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
-  if (!res?.body || typeof res.body.getReader !== 'function') {
-    const text = await res.text();
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
-      throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-    }
-    return text;
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = value instanceof Uint8Array ? value : Buffer.from(value);
-      total += chunk.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-      }
-      chunks.push(chunk);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, total).toString('utf8');
 }
 
 function getConfig() {

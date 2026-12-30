@@ -1,11 +1,16 @@
 import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import {
+  isLoopbackHost,
+  isBlockedMetadataOrLinkLocalHost,
+  readBoundedText,
+} from '../_shared/http.mjs';
 
 let pluginContext = null;
 
 const DEFAULT_RAILWAY_API_URL = 'https://backboard.railway.com/graphql/v2';
-const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
+
 const HTTP_TIMEOUT_MS = 15_000;
 
 function projectRootFrom(ctx) {
@@ -32,36 +37,6 @@ export function redactSecretText(text) {
       /((?:railway[_-]?token|project[_-]?token|access[_-]?token|auth[_-]?token|token|api[_-]?key|secret|password)\s*[=:]\s*)[^\s'",;)}\]]+/gi,
       '$1***',
     );
-}
-
-function isLoopbackHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
-}
-
-function isBlockedMetadataOrLinkLocalHost(hostname) {
-  const h = String(hostname || '')
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .split('%')[0];
-  if (!h) return true;
-  if (
-    h === '169.254.169.254' ||
-    h === '100.100.100.200' ||
-    h === 'metadata.google.internal' ||
-    h === 'metadata.goog' ||
-    h === '0.0.0.0' ||
-    h === '::'
-  ) {
-    return true;
-  }
-  if (h.startsWith('169.254.') || h.startsWith('0.')) {
-    return true;
-  }
-  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) {
-    return true;
-  }
-  return false;
 }
 
 /** 校验并规范化 Railway GraphQL 端点地址，阻断 SSRF、凭据内嵌与非法协议。 */
@@ -105,35 +80,6 @@ export function assertSafeRailwayUrl(rawUrl, label = 'RAILWAY_API_URL') {
 
 function resolveApiUrl() {
   return assertSafeRailwayUrl(process.env.RAILWAY_API_URL || DEFAULT_RAILWAY_API_URL, 'RAILWAY_API_URL');
-}
-
-async function readBoundedText(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
-  if (!res?.body || typeof res.body.getReader !== 'function') {
-    const text = await res.text();
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
-      throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-    }
-    return text;
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = value instanceof Uint8Array ? value : Buffer.from(value);
-      total += chunk.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-      }
-      chunks.push(chunk);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, total).toString('utf8');
 }
 
 function resolveSafeWorkspaceReadFile(rootPath, ...relSegments) {

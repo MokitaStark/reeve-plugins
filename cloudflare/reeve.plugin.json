@@ -21,7 +21,7 @@
     "previews/panel.svg"
   ],
   "permissions": [
-    "network:cloudflare",
+    "network:api.cloudflare.com",
     "fs:project-read"
   ],
   "auth": {

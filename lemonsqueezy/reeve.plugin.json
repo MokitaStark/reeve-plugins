@@ -17,7 +17,7 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:lemonsqueezy"
+    "network:api.lemonsqueezy.com"
   ],
   "tools": [
     {

@@ -1,0 +1,63 @@
+{
+  "manifestVersion": 1,
+  "id": "vercel-geist-genui-style",
+  "name": "Vercel Geist",
+  "version": "1.0.0",
+  "kind": "genui-style",
+  "icon": "icon.svg",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "author": "Reeve Official",
+  "description": "极简高对比黑白单色系统与锐利边框，点缀电光蓝焦点。",
+  "styles": [
+    {
+      "id": "geist",
+      "name": "Vercel Geist",
+      "description": "极简纯黑白单色对比 · 6px 锐角 · 等宽徽标",
+      "tokens": {
+        "cardRadius": 8,
+        "blockRadius": 6,
+        "controlRadius": 6,
+        "badgeRadius": 999,
+        "borderWidth": 1,
+        "density": "normal",
+        "shadow": "none",
+        "tableStriped": false,
+        "monoEmphasis": true,
+        "chartBarRadius": 2,
+        "chartCurve": "linear",
+        "chartAreaOpacity": 0.14,
+        "recommendStyle": "border"
+      },
+      "light": {
+        "cardBg": "#FFFFFF",
+        "cardBorder": "#EAEAEA",
+        "subSurfaceBg": "#FAFAFA",
+        "subSurfaceBorder": "#EAEAEA",
+        "accent": "#0070F3",
+        "primaryBg": "#171717",
+        "primaryText": "#FFFFFF",
+        "mutedText": "#666666",
+        "badgeBg": "#F5F5F5",
+        "badgeText": "#171717",
+        "tableHeaderBg": "#FAFAFA",
+        "chartColors": ["#0070F3", "#7928CA", "#FF0080", "#171717", "#F5A623"]
+      },
+      "dark": {
+        "cardBg": "#000000",
+        "cardBorder": "#333333",
+        "subSurfaceBg": "#0A0A0A",
+        "subSurfaceBorder": "#262626",
+        "accent": "#3291FF",
+        "primaryBg": "#EDEDED",
+        "primaryText": "#0A0A0A",
+        "mutedText": "#888888",
+        "badgeBg": "#1A1A1A",
+        "badgeText": "#EDEDED",
+        "tableHeaderBg": "#111111",
+        "chartColors": ["#3291FF", "#A78BFA", "#FF4D8D", "#EDEDED", "#F5A623"]
+      }
+    }
+  ]
+}

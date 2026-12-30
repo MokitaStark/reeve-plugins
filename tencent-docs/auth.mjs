@@ -3,6 +3,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import {
+  isLoopbackHost,
+  isBlockedMetadataOrLinkLocalHost,
+} from '../_shared/http.mjs';
 
 const DEFAULT_BASE_URL = 'https://docs.qq.com';
 const DEFAULT_OAUTH_PORT = 43821;
@@ -11,32 +15,6 @@ const REFRESH_SKEW_MS = 5 * 60 * 1000;
 
 let pendingSession = null;
 let refreshInFlight = null;
-
-function isLoopbackHost(hostname) {
-  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  return host === '127.0.0.1' || host === 'localhost' || host === '::1';
-}
-
-function isBlockedMetadataOrLinkLocalHost(hostname) {
-  const h = String(hostname || '')
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .split('%')[0];
-  if (!h) return true;
-  if (
-    h === '169.254.169.254' ||
-    h === '100.100.100.200' ||
-    h === 'metadata.google.internal' ||
-    h === 'metadata.goog' ||
-    h === '0.0.0.0' ||
-    h === '::'
-  ) {
-    return true;
-  }
-  if (h.startsWith('169.254.') || h.startsWith('0.')) return true;
-  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) return true;
-  return false;
-}
 
 function assertSafeEndpointUrl(raw, label) {
   let u;

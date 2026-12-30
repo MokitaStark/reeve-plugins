@@ -251,7 +251,7 @@ describe('Reeve Railway 云托管插件', () => {
     expect(manifest.engines.reeve).toBe('>=0.1.020');
     expect(manifest.entry).toBe('index.mjs');
     expect(manifest.icon).toBe('icon.svg');
-    expect(manifest.permissions).toEqual(['network:railway', 'fs:project-read']);
+    expect(manifest.permissions).toEqual(['network:backboard.railway.com', 'fs:project-read']);
     expect(Object.keys(tools).sort()).toEqual(manifest.tools.map((t) => t.name).sort());
     for (const tool of manifest.tools) {
       expect(tool.inputSchema.additionalProperties).toBe(false);

@@ -181,7 +181,7 @@ describe('Reeve Render 云服务连接器', () => {
     expect(manifest.version).toBe('1.0.0');
     expect(manifest.kind).toBe('worker');
     expect(manifest.engines.reeve).toBe('>=0.1.020');
-    expect(manifest.permissions).toEqual(['network:render', 'fs:project-read']);
+    expect(manifest.permissions).toEqual(['network:api.render.com', 'fs:project-read']);
     expect(Object.keys(tools).sort()).toEqual(manifest.tools.map((t) => t.name).sort());
 
     const readOnlyMap = Object.fromEntries(manifest.tools.map((t) => [t.name, t.readOnly]));

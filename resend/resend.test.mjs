@@ -132,7 +132,7 @@ describe('Reeve Resend 邮件与域名诊断连接器', () => {
     expect(manifest.id).toBe('resend');
     expect(manifest.version).toBe('1.0.0');
     expect(manifest.engines?.reeve).toBe('>=0.1.020');
-    expect(manifest.permissions).toEqual(['network:resend']);
+    expect(manifest.permissions).toEqual(['network:api.resend.com']);
     expect(Object.keys(tools).sort()).toEqual(manifest.tools.map((t) => t.name).sort());
     expect(manifest.tools.find((t) => t.name === 'send_email')?.readOnly).toBe(false);
     expect(manifest.slots[0].slot).toBe('right_panel');

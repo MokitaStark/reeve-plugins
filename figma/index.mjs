@@ -9,205 +9,35 @@ import {
   rgbaToHex,
   sanitizeBaselineFilename,
 } from './tokens.mjs';
+import {
+  isLoopbackHost,
+  isBlockedMetadataOrLinkLocalHost,
+  isPrivateOrReservedNetworkHost,
+  assertSafeHttpUrl,
+  assertSafeHttpBaseUrl as _sharedAssertSafeHttpBaseUrl,
+  buildSafeHttpUrl as _sharedBuildSafeHttpUrl,
+  readBoundedText,
+  readBoundedBytes as _sharedReadBoundedBytes,
+  readBoundedJsonWithMeta,
+} from '../_shared/http.mjs';
+function assertSafeHttpBaseUrl(rawUrl, label = 'FIGMA_API_BASE_URL') {
+  return _sharedAssertSafeHttpBaseUrl(rawUrl, label);
+}
+function buildSafeHttpUrl(baseUrl, apiPath, label = 'FIGMA_API_BASE_URL') {
+  return _sharedBuildSafeHttpUrl(baseUrl, apiPath, label);
+}
+function readBoundedBytes(res, maxBytes = MAX_IMAGE_DOWNLOAD_BYTES) {
+  return _sharedReadBoundedBytes(res, maxBytes);
+}
 
 const DEFAULT_BASE_URL = 'https://api.figma.com/v1';
 const FIGMA_PATH_PREFIXES = new Set(['file', 'design', 'proto', 'board', 'slides']);
 const FIGMA_FILE_KEY_RE = /^[A-Za-z0-9_-]{6,80}$/;
 const ALLOWED_IMAGE_FORMATS = new Set(['png', 'svg', 'jpg', 'pdf']);
-const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
+
 const MAX_IMAGE_DOWNLOAD_BYTES = 20 * 1024 * 1024;
 
 let pluginContext = null;
-
-function isLoopbackHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
-}
-
-function isBlockedMetadataOrLinkLocalHost(hostname) {
-  const h = String(hostname || '')
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .split('%')[0];
-  if (!h) return true;
-  if (
-    h === '169.254.169.254' ||
-    h === '100.100.100.200' ||
-    h === 'metadata.google.internal' ||
-    h === 'metadata.goog' ||
-    h === '0.0.0.0' ||
-    h === '::'
-  ) {
-    return true;
-  }
-  if (h.startsWith('169.254.') || h.startsWith('0.')) {
-    return true;
-  }
-  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) {
-    return true;
-  }
-  return false;
-}
-
-function isPrivateOrReservedNetworkHost(hostname) {
-  const h = String(hostname || '')
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .split('%')[0];
-  if (isBlockedMetadataOrLinkLocalHost(h) || isLoopbackHost(h)) {
-    return true;
-  }
-  const v4 = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a === 169 && b === 254) return true;
-  }
-  if (h.startsWith('fc') || h.startsWith('fd')) {
-    return true;
-  }
-  if (h.startsWith('::ffff:')) {
-    const mapped = h.slice(7);
-    if (mapped.includes('.')) {
-      return isPrivateOrReservedNetworkHost(mapped);
-    }
-    if (/^(?:7f|0a|c0a8|ac1[0-9a-f]|a9fe|64[4-7][0-9a-f]|0000)/i.test(mapped.replace(/:/g, ''))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function assertSafeHttpUrl(rawUrl, label = 'URL', options = {}) {
-  const allowLoopback = options.allowLoopback !== false;
-  const blockPrivateNetwork = Boolean(options.blockPrivateNetwork);
-  let u;
-  try {
-    u = new URL(String(rawUrl || '').trim());
-  } catch {
-    throw new Error(`${label} 格式无效`);
-  }
-  if (u.username || u.password) {
-    throw new Error(`${label} 禁止包含 URL 凭据`);
-  }
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (isBlockedMetadataOrLinkLocalHost(host)) {
-    throw new Error(`${label} 禁止指向云厂商元数据地址或链路本地地址`);
-  }
-  if (blockPrivateNetwork && !allowLoopback && isPrivateOrReservedNetworkHost(host)) {
-    throw new Error(`${label} 禁止指向内网或本机保留地址`);
-  }
-  if (u.protocol === 'https:') {
-    return u.toString();
-  }
-  if (u.protocol === 'http:' && allowLoopback && isLoopbackHost(host)) {
-    return u.toString();
-  }
-  throw new Error(`${label} 仅支持 HTTPS（仅本机回环地址允许 HTTP）`);
-}
-
-function assertSafeHttpBaseUrl(rawUrl, label = 'FIGMA_API_BASE_URL') {
-  return assertSafeHttpUrl(rawUrl, label, { allowLoopback: true }).replace(/\/+$/, '');
-}
-
-function buildSafeHttpUrl(baseUrl, apiPath, label = 'FIGMA_API_BASE_URL') {
-  const safeBase = assertSafeHttpBaseUrl(baseUrl, label);
-  const raw = String(apiPath || '');
-  if (!raw.startsWith('/') || /[\x00-\x1f\x7f\\]/.test(raw) || raw.startsWith('//')) {
-    throw new Error('API 路径非法');
-  }
-  const pathOnly = raw.split('?')[0].split('#')[0];
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathOnly);
-  } catch {
-    throw new Error('API 路径包含无效编码');
-  }
-  const hasTraversal = (p) => p.split('/').some((seg) => seg === '..' || seg === '.');
-  if (hasTraversal(pathOnly) || hasTraversal(decoded)) {
-    throw new Error('API 路径禁止包含目录穿越段');
-  }
-  const baseObj = new URL(safeBase);
-  const url = new URL(`${safeBase}${raw}`);
-  if (url.origin !== baseObj.origin) {
-    throw new Error('API 路径企图跨越目标域源');
-  }
-  return url;
-}
-
-async function readBoundedText(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
-  if (!res?.body || typeof res.body.getReader !== 'function') {
-    const text = await res.text();
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
-      throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-    }
-    return text;
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = value instanceof Uint8Array ? value : Buffer.from(value);
-      total += chunk.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-      }
-      chunks.push(chunk);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, total).toString('utf8');
-}
-
-async function readBoundedBytes(res, maxBytes = MAX_IMAGE_DOWNLOAD_BYTES) {
-  if (!res?.body || typeof res.body.getReader !== 'function') {
-    const ab = await res.arrayBuffer();
-    const buf = Buffer.from(ab);
-    if (buf.byteLength > maxBytes) {
-      throw new Error(`下载内容超过 ${maxBytes} 字节安全上限`);
-    }
-    return buf;
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = value instanceof Uint8Array ? value : Buffer.from(value);
-      total += chunk.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error(`下载内容超过 ${maxBytes} 字节安全上限`);
-      }
-      chunks.push(chunk);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, total);
-}
-
-async function readBoundedJsonWithMeta(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
-  const text = await readBoundedText(res, maxBytes);
-  if (!text || !text.trim()) {
-    return { parsed: null, hadText: false, parseError: false };
-  }
-  try {
-    return { parsed: JSON.parse(text), hadText: true, parseError: false };
-  } catch {
-    return { parsed: null, hadText: true, parseError: true };
-  }
-}
 
 function projectRootFrom(ctx) {
   return ctx?.project?.rootPath || pluginContext?.project?.rootPath || '';

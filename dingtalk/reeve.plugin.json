@@ -17,7 +17,8 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:dingtalk"
+    "network:api.dingtalk.com",
+    "network:oapi.dingtalk.com"
   ],
   "tools": [
     {

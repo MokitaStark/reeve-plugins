@@ -3,8 +3,25 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  validateAideAvatarManifest,
+  validateGenUIStyleManifest,
+  validateThemeManifest,
+} from "./verify-plugins-declarative.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
+const scriptDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
+const cliTarget = process.argv[2] ? path.resolve(process.argv[2]) : "";
+let root = cliTarget || scriptDir;
+let allowRepoParentLinks = false;
+let repoRootDir = "";
+if (!cliTarget && !fs.existsSync(path.join(root, "registry.json"))) {
+  const repoPluginsDir = path.resolve(scriptDir, "..", "plugins");
+  if (fs.existsSync(path.join(repoPluginsDir, "registry.json"))) {
+    root = repoPluginsDir;
+    allowRepoParentLinks = true;
+    repoRootDir = path.resolve(scriptDir, "..");
+  }
+}
 const errors = [];
 
 const HOST_PLUGIN_CONTRACT_VERSION = 1;
@@ -15,7 +32,7 @@ const CONFIG_KEY_RE = /^[a-z][a-zA-Z0-9_-]{0,47}$/;
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$/;
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
-const ALLOWED_KINDS = new Set(["worker", "config", "theme", "genui-style"]);
+const ALLOWED_KINDS = new Set(["worker", "config", "theme", "genui-style", "aide-avatar"]);
 const ALLOWED_CONFIG_TYPES = new Set(["string", "number", "boolean", "select"]);
 const ICON_IMAGE_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp"]);
 const MAX_SVG_BYTES = 256 * 1024;
@@ -1298,31 +1315,11 @@ if (!fs.existsSync(registryPath)) {
               errors.push(`插件 ${item.id} (kind: config) 至少需声明 skills、slots 或 mcpServers 之一`);
             }
           } else if (manifestKind === "theme") {
-            if (!Array.isArray(manifest.themes) || manifest.themes.length < 1 || manifest.themes.length > 20) {
-              errors.push(`主题插件 ${item.id} themes 必须包含 1~20 套主题`);
-            } else {
-              for (const th of manifest.themes) {
-                if (!th?.id || !th?.name) {
-                  errors.push(`主题插件 ${item.id} 存在缺少 id 或 name 的主题项`);
-                }
-                for (const mode of ["light", "dark"]) {
-                  const pal = th?.[mode];
-                  if (!pal || typeof pal !== "object" || !pal.background || !pal.text) {
-                    errors.push(`主题插件 ${item.id} (${th?.id}) 的 ${mode} 色板缺少 background 或 text`);
-                    continue;
-                  }
-                  for (const [tk, val] of Object.entries(pal)) {
-                    if (typeof val !== "string" || !HEX_COLOR_RE.test(val)) {
-                      errors.push(`主题插件 ${item.id} (${th?.id}) ${mode}.${tk} 色值无效: ${val}`);
-                    }
-                  }
-                }
-              }
-            }
+            validateThemeManifest(manifest, item.id, HEX_COLOR_RE, errors);
           } else if (manifestKind === "genui-style") {
-            if (!Array.isArray(manifest.styles) || manifest.styles.length < 1 || manifest.styles.length > 20) {
-              errors.push(`生成式 UI 风格插件 ${item.id} styles 必须包含 1~20 套风格`);
-            }
+            validateGenUIStyleManifest(manifest, item.id, PLUGIN_ID_RE, HEX_COLOR_RE, errors);
+          } else if (manifestKind === "aide-avatar") {
+            validateAideAvatarManifest(manifest, item.id, HEX_COLOR_RE, errors);
           }
 
           if (typeof manifest.icon === "string" && manifest.icon.trim() !== "") {
@@ -1459,7 +1456,9 @@ function walkMarkdown(dir) {
         const relPart = target.split("#")[0];
         if (!relPart) continue;
         const resolved = path.resolve(path.dirname(full), relPart);
-        if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+        const withinPlugins = resolved === root || resolved.startsWith(root + path.sep);
+        const withinRepo = allowRepoParentLinks && repoRootDir && (resolved === repoRootDir || resolved.startsWith(repoRootDir + path.sep));
+        if (!withinPlugins && !withinRepo) {
           errors.push(`${path.relative(root, full)} -> 越界链接: ${rawTarget}`);
           continue;
         }

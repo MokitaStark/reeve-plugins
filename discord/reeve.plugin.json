@@ -17,7 +17,8 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:discord"
+    "network:discord.com",
+    "network:*.discord.com"
   ],
   "tools": [
     {

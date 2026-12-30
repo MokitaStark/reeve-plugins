@@ -16,6 +16,10 @@ import {
   startBrowserLogin,
   verifyBrowserSession,
 } from './browser.mjs';
+import {
+  readBoundedText,
+  readBoundedJson,
+} from '../_shared/http.mjs';
 
 const DOC_PATH_TYPES = new Set([
   'doc',
@@ -31,7 +35,6 @@ const BARE_ENCODED_ID_RE = /^D[A-Za-z0-9_-]{15,}$/;
 const MAX_BATCH_REQUESTS = 30;
 const EXPORT_POLL_ATTEMPTS = 3;
 const EXPORT_POLL_DELAY_MS = 150;
-const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
 
 function buildSafeTencentDocsUrl(baseUrl, apiPath) {
   const safeBase = String(baseUrl || '').trim().replace(/\/+$/, '');
@@ -56,48 +59,6 @@ function buildSafeTencentDocsUrl(baseUrl, apiPath) {
     throw new Error('API 路径企图跨越目标域源');
   }
   return url;
-}
-
-async function readBoundedText(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
-  if (!res?.body || typeof res.body.getReader !== 'function') {
-    const text = await res.text();
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
-      throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-    }
-    return text;
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = value instanceof Uint8Array ? value : Buffer.from(value);
-      total += chunk.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-      }
-      chunks.push(chunk);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, total).toString('utf8');
-}
-
-async function readBoundedJson(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
-  const text = await readBoundedText(res, maxBytes);
-  if (!text || !text.trim()) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    if (res.ok) {
-      throw new Error(`上游接口返回了非 JSON 响应 (HTTP ${res.status})`);
-    }
-    return null;
-  }
 }
 
 function sleep(ms) {

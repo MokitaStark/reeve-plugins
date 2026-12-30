@@ -201,7 +201,7 @@ describe('Reeve Fly.io 边缘机器插件', () => {
     expect(manifest.engines.reeve).toBe('>=0.1.020');
     expect(manifest.entry).toBe('index.mjs');
     expect(manifest.icon).toBe('icon.svg');
-    expect(manifest.permissions).toEqual(['network:fly-io', 'fs:project-read']);
+    expect(manifest.permissions).toEqual(['network:api.machines.dev', 'fs:project-read']);
     expect(Object.keys(tools).sort()).toEqual(manifest.tools.map((t) => t.name).sort());
     for (const tool of manifest.tools) {
       expect(tool.inputSchema.additionalProperties).toBe(false);

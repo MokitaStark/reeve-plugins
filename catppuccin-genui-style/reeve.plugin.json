@@ -1,0 +1,64 @@
+{
+  "manifestVersion": 1,
+  "id": "catppuccin-genui-style",
+  "name": "Catppuccin 柔彩",
+  "version": "1.0.0",
+  "kind": "genui-style",
+  "icon": "icon.svg",
+  "engines": {
+    "reeve": ">=0.1.020"
+  },
+  "author": "Reeve Official",
+  "description": "柔和温润的 Latte（浅色）与 Mocha（深色）低疲劳色彩体系，舒展圆角与柔彩图表。",
+  "styles": [
+    {
+      "id": "catppuccin",
+      "name": "Catppuccin 柔彩",
+      "description": "Latte / Mocha 粉彩低眩光 · 柔和圆角",
+      "tokens": {
+        "cardRadius": 12,
+        "blockRadius": 9,
+        "controlRadius": 8,
+        "badgeRadius": 999,
+        "borderWidth": 1,
+        "density": "relaxed",
+        "shadow": "subtle",
+        "tableStriped": true,
+        "chartBarRadius": 4,
+        "chartCurve": "monotone",
+        "chartAreaOpacity": 0.22,
+        "recommendStyle": "top_bar"
+      },
+      "light": {
+        "cardBg": "#EFF1F5",
+        "cardBorder": "#CCD0DA",
+        "subSurfaceBg": "#E6E9EF",
+        "subSurfaceBorder": "#BCC0CC",
+        "accent": "#8839EF",
+        "primaryBg": "#1E66F5",
+        "primaryText": "#FFFFFF",
+        "mutedText": "#6C6F85",
+        "badgeBg": "#DCE0E8",
+        "badgeText": "#4C4F69",
+        "tableHeaderBg": "#E6E9EF",
+        "tableStripeBg": "#DCE0E866",
+        "chartColors": ["#1E66F5", "#8839EF", "#40A02B", "#FE640B", "#EA76CB"]
+      },
+      "dark": {
+        "cardBg": "#1E1E2E",
+        "cardBorder": "#45475A",
+        "subSurfaceBg": "#181825",
+        "subSurfaceBorder": "#313244",
+        "accent": "#CBA6F7",
+        "primaryBg": "#89B4FA",
+        "primaryText": "#11111B",
+        "mutedText": "#A6ADC8",
+        "badgeBg": "#313244",
+        "badgeText": "#CDD6F4",
+        "tableHeaderBg": "#181825",
+        "tableStripeBg": "#31324466",
+        "chartColors": ["#89B4FA", "#CBA6F7", "#A6E3A1", "#FAB387", "#F5C2E7"]
+      }
+    }
+  ]
+}

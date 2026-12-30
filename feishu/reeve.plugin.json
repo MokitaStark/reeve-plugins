@@ -17,7 +17,8 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:feishu"
+    "network:open.feishu.cn",
+    "network:open.larksuite.com"
   ],
   "tools": [
     {

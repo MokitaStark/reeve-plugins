@@ -17,7 +17,7 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:netlify",
+    "network:api.netlify.com",
     "fs:project-read"
   ],
   "auth": {

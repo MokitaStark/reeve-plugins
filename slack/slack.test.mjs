@@ -27,7 +27,7 @@ function startMockSlack() {
       }
       if (req.method === 'POST' && url.pathname === '/chat.postMessage') {
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        res.end(JSON.stringify({ ok: true, channel: body.channel, ts: '1700.2' }));
+        res.end(JSON.stringify({ ok: true, channel: body.channel, ts: '1700.2', username: body.username || null, icon_url: body.icon_url || null }));
         return;
       }
       res.writeHead(404).end(JSON.stringify({ ok: false, error: 'not_found' }));
@@ -84,7 +84,7 @@ describe('Reeve Slack 消息协同连接器', () => {
     const msgs = await tools.read_messages({ channel: 'C1' });
     expect(msgs.messages[0].text).toBe('Deploy finished');
 
-    const post = await tools.post_message({ channel: 'C1', text: 'All green' });
+    const post = await tools.post_message({ channel: 'C1', text: 'All green', username: '架构助手', iconUrl: 'https://example.com/a.png' });
     expect(post.ok).toBe(true);
     expect(post.ts).toBe('1700.2');
   });

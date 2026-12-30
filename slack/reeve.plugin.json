@@ -17,7 +17,8 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:slack"
+    "network:slack.com",
+    "network:*.slack.com"
   ],
   "auth": {
     "summary": "加密托管 Slack Bot User OAuth Token，或通过 Slack App OAuth 2.0 完成浏览器授权",
@@ -140,6 +141,14 @@
           "threadTs": {
             "type": "string",
             "description": "可选：回复目标消息的 ts 时间戳。"
+          },
+          "username": {
+            "type": "string",
+            "description": "可选：多 Aide 共享应用时的发送者显示名（需 chat:write.customize 权限）。"
+          },
+          "iconUrl": {
+            "type": "string",
+            "description": "可选：多 Aide 共享应用时的发送者头像 URL（需 chat:write.customize 权限）。"
           }
         },
         "required": [

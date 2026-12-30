@@ -3,6 +3,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import {
+  isLoopbackHost,
+  isBlockedMetadataOrLinkLocalHost,
+} from '../_shared/http.mjs';
 
 const DEFAULT_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const DEFAULT_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -17,32 +21,6 @@ const DEFAULT_SCOPES = [
 
 let pendingSession = null;
 let refreshInFlight = null;
-
-function isLoopbackHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  return h === '127.0.0.1' || h === 'localhost' || h === '::1';
-}
-
-function isBlockedMetadataOrLinkLocalHost(hostname) {
-  const h = String(hostname || '')
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .split('%')[0];
-  if (!h) return true;
-  if (
-    h === '169.254.169.254' ||
-    h === '100.100.100.200' ||
-    h === 'metadata.google.internal' ||
-    h === 'metadata.goog' ||
-    h === '0.0.0.0' ||
-    h === '::'
-  ) {
-    return true;
-  }
-  if (h.startsWith('169.254.') || h.startsWith('0.')) return true;
-  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) return true;
-  return false;
-}
 
 function assertSafeOAuthEndpoint(raw, label) {
   let u;

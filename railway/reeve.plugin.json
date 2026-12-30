@@ -17,7 +17,7 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:railway",
+    "network:backboard.railway.com",
     "fs:project-read"
   ],
   "auth": {

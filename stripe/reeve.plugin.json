@@ -17,7 +17,7 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:stripe"
+    "network:api.stripe.com"
   ],
   "auth": {
     "summary": "加密托管 Stripe API Key（强烈推荐使用最小只读权限 Restricted Key）",

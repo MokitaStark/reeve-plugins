@@ -2,6 +2,9 @@ import { execFile } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
+import {
+  isBlockedMetadataOrLinkLocalHost,
+} from '../_shared/http.mjs';
 
 const MAX_PROTO_BYTES = 1024 * 1024;
 const DEFAULT_MAX_FILES = 200;
@@ -85,27 +88,6 @@ export function resolveInsideWorkspace(rootPath, subPath = '.') {
     throw new Error('不允许通过符号链接访问项目工作区之外的路径');
   }
   return { base, resolved: finalReal, relative: toPosixPath(rel || '.') };
-}
-
-function isBlockedMetadataOrLinkLocalHost(hostname) {
-  const h = String(hostname || '')
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .split('%')[0];
-  if (!h) return true;
-  if (
-    h === '169.254.169.254' ||
-    h === '100.100.100.200' ||
-    h === 'metadata.google.internal' ||
-    h === 'metadata.goog' ||
-    h === '0.0.0.0' ||
-    h === '::'
-  ) {
-    return true;
-  }
-  if (h.startsWith('169.254.') || h.startsWith('0.')) return true;
-  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) return true;
-  return false;
 }
 
 export function validateGrpcTarget(rawTarget) {

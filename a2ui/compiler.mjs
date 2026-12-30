@@ -8,11 +8,16 @@ import {
   parseA2UIStream,
   resolveBoundValue,
 } from './protocol.mjs';
+import {
+  MAX_HTTP_RESPONSE_BYTES,
+  isLoopbackHost,
+  readBoundedText,
+} from '../_shared/http.mjs';
 
 const MAX_PLUGIN_UI_DEPTH = 10;
 const MAX_PLUGIN_UI_NODES = 180;
 const MAX_LIST_ITEMS = 25;
-const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
+
 const MAX_VALIDATION_REGEXP_LEN = 256;
 const FIELD_KEY_PREFIX = 'a2uiField::';
 
@@ -1029,11 +1034,6 @@ export function compileSurfaceToRenderUISpec(surface, options = {}) {
 
 // ---------- 安全远端 A2UI Agent HTTP 客户端 ----------
 
-function isLoopbackHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
-}
-
 export function sanitizeAuthHeaderName(raw) {
   const cleaned = String(raw || 'Authorization').trim() || 'Authorization';
   if (!/^[A-Za-z0-9-]+$/.test(cleaned) || cleaned.length > 64) {
@@ -1128,35 +1128,6 @@ export function inspectA2UIEnvStatus() {
     authHeader,
     authHeaderValid,
   };
-}
-
-async function readBoundedText(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
-  if (!res?.body || typeof res.body.getReader !== 'function') {
-    const text = await res.text();
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
-      throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-    }
-    return text;
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = value instanceof Uint8Array ? value : Buffer.from(value);
-      total += chunk.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-      }
-      chunks.push(chunk);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, total).toString('utf8');
 }
 
 /** 向已配置的 A2UI_ENDPOINT_URL 转发用户交互事件并解析回流消息。 */

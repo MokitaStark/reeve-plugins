@@ -1,6 +1,18 @@
 import crypto from 'node:crypto';
+import {
+  isLoopbackHost,
+  isBlockedMetadataOrLinkLocalHost,
+  assertSafeHttpBaseUrl as _sharedAssertSafeHttpBaseUrl,
+  buildSafeHttpUrl as _sharedBuildSafeHttpUrl,
+  readBoundedText,
+} from '../_shared/http.mjs';
+export function assertSafeHttpBaseUrl(rawUrl, label = 'AWS_ENDPOINT_URL') {
+  return _sharedAssertSafeHttpBaseUrl(rawUrl, label);
+}
+function buildSafeHttpUrl(baseUrl, apiPath, label = 'AWS_ENDPOINT_URL') {
+  return _sharedBuildSafeHttpUrl(baseUrl, apiPath, label);
+}
 
-const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 15_000;
 
 const ALLOWED_EC2_STATES = new Set([
@@ -12,118 +24,7 @@ const ALLOWED_EC2_STATES = new Set([
   'stopped',
 ]);
 
-function isLoopbackHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
-}
-
-function isBlockedMetadataOrLinkLocalHost(hostname) {
-  const h = String(hostname || '')
-    .toLowerCase()
-    .replace(/\.$/, '')
-    .replace(/^\[|\]$/g, '')
-    .split('%')[0];
-  if (!h) return true;
-  if (
-    h === '169.254.169.254' ||
-    h === '100.100.100.200' ||
-    h === 'metadata.google.internal' ||
-    h === 'metadata.goog' ||
-    h === 'metadata.azure.internal' ||
-    h === 'instance-data' ||
-    h === 'instance-data.ec2.internal' ||
-    h === '0.0.0.0' ||
-    h === '::' ||
-    h === 'fd00:ec2::254'
-  ) {
-    return true;
-  }
-  if (h.startsWith('169.254.') || h.startsWith('0.')) {
-    return true;
-  }
-  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) {
-    return true;
-  }
-  return false;
-}
-
 /** 校验基础 Endpoint URL，执行 SSRF 纵深拦截并强制 HTTPS（仅本机回环允许 HTTP）。 */
-export function assertSafeHttpBaseUrl(rawUrl, label = 'AWS_ENDPOINT_URL') {
-  let u;
-  try {
-    u = new URL(String(rawUrl || '').trim());
-  } catch {
-    throw new Error(`${label} 格式无效`);
-  }
-  if (u.username || u.password) {
-    throw new Error(`${label} 禁止包含 URL 凭据`);
-  }
-  const host = u.hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
-  if (isBlockedMetadataOrLinkLocalHost(host)) {
-    throw new Error(`${label} 禁止指向云厂商元数据地址或保留地址`);
-  }
-  if (u.protocol === 'https:') {
-    return u.toString().replace(/\/+$/, '');
-  }
-  if (u.protocol === 'http:' && isLoopbackHost(host)) {
-    return u.toString().replace(/\/+$/, '');
-  }
-  throw new Error(`${label} 仅支持 HTTPS（仅本机回环地址允许 HTTP）`);
-}
-
-function buildSafeHttpUrl(baseUrl, apiPath, label = 'AWS_ENDPOINT_URL') {
-  const safeBase = assertSafeHttpBaseUrl(baseUrl, label);
-  const raw = String(apiPath || '/');
-  if (!raw.startsWith('/') || /[\x00-\x1f\x7f\\]/.test(raw) || raw.startsWith('//')) {
-    throw new Error('API 路径非法');
-  }
-  const pathOnly = raw.split('?')[0].split('#')[0];
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathOnly);
-  } catch {
-    throw new Error('API 路径包含无效编码');
-  }
-  const hasTraversal = (p) => p.split('/').some((seg) => seg === '..' || seg === '.');
-  if (hasTraversal(pathOnly) || hasTraversal(decoded)) {
-    throw new Error('API 路径禁止包含目录穿越段');
-  }
-  const baseObj = new URL(safeBase);
-  const url = new URL(`${safeBase}${raw}`);
-  if (url.origin !== baseObj.origin) {
-    throw new Error('API 路径企图跨越目标域源');
-  }
-  return url;
-}
-
-async function readBoundedText(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
-  if (!res?.body || typeof res.body.getReader !== 'function') {
-    const text = await res.text();
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
-      throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-    }
-    return text;
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = value instanceof Uint8Array ? value : Buffer.from(value);
-      total += chunk.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-      }
-      chunks.push(chunk);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, total).toString('utf8');
-}
 
 /** 严格脱敏 AWS 凭据、签名头、Session Token 及常见密钥模式。 */
 export function sanitizeAwsMessage(raw) {

@@ -17,7 +17,7 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:linear"
+    "network:api.linear.app"
   ],
   "auth": {
     "summary": "加密托管 Linear Personal API Key，或通过 OAuth 2.0 应用完成浏览器授权",

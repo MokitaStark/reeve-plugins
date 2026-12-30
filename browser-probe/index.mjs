@@ -5,6 +5,9 @@ import { lstat, mkdir, realpath, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import {
+  isBlockedMetadataOrLinkLocalIP,
+} from '../_shared/http.mjs';
 
 const MAX_PROBE_BODY_BYTES = 2 * 1024 * 1024;
 const MAX_PROBE_REDIRECTS = 5;
@@ -57,31 +60,6 @@ export function formatCdpRemoteArgs(args = []) {
     .filter(Boolean)
     .join(' ')
     .slice(0, 500);
-}
-
-function isBlockedMetadataOrLinkLocalIP(rawIp) {
-  const cleaned = String(rawIp || '').trim().toLowerCase().split('%')[0];
-  if (!cleaned) return true;
-  if (cleaned.startsWith('::ffff:')) {
-    const tail = cleaned.slice('::ffff:'.length);
-    if (net.isIPv4(tail)) {
-      return isBlockedMetadataOrLinkLocalIP(tail);
-    }
-    const hexParts = tail.split(':');
-    if (hexParts.length === 2 && /^[0-9a-f]{1,4}$/.test(hexParts[0]) && /^[0-9a-f]{1,4}$/.test(hexParts[1])) {
-      const hi = parseInt(hexParts[0], 16);
-      const lo = parseInt(hexParts[1], 16);
-      const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
-      return isBlockedMetadataOrLinkLocalIP(ipv4);
-    }
-  }
-  if (net.isIPv4(cleaned)) {
-    return cleaned.startsWith('169.254.') || cleaned.startsWith('0.') || cleaned === '100.100.100.200';
-  }
-  if (net.isIPv6(cleaned)) {
-    return cleaned === '::' || cleaned === 'fd00:ec2::254' || /^fe[89ab][0-9a-f]:/.test(cleaned);
-  }
-  return false;
 }
 
 export async function assertSafeProbeUrl(raw) {

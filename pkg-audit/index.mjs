@@ -2,9 +2,19 @@ import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { lstat, readdir, readFile, stat } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
+import {
+  MAX_HTTP_RESPONSE_BYTES,
+  isLoopbackHost,
+  isBlockedMetadataOrLinkLocalIP,
+  assertSafeHttpBaseUrl as _sharedAssertSafeHttpBaseUrl,
+  readBoundedText,
+} from '../_shared/http.mjs';
+export function assertSafeHttpBaseUrl(rawUrl, label = 'OSV_API_URL') {
+  return _sharedAssertSafeHttpBaseUrl(rawUrl, label);
+}
 
 let pluginContext = null;
-const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
+
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
 const MAX_LOCKFILE_BYTES = 8 * 1024 * 1024;
 const MAX_DISCOVERED_FILES = 40;
@@ -30,98 +40,6 @@ const SKIP_DIRS = new Set([
   '.turbo',
   'coverage',
 ]);
-
-function isLoopbackHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
-}
-
-function isBlockedMetadataOrLinkLocalIP(rawIp) {
-  const cleaned = String(rawIp || '').trim().toLowerCase().split('%')[0];
-  if (!cleaned) return true;
-  if (cleaned.startsWith('::ffff:')) {
-    const tail = cleaned.slice('::ffff:'.length);
-    if (net.isIPv4(tail)) {
-      return isBlockedMetadataOrLinkLocalIP(tail);
-    }
-    const hexParts = tail.split(':');
-    if (hexParts.length === 2 && /^[0-9a-f]{1,4}$/.test(hexParts[0]) && /^[0-9a-f]{1,4}$/.test(hexParts[1])) {
-      const hi = parseInt(hexParts[0], 16);
-      const lo = parseInt(hexParts[1], 16);
-      const ipv4 = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
-      return isBlockedMetadataOrLinkLocalIP(ipv4);
-    }
-  }
-  if (net.isIPv4(cleaned)) {
-    return cleaned.startsWith('169.254.') || cleaned.startsWith('0.') || cleaned === '100.100.100.200';
-  }
-  if (net.isIPv6(cleaned)) {
-    return cleaned === '::' || cleaned === 'fd00:ec2::254' || /^fe[89ab][0-9a-f]:/.test(cleaned);
-  }
-  return false;
-}
-
-export function assertSafeHttpBaseUrl(rawUrl, label = 'OSV_API_URL') {
-  let u;
-  try {
-    u = new URL(String(rawUrl || '').trim());
-  } catch {
-    throw new Error(`${label} 格式无效`);
-  }
-  if (u.username || u.password) {
-    throw new Error(`${label} 禁止包含 URL 凭据`);
-  }
-  const host = u.hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
-  if (
-    !host ||
-    host === '169.254.169.254' ||
-    host === '100.100.100.200' ||
-    host === 'metadata.google.internal' ||
-    host === 'metadata.goog' ||
-    host === 'metadata.azure.internal' ||
-    host === 'instance-data' ||
-    host === 'instance-data.ec2.internal' ||
-    isBlockedMetadataOrLinkLocalIP(host)
-  ) {
-    throw new Error(`${label} 禁止指向云厂商元数据或链路本地地址`);
-  }
-  if (u.protocol === 'https:') {
-    return u.toString().replace(/\/+$/, '');
-  }
-  if (u.protocol === 'http:' && isLoopbackHost(host)) {
-    return u.toString().replace(/\/+$/, '');
-  }
-  throw new Error(`${label} 仅支持 HTTPS（仅本机回环地址允许 HTTP）`);
-}
-
-async function readBoundedText(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
-  if (!res?.body || typeof res.body.getReader !== 'function') {
-    const text = await res.text();
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
-      throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-    }
-    return text;
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = value instanceof Uint8Array ? value : Buffer.from(value);
-      total += chunk.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-      }
-      chunks.push(chunk);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, total).toString('utf8');
-}
 
 export async function readBoundedJson(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
   const text = await readBoundedText(res, maxBytes);

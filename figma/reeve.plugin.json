@@ -17,7 +17,9 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:figma",
+    "network:api.figma.com",
+    "network:*.figma.com",
+    "network:*.amazonaws.com",
     "fs:project-read",
     "fs:project-write"
   ],

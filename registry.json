@@ -152,7 +152,7 @@
         "项目 Git 仓库；私有仓库建议配置 GITHUB_TOKEN / GH_TOKEN / GITLAB_TOKEN 或登录 gh CLI"
       ],
       "featured": true,
-      "sha256": "43dc0d04d389ce923d857ff7b08116f1fe447cb6014c23fba06f98b9cd910a60",
+      "sha256": "a6d4c60688563101993dd37df9bd7b9aa31068c47a7b184c050b9ce6fb684103",
       "permissionRisk": "high"
     },
     {
@@ -335,7 +335,7 @@
         "token"
       ],
       "permissions": [
-        "network:vercel",
+        "network:api.vercel.com",
         "fs:project-read"
       ],
       "skillsCount": 1,
@@ -345,7 +345,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "8273dd4a5455a34d1bc5ee032793276ea8069786e93c7a093b0c9587d42758d3",
+      "sha256": "61696f1a771de95017c14b742ded6548301eb1cd66002d7473422023517084c6",
       "permissionRisk": "medium"
     },
     {
@@ -389,7 +389,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "bb424a13bb0639d0b04522542cae33ae448701f6ccb35ab2c5c5975b151a0f4a",
+      "sha256": "809aa3fe01060bcbcc3be1d7ff21ff5789a6158bc92933beab8a399e72c3a753",
       "permissionRisk": "medium"
     },
     {
@@ -424,7 +424,7 @@
         "token"
       ],
       "permissions": [
-        "network:cloudflare",
+        "network:api.cloudflare.com",
         "fs:project-read"
       ],
       "skillsCount": 1,
@@ -434,7 +434,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "0831c23ff0f50bd0afe623080a328bc8615482251b155b9861d53c51c2022c6e",
+      "sha256": "2ed82f5b6306e709f8421da76a8e4a3825a267f948365cf2c021f2d9e15b0f1b",
       "permissionRisk": "medium",
       "contractVersion": 1
     },
@@ -473,7 +473,7 @@
         "需配置环境变量 SENTRY_AUTH_TOKEN"
       ],
       "featured": true,
-      "sha256": "a055c02292fdcc750fd58d1c0e61c62433bcee60c0dfe377d90a118b49cb86b1",
+      "sha256": "2b35447eb7a096b65b05271e66a0f41a5e3bcfebca5f533e47de8e16ff96710e",
       "permissionRisk": "medium"
     },
     {
@@ -508,7 +508,7 @@
         "需配置 DATADOG_API_KEY 与 DATADOG_APP_KEY"
       ],
       "featured": true,
-      "sha256": "7c9ac2fff9861e77a7855fec3dbcf733926e15a583b6765f80d5d572495e40bb",
+      "sha256": "485b1a15cbda192b61ce62e59a59cddda64e4acff625c7df595a859e315358be",
       "permissionRisk": "medium"
     },
     {
@@ -543,7 +543,7 @@
         "需配置 GRAFANA_URL + GRAFANA_TOKEN（或 PROMETHEUS_URL / LOKI_URL）"
       ],
       "featured": false,
-      "sha256": "e931623fef607eb389073c5eea6fd8f8a6a99eaf623408fec33acf15a0a91541",
+      "sha256": "d8adfe0d8661e67bd85f3d735db306beb749acbe47df7cc255fc054490069202",
       "permissionRisk": "medium"
     },
     {
@@ -570,7 +570,7 @@
       "kind": "worker",
       "path": "./pagerduty",
       "permissions": [
-        "network:pagerduty"
+        "network:api.pagerduty.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -578,7 +578,7 @@
         "需配置 PAGERDUTY_API_KEY（写操作另需 PAGERDUTY_FROM_EMAIL）"
       ],
       "featured": false,
-      "sha256": "565c545c1e4022fef32a9e6b1462542ab3d7ec70c9ebc0cbde43b31a99d05179",
+      "sha256": "d364a1322c5d0adb401d543ec5aaf0f921dc92453f98f938423e317dd6d9d0fe",
       "permissionRisk": "medium"
     },
     {
@@ -613,7 +613,7 @@
         "需配置 POSTHOG_PERSONAL_API_KEY 与 POSTHOG_PROJECT_ID"
       ],
       "featured": false,
-      "sha256": "760a40fdbede8edb22d54c1db0a69462e4e794ac84e7a4c4bd239720fc523848",
+      "sha256": "fe6d28ead22c66304facce09cf4e96cc091474e34acb2a52e19b8301592070e7",
       "permissionRisk": "medium"
     },
     {
@@ -678,7 +678,7 @@
         "token"
       ],
       "permissions": [
-        "network:linear"
+        "network:api.linear.app"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -686,7 +686,7 @@
         "需配置环境变量 LINEAR_API_KEY"
       ],
       "featured": false,
-      "sha256": "87b03f603f12960069d3ee5a6b7344892476d7b6f649c52672365cff77df2176",
+      "sha256": "79b3eb5d793eec34af540ad84ab1837c8642fbc5ad8883e94d16de0c16536723",
       "permissionRisk": "medium"
     },
     {
@@ -716,7 +716,7 @@
         "token"
       ],
       "permissions": [
-        "network:notion"
+        "network:api.notion.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -724,7 +724,7 @@
         "需配置环境变量 NOTION_TOKEN"
       ],
       "featured": false,
-      "sha256": "92c838f2ceb161a873343a36577e9ede9035a7d44f0170ee34618fc70a5244cf",
+      "sha256": "5172a2ed94173043f26990546a8a41988ee0430452b9e55b0fa9c5e5adfe429a",
       "permissionRisk": "medium"
     },
     {
@@ -761,7 +761,7 @@
         "支持本机 Chrome 微信/QQ 扫码登录免配置直读，或通过 OAuth 2.0 / 环境变量配置开放平台凭据"
       ],
       "featured": false,
-      "sha256": "86e1c627dec9891373d2536758fb4c6540d25a83dac009e1d77ed2f1ec4da0aa",
+      "sha256": "6b0008ca6430e154b2e33251d2bb92879e6f3327eefd486b4a1078675a331212",
       "permissionRisk": "high"
     },
     {
@@ -792,7 +792,9 @@
         "token"
       ],
       "permissions": [
-        "network:figma",
+        "network:api.figma.com",
+        "network:*.figma.com",
+        "network:*.amazonaws.com",
         "fs:project-read",
         "fs:project-write"
       ],
@@ -802,7 +804,7 @@
         "需配置环境变量 FIGMA_TOKEN（Personal Access Token）"
       ],
       "featured": true,
-      "sha256": "da7fc371fda61c16c027c0311eb24171d82532da0afe1b34c88ca089ba933a69",
+      "sha256": "e4bcdfa92e4b333da2287187e9b0727d1291188c5e7a42fe49be4c384c26fb53",
       "permissionRisk": "high"
     },
     {
@@ -898,7 +900,8 @@
       "kind": "worker",
       "path": "./yuque",
       "permissions": [
-        "network:yuque"
+        "network:www.yuque.com",
+        "network:*.yuque.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -906,7 +909,7 @@
         "需配置环境变量 YUQUE_TOKEN"
       ],
       "featured": false,
-      "sha256": "2d4df7235efb411fedd3addd2877e9927901ae174cbcfb29e6ba396a2056bafe",
+      "sha256": "220076b8a652205b661be800b5bb1233df24edf8cfb458cefb63141cb81aa774",
       "permissionRisk": "medium"
     },
     {
@@ -941,7 +944,7 @@
         "需配置 ATLASSIAN_BASE_URL 与 ATLASSIAN_EMAIL / ATLASSIAN_API_TOKEN（或 ATLASSIAN_PAT）"
       ],
       "featured": false,
-      "sha256": "268f2f1b16701baea82280b6a031dd3330624e5980bf0c3e782277781450eaf9",
+      "sha256": "042d3bb1b5077b96622fcd2e0d73dedbfa5b1edbf8a27520d1e0dab3e660c52b",
       "permissionRisk": "medium"
     },
     {
@@ -968,7 +971,7 @@
       "kind": "worker",
       "path": "./tapd",
       "permissions": [
-        "network:tapd"
+        "network:api.tapd.cn"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -976,7 +979,7 @@
         "需配置 TAPD_API_USER、TAPD_API_PASSWORD 与 TAPD_WORKSPACE_ID"
       ],
       "featured": false,
-      "sha256": "e8027c705478cde5332448dbc26bedd4700cdeb76b30b5627645770bb6bbb47b",
+      "sha256": "56f70035de0408ef1a996c185b4ec84b0fcbfbd1482b381b79069ee6422a946f",
       "permissionRisk": "medium"
     },
     {
@@ -1012,7 +1015,7 @@
         "支持 Google OAuth 2.0 本地回调自动刷新，或配置环境变量 GOOGLE_ACCESS_TOKEN"
       ],
       "featured": true,
-      "sha256": "d29ca88ca80790bbbcb6a1a3d4c0f9fc48a37b2e4d4f71cf9d0b5cf4be0df1cd",
+      "sha256": "60cabe152e6679617398d31c52d1fd506ea562e68573256701ac42a303cb34c6",
       "permissionRisk": "high"
     },
     {
@@ -1038,7 +1041,7 @@
       "kind": "worker",
       "path": "./airtable",
       "permissions": [
-        "network:airtable"
+        "network:api.airtable.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1046,7 +1049,7 @@
         "需配置环境变量 AIRTABLE_TOKEN"
       ],
       "featured": false,
-      "sha256": "73745868cd9a4703f1267e7404e873a7cbd0be6f837d25b5b457343d819affa0",
+      "sha256": "8ab88610c238f89697994ae3a996d0008cf8fe5197564a0df0719fe9d2c1220e",
       "permissionRisk": "medium"
     },
     {
@@ -1076,7 +1079,8 @@
         "token"
       ],
       "permissions": [
-        "network:slack"
+        "network:slack.com",
+        "network:*.slack.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1084,7 +1088,7 @@
         "需配置环境变量 SLACK_BOT_TOKEN"
       ],
       "featured": false,
-      "sha256": "f69dce36c51a3efcbe598c55215e862e1d94c1eeaef8bfd393c48a69643ead78",
+      "sha256": "43f2e4d5e7d14b2920cc19b82a492b87450d59722e4af9d3560430ede0762f91",
       "permissionRisk": "medium"
     },
     {
@@ -1111,7 +1115,8 @@
       "kind": "worker",
       "path": "./discord",
       "permissions": [
-        "network:discord"
+        "network:discord.com",
+        "network:*.discord.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1119,7 +1124,7 @@
         "需配置 DISCORD_BOT_TOKEN 或 DISCORD_WEBHOOK_URL"
       ],
       "featured": false,
-      "sha256": "b2327aef3185a6812fa0dbb3f205b438697e1804175d030e21e29b4353f60ada",
+      "sha256": "1b5292f23737a9beb67e11b99ed229a6dd62deb8d34ef0d6412bac831557c3c5",
       "permissionRisk": "medium"
     },
     {
@@ -1154,7 +1159,7 @@
         "需配置 TEAMS_GRAPH_TOKEN 或 TEAMS_WEBHOOK_URL"
       ],
       "featured": false,
-      "sha256": "1e03c48b902dbbb88cc0cfc8692020001fa7bfa098d12d8ad5e78c55396362cc",
+      "sha256": "7743ca6041a08721bfe652a0d3278ca2abd2815b15abc8d3659479f9132e92af",
       "permissionRisk": "medium"
     },
     {
@@ -1182,7 +1187,8 @@
       "kind": "worker",
       "path": "./feishu",
       "permissions": [
-        "network:feishu"
+        "network:open.feishu.cn",
+        "network:open.larksuite.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1190,7 +1196,7 @@
         "需配置 FEISHU_WEBHOOK_URL 或 FEISHU_APP_ID / FEISHU_APP_SECRET"
       ],
       "featured": false,
-      "sha256": "e3db61b8f4491d6b4846bdd5c9d1f6ff773d4dca01b3af8b64c84688d5344739",
+      "sha256": "95d4a6585237309dffe0d5fff8c9877ed7e33eb7160b5e2802fa3c6954bbc0db",
       "permissionRisk": "medium"
     },
     {
@@ -1217,7 +1223,7 @@
       "kind": "worker",
       "path": "./wecom",
       "permissions": [
-        "network:wecom"
+        "network:qyapi.weixin.qq.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1225,7 +1231,7 @@
         "需配置 WECOM_WEBHOOK_URL/KEY 或 WECOM_CORP_ID / WECOM_CORP_SECRET"
       ],
       "featured": false,
-      "sha256": "dc439c224817ebaa76a5882a8d255b86e5d1d6dd9387429558b0b63b66af8603",
+      "sha256": "a17e8d39f54653f78b622ec9997f014f19af4774373ff4dfaa104d017e28ad55",
       "permissionRisk": "medium"
     },
     {
@@ -1251,7 +1257,8 @@
       "kind": "worker",
       "path": "./dingtalk",
       "permissions": [
-        "network:dingtalk"
+        "network:api.dingtalk.com",
+        "network:oapi.dingtalk.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1259,7 +1266,7 @@
         "需配置 DINGTALK_WEBHOOK_URL（可选 SECRET）或 DINGTALK_APP_KEY / DINGTALK_APP_SECRET"
       ],
       "featured": false,
-      "sha256": "2e9a85c5e9c4a3ba956d66947015f0ddfa6c52e8821c48bb399d8e7b142dde16",
+      "sha256": "25ac365f2c12504c8b607357ea08a4364728b58f8ccde474692ebe19c545bb01",
       "permissionRisk": "medium"
     },
     {
@@ -1294,7 +1301,7 @@
         "需配置 S3_ACCESS_KEY_ID 与 S3_SECRET_ACCESS_KEY"
       ],
       "featured": false,
-      "sha256": "01458719a4a1d34675847fc2e56d6e1aed15fd9c8e4e4021e8aa30a66452ab1c",
+      "sha256": "9223a779c4ff0fd53b50b963de5e4957cce246dc4e73e48a0f7d90bce0b5c9c4",
       "permissionRisk": "medium"
     },
     {
@@ -1323,7 +1330,7 @@
         "token"
       ],
       "permissions": [
-        "network:stripe"
+        "network:api.stripe.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1331,7 +1338,7 @@
         "需配置环境变量 STRIPE_API_KEY"
       ],
       "featured": false,
-      "sha256": "47833f4d8401bcb831cb2ade6e3acf40b769fcf1bce664bcba43683d4763f6d4",
+      "sha256": "dd98baa08625244bd329671c7288c7f73e811079bc687907bb63d8af24680bce",
       "permissionRisk": "medium"
     },
     {
@@ -1404,7 +1411,7 @@
         "开箱即用（若需无头渲染与截图需本机安装 Chrome/Chromium）"
       ],
       "featured": false,
-      "sha256": "a74c52f6dcca6e404cf77f0b2d661eb7c0893a91982aa2f2378bd11a04db13ca",
+      "sha256": "5f03913e694b2039f834e7a9c190c85b47712a26de7e638b19bcfadb27177e12",
       "permissionRisk": "high",
       "contractVersion": 1
     },
@@ -1433,7 +1440,7 @@
       "path": "./pkg-audit",
       "permissions": [
         "fs:project-read",
-        "network:osv"
+        "network:api.osv.dev"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1441,7 +1448,7 @@
         "开箱即用（无需 API Key）"
       ],
       "featured": false,
-      "sha256": "95216a8d862b67eebc8f54bd2fc37c428cb645f915a74a0cd3f30a0ab242aa9d",
+      "sha256": "33b784e25c94c35b209455747976b242028b725622663b15fb9a66a319cc89f5",
       "permissionRisk": "medium",
       "contractVersion": 1
     },
@@ -1558,7 +1565,7 @@
         "开箱即用（纯本地即可使用；对接远端服务可选配置 A2UI_ENDPOINT_URL / A2UI_API_KEY）"
       ],
       "featured": true,
-      "sha256": "8973b7c8fed54deedae184087ccf12431d176aacfecb19155404fc8698fad33e",
+      "sha256": "5dd505cc189d96814eb660bd061bd5d3c5af8f0161f2a8645683131e94cf21fa",
       "permissionRisk": "high"
     },
     {
@@ -1628,7 +1635,7 @@
         "token"
       ],
       "permissions": [
-        "network:railway",
+        "network:backboard.railway.com",
         "fs:project-read"
       ],
       "skillsCount": 1,
@@ -1638,7 +1645,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "1f3acc97e49a1e6d32fe574058671ac0edf74e3f6c54a45cbc40c85391e83396",
+      "sha256": "1c70152cb35e26a336b33e9577c814d518098d82a5a5397080afd2426a20015e",
       "permissionRisk": "medium"
     },
     {
@@ -1670,7 +1677,7 @@
         "token"
       ],
       "permissions": [
-        "network:fly-io",
+        "network:api.machines.dev",
         "fs:project-read"
       ],
       "skillsCount": 1,
@@ -1680,7 +1687,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "61535a1fb766fa7b1ea06281f229b02c8fb65bc1ee0e861b39e714a5897d9391",
+      "sha256": "35638d128c10e7fd1ff4c4c907d3780598dec7cbcee4a445b33293ac2de554c5",
       "permissionRisk": "medium"
     },
     {
@@ -1710,7 +1717,7 @@
         "token"
       ],
       "permissions": [
-        "network:netlify",
+        "network:api.netlify.com",
         "fs:project-read"
       ],
       "skillsCount": 1,
@@ -1720,7 +1727,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "c55dd73e2a4abe33ad33cf84204348505ada0045f352589ac2dd945da0140e7e",
+      "sha256": "83625be41e9ad93cb6774eb206208706405e58cffe58b24d67a18721d5e854dd",
       "permissionRisk": "medium"
     },
     {
@@ -1750,7 +1757,7 @@
         "token"
       ],
       "permissions": [
-        "network:render",
+        "network:api.render.com",
         "fs:project-read"
       ],
       "skillsCount": 1,
@@ -1760,7 +1767,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "66088aaa4b11eca235bf972edc59fb486e09f7e4e8f237aac92bb82731575050",
+      "sha256": "834d8b00d70ed96cd361afe17e7082bb41b44fffdf4d1b7d3ddb385ecc21d9b4",
       "permissionRisk": "medium"
     },
     {
@@ -1791,7 +1798,7 @@
         "token"
       ],
       "permissions": [
-        "network:clerk"
+        "network:api.clerk.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1800,7 +1807,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "007f2064609ee91d3286cdee44a1ef9bce4cb4ec8a3151629c775633a574bad9",
+      "sha256": "2e74ed94d0daca053c7190135209a72c1a122e481fd3651b82a2976646ed3367",
       "permissionRisk": "medium"
     },
     {
@@ -1837,7 +1844,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "c4b6ce941038683b0ae6ef7b0059c0c6083e85ad54d984260a22e83e34705734",
+      "sha256": "05191d47875525d5aa0e685930a7518fb814ee43bd275600de0ce50023a34b38",
       "permissionRisk": "medium"
     },
     {
@@ -1868,7 +1875,7 @@
         "token"
       ],
       "permissions": [
-        "network:resend"
+        "network:api.resend.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1877,7 +1884,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "d502dacee3c901e339b5f5aea605ccef81ef512261ad1b05c0c72307f40dffe9",
+      "sha256": "e6dfce9c2e01f94bc72e6a9590b418a1a727681399e3d229e807b925b2c360ed",
       "permissionRisk": "medium"
     },
     {
@@ -1905,7 +1912,7 @@
       "kind": "worker",
       "path": "./lemonsqueezy",
       "permissions": [
-        "network:lemonsqueezy"
+        "network:api.lemonsqueezy.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1914,7 +1921,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "9badd540c776670e4eebbbfafa43786450fbf588bda106c2aab351b11ff3ae9d",
+      "sha256": "8a259584d2cc4a2e5b66b580c4f5302915ef2367d62d56561c338485104e6c68",
       "permissionRisk": "medium"
     },
     {
@@ -1942,7 +1949,8 @@
       "kind": "worker",
       "path": "./paddle",
       "permissions": [
-        "network:paddle"
+        "network:api.paddle.com",
+        "network:sandbox-api.paddle.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1951,7 +1959,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "47536a2b166132cc1ac72f6afb19e01fb5d0acb9310196b3619a9282cd2df7d5",
+      "sha256": "5bbfb34b436ec6d76c8b60cb25164253f407e4b41dc4321152c8049005ca5f93",
       "permissionRisk": "medium"
     },
     {
@@ -1988,7 +1996,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "170ed7d3e21a5108207056fd75192c6391e13fe7177fe5a6aff021d36806be4c",
+      "sha256": "b434de8e50719cb9421bb024cd0429924e536768092b96e3d9cb06c41eda253d",
       "permissionRisk": "high"
     },
     {
@@ -2024,7 +2032,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "810f8779e3a1a9fee27eaa13f439bbe0762b9ce264b88c8abfe9ca0b460773ed",
+      "sha256": "c0aace70a5d94449987f13c9af11a13e847b0bf13353b5abe23b6a4d20cabfb8",
       "permissionRisk": "medium"
     },
     {
@@ -2060,7 +2068,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "dabce376ba94c65a13f8ded6e52675398c940d33a55f93e10f9d4c75dc2ca574",
+      "sha256": "661d4fed02ef46ea590b7aaa05692d4b7101d995cfee6ceaa77bb5fa61e8fa1c",
       "permissionRisk": "medium"
     },
     {
@@ -2096,7 +2104,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "f09a6ed0e2ab78beba495bdb49a1d5913e348d4c3dfc7351e1fe57719fa670b5",
+      "sha256": "9b0c97461343c1eb70d4a4e7721e6ee7896b3c566ae31a14a57d039db715e5b6",
       "permissionRisk": "medium"
     },
     {
@@ -2123,7 +2131,7 @@
       "kind": "worker",
       "path": "./neon",
       "permissions": [
-        "network:neon"
+        "network:console.neon.tech"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -2132,7 +2140,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "773ad43fd0a6b7fe67a1b24b7307269b5a5b229a03631e8c8f92c7b27e9f4adc",
+      "sha256": "b57947b2d53b262aa8af1056500c88349cd4aafcb1db62113d232043d778f3a9",
       "permissionRisk": "medium"
     },
     {
@@ -2169,7 +2177,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "fb2c091036fae0520f61a1b088077dfefb96da902aa697ee41956d4b6de94164",
+      "sha256": "fb54747836e6837d461e82cfa3636f7aaf9658b86fab6ea6f56b223839b42303",
       "permissionRisk": "medium"
     },
     {
@@ -2207,7 +2215,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "28b350e24512a372022b0a25060f4889ec75e6f4cdcdd864be9fa95734c371f3",
+      "sha256": "ecd19e23e96b37daade8fcc23f5856520eb18cc8b86b3e0a6ec9b74a1f447ad3",
       "permissionRisk": "high"
     },
     {
@@ -2244,7 +2252,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "3e8f3d8b6a9a53c8e5defce25d650dfa6c935098b226ad1b0aadcee82cd8aaa1",
+      "sha256": "50495685935d692394de8cd04334946014e64d422932308b537db8bde25cf04f",
       "permissionRisk": "medium"
     },
     {
@@ -2282,7 +2290,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "b92cbdcc830a0f962d83697258b1d4c8cc60ab08bcc20712e5545675d3f14c19",
+      "sha256": "4127010343f498bbd8ab84adec3a1fc229abe97b0264ce081332b13a6f20b23a",
       "permissionRisk": "high"
     },
     {
@@ -2395,7 +2403,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "f64cca5b7776f6e0fbc376a614ecc5148a50806509914834fb42687c53dbfa18",
+      "sha256": "eafbb8418bd2ce63f2268196b5ba1a7c168ab1ac241ef91876c98fae20708bc9",
       "permissionRisk": "medium"
     },
     {
@@ -2436,7 +2444,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "1524636d81b62e3f72c9efc441fffeba9354d3942e40e9de0863ec2f853d570e",
+      "sha256": "961a0324d1455d7a0d91fb0a8aa90c0dafc40e9180f15a18d014090670569e69",
       "permissionRisk": "medium"
     },
     {
@@ -2479,7 +2487,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "552745220147ee96ec586aacd93e23a3d6eb78cc62b34b5719610cd68fb075fc",
+      "sha256": "0511e859cbad09ca700da1b06b256368136aefebacb412dc1fe2adc9d9a1b748",
       "permissionRisk": "high"
     },
     {
@@ -2521,7 +2529,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "8344cbb269c3f1af0e74a62dd2d565f3b89005bb532d9374bdc34e9456652138",
+      "sha256": "e4cd88f4339a751a33e892ef5bb3eb541b13b3ae6d5274bf49685c05778ac691",
       "permissionRisk": "medium"
     },
     {
@@ -2562,7 +2570,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "7ddb5a529ea7b9cbef5c59a89912638e8377fa609037086ea3b342f1f95bf8bf",
+      "sha256": "3440cc51bb994e2c047a4c11ae46ccdb2f617229137009f690a0f095bbb5a600",
       "permissionRisk": "medium"
     },
     {
@@ -2599,7 +2607,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "4850702f76ce3ed4413bc0235e3a8761e1c4a6efcbddbbccad43a51c89de9ef0",
+      "sha256": "28025dbc76aabc1cd2ba595f74747ba6fa94b7dbdff4e0f9baef66b11aa72d6d",
       "permissionRisk": "medium"
     },
     {
@@ -2636,7 +2644,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "0248441f6194f8def8057d02a81cf487d3c254dae9a5a09d8ce6099bad7c34cf",
+      "sha256": "83fcd8ac9308d1b7c11782b6f3a9b62cff8c0c7e60cd0d71704f7a7b18e13d8d",
       "permissionRisk": "medium"
     },
     {
@@ -2673,7 +2681,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "70b286dc48c4c8e0692faafc932ac6846fdec37c10ebcd2e03b208194f810050",
+      "sha256": "97f39113e06f684da8c8ef1a005b0deb9a3b1522b6605f80ee5fc6299206ed46",
       "permissionRisk": "medium"
     },
     {
@@ -2748,7 +2756,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "f7915679a8ec63471cf2c8b4e98278eff9a2dcbd8e534066898548f5770407a1",
+      "sha256": "991d3ac18936eecdfc835da1c89e837530bacda463190c738fc29623b8bf5b83",
       "permissionRisk": "medium"
     },
     {
@@ -2786,7 +2794,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "cfccb40c02341748636ac96e0d92d61d1a0b766d14d1b5062c8b2ceb26d08421",
+      "sha256": "48523fb0514838a7a448eb1385720b6e2a51056468c4ad825a6f399dca4854bc",
       "permissionRisk": "high"
     },
     {
@@ -2869,7 +2877,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "44add136f9b49fcb8933d1c5780fb9db8ddd4c361d8c6e45342e7b2d4f388777",
+      "sha256": "fdfafca24c62c4b536292f157d07502231f5b9351d58678559682d66430f1fb5",
       "permissionRisk": "high"
     },
     {
@@ -2906,7 +2914,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "a3b18f3a74e30a1cdc78fb2203925907fdd602a0ef597a7ee11210c6a2128829",
+      "sha256": "d035a71265f77a568e0ca812946d5f362d67a19466f9f6a01b18ce89d53fd12e",
       "permissionRisk": "high"
     },
     {
@@ -2943,7 +2951,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "442a9c2eb8220d3ebbb960421764a2d162ecfc1a530b9518f299b1f0393bb6b4",
+      "sha256": "4442ecca93cf9c4611dcfa6f1893d2b544e5c4bc35e893c887324a325f0c7473",
       "permissionRisk": "high"
     },
     {
@@ -2985,7 +2993,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "abd8c52821621c16dea945577d6c84670767b1ae4acfe26b41e57756b8d80073",
+      "sha256": "50aaed3f4d21fb8659c146c6cfbe768d23f79092004cabc98757bd4a5fe3c146",
       "permissionRisk": "high"
     },
     {
@@ -3193,8 +3201,64 @@
       ],
       "updatedAt": "2026-12-06",
       "featured": true,
-      "sha256": "a08479e801890c5a9544720686871928f6e6eae6c2e8c8b4715971462923c519",
+      "sha256": "252e9fa33429cc85f87b6ef6ed200b8ce6e8548c4f07ff6385c5d516eb9aec75",
       "permissionRisk": "medium"
+    },
+    {
+      "id": "vercel-geist-genui-style",
+      "name": "Vercel Geist",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "极简高对比黑白单色系统与锐利边框，点缀电光蓝焦点。",
+      "locales": {
+        "en": {
+          "title": "Vercel Geist",
+          "description": "Minimalist high-contrast monochrome GenUI style with sharp borders and electric blue accents."
+        }
+      },
+      "category": "主题与外观",
+      "tags": [
+        "genui-style",
+        "genui",
+        "style",
+        "vercel-geist-genui-style"
+      ],
+      "author": "Reeve Official",
+      "kind": "genui-style",
+      "path": "./vercel-geist-genui-style",
+      "releaseNotes": "内置 Vercel Geist 生成式 UI 风格插件。",
+      "updatedAt": "2026-12-26",
+      "featured": true,
+      "sha256": "170e2995000dabebcf8bfe2daf58bc0ca28cbf2cb1514e99d9d47ad50f4555f8",
+      "permissionRisk": "low"
+    },
+    {
+      "id": "catppuccin-genui-style",
+      "name": "Catppuccin 柔彩",
+      "version": "1.0.0",
+      "reeveVersion": ">=0.1.020",
+      "description": "柔和温润的 Latte（浅色）与 Mocha（深色）低疲劳色彩体系，舒展圆角与柔彩图表。",
+      "locales": {
+        "en": {
+          "title": "Catppuccin Pastel",
+          "description": "Soft Latte (light) and Mocha (dark) low-fatigue GenUI palette with relaxed radii and pastel charts."
+        }
+      },
+      "category": "主题与外观",
+      "tags": [
+        "genui-style",
+        "genui",
+        "style",
+        "catppuccin-genui-style"
+      ],
+      "author": "Reeve Official",
+      "kind": "genui-style",
+      "path": "./catppuccin-genui-style",
+      "releaseNotes": "内置 Catppuccin 柔彩生成式 UI 风格插件。",
+      "updatedAt": "2026-12-26",
+      "featured": true,
+      "sha256": "cce5bdbec1e2ebb34f1956dd6c29080e84b6136ca68f73c02a034cb7d1ff7274",
+      "permissionRisk": "low"
     }
   ]
 }

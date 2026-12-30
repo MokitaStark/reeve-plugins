@@ -17,7 +17,7 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:clerk"
+    "network:api.clerk.com"
   ],
   "auth": {
     "summary": "加密托管 Clerk Backend Secret Key，安全排查用户、组织与活跃会话",

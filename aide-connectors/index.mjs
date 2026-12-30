@@ -1,4 +1,11 @@
 import crypto from "node:crypto";
+import {
+  MAX_HTTP_RESPONSE_BYTES,
+  assertSafeHttpUrl,
+  assertSafeResolvedHost,
+  readBoundedText,
+  safeFetch,
+} from "../_shared/http.mjs";
 
 function decodeXMLEntities(text) {
   return String(text || "")
@@ -19,38 +26,24 @@ function extractTag(block, tag) {
   return m ? decodeXMLEntities(m[1]) : "";
 }
 
-function isBlockedHost(hostname) {
-  const host = String(hostname || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
-  if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal")) {
-    return true;
-  }
-  if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(host)) {
-    return true;
-  }
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) {
-    return true;
-  }
-  if (host === "::1" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:")) {
-    return true;
-  }
-  return false;
-}
-
 async function fetchPublicText(rawUrl) {
-  const parsed = new URL(String(rawUrl || "").trim());
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    throw new Error("仅支持 http/https 订阅地址");
-  }
-  if (isBlockedHost(parsed.hostname)) {
-    throw new Error(`出于 SSRF 防护禁止访问本机或私网地址：${parsed.hostname}`);
-  }
-  const resp = await fetch(parsed.toString(), {
-    headers: { "User-Agent": "Reeve-Aide-Connectors-Plugin/1.0" },
+  const safeUrl = assertSafeHttpUrl(rawUrl, "订阅地址", {
+    allowLoopback: false,
+    blockPrivateNetwork: true,
   });
+  await assertSafeResolvedHost(safeUrl, "订阅地址", {
+    allowLoopback: false,
+    blockPrivateNetwork: true,
+  });
+  const resp = await safeFetch(
+    safeUrl,
+    { headers: { "User-Agent": "Reeve-Aide-Connectors-Plugin/1.0" } },
+    { timeoutMs: 15000, label: "订阅地址", allowLoopback: false, blockPrivateNetwork: true },
+  );
   if (!resp.ok) {
     throw new Error(`拉取失败：HTTP ${resp.status}`);
   }
-  return await resp.text();
+  return await readBoundedText(resp, MAX_HTTP_RESPONSE_BYTES);
 }
 
 export function parseRSSItems(xmlText, limit = 10) {

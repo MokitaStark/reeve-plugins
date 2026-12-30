@@ -1,126 +1,21 @@
-const DEFAULT_BASE_URL = 'https://api.resend.com';
-const MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024;
-const EMAIL_ADDRESS_RE = /^(?:[^<>\r\n]+\s*<[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+>|[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+)$/;
-
-function isLoopbackHost(hostname) {
-  const h = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
-  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.localhost');
-}
-
-function isBlockedMetadataOrLinkLocalHost(hostname) {
-  const h = String(hostname || '')
-    .toLowerCase()
-    .replace(/^\[|\]$/g, '')
-    .split('%')[0];
-  if (!h) return true;
-  if (
-    h === '169.254.169.254' ||
-    h === '100.100.100.200' ||
-    h === 'metadata.google.internal' ||
-    h === 'metadata.goog' ||
-    h === '0.0.0.0' ||
-    h === '::'
-  ) {
-    return true;
-  }
-  if (h.startsWith('169.254.') || h.startsWith('0.')) {
-    return true;
-  }
-  if (/^fe[89ab][0-9a-f]:/i.test(h) || h.startsWith('::ffff:')) {
-    return true;
-  }
-  return false;
-}
-
+import {
+  isLoopbackHost,
+  isBlockedMetadataOrLinkLocalHost,
+  assertSafeHttpBaseUrl as _sharedAssertSafeHttpBaseUrl,
+  buildSafeHttpUrl as _sharedBuildSafeHttpUrl,
+  readBoundedText,
+  readBoundedJson,
+} from '../_shared/http.mjs';
 function assertSafeHttpBaseUrl(rawUrl, label = 'RESEND_API_BASE_URL') {
-  let u;
-  try {
-    u = new URL(String(rawUrl || '').trim());
-  } catch {
-    throw new Error(`${label} 格式无效`);
-  }
-  if (u.username || u.password) {
-    throw new Error(`${label} 禁止包含 URL 凭据`);
-  }
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (isBlockedMetadataOrLinkLocalHost(host)) {
-    throw new Error(`${label} 禁止指向云厂商元数据地址或保留地址`);
-  }
-  if (u.protocol === 'https:') {
-    return u.toString().replace(/\/+$/, '');
-  }
-  if (u.protocol === 'http:' && isLoopbackHost(host)) {
-    return u.toString().replace(/\/+$/, '');
-  }
-  throw new Error(`${label} 仅支持 HTTPS（仅本机回环地址允许 HTTP）`);
+  return _sharedAssertSafeHttpBaseUrl(rawUrl, label);
 }
-
 function buildSafeHttpUrl(baseUrl, apiPath, label = 'RESEND_API_BASE_URL') {
-  const safeBase = assertSafeHttpBaseUrl(baseUrl, label);
-  const raw = String(apiPath || '');
-  if (!raw.startsWith('/') || /[\x00-\x1f\x7f\\]/.test(raw) || raw.startsWith('//')) {
-    throw new Error('API 路径非法');
-  }
-  const pathOnly = raw.split('?')[0].split('#')[0];
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathOnly);
-  } catch {
-    throw new Error('API 路径包含无效编码');
-  }
-  const hasTraversal = (p) => p.split('/').some((seg) => seg === '..' || seg === '.');
-  if (hasTraversal(pathOnly) || hasTraversal(decoded)) {
-    throw new Error('API 路径禁止包含目录穿越段');
-  }
-  const baseObj = new URL(safeBase);
-  const url = new URL(`${safeBase}${raw}`);
-  if (url.origin !== baseObj.origin) {
-    throw new Error('API 路径企图跨越目标域源');
-  }
-  return url;
+  return _sharedBuildSafeHttpUrl(baseUrl, apiPath, label);
 }
 
-async function readBoundedText(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
-  if (!res?.body || typeof res.body.getReader !== 'function') {
-    const text = await res.text();
-    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
-      throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-    }
-    return text;
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = value instanceof Uint8Array ? value : Buffer.from(value);
-      total += chunk.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel().catch(() => {});
-        throw new Error(`响应体超过 ${maxBytes} 字节安全上限`);
-      }
-      chunks.push(chunk);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, total).toString('utf8');
-}
+const DEFAULT_BASE_URL = 'https://api.resend.com';
 
-async function readBoundedJson(res, maxBytes = MAX_HTTP_RESPONSE_BYTES) {
-  const text = await readBoundedText(res, maxBytes);
-  if (!text || !text.trim()) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    if (res.ok) {
-      throw new Error(`Resend API 返回了非 JSON 响应 (HTTP ${res.status})`);
-    }
-    return null;
-  }
-}
+const EMAIL_ADDRESS_RE = /^(?:[^<>\r\n]+\s*<[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+>|[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+)$/;
 
 function resolveApiKey() {
   return String(process.env.RESEND_API_KEY || process.env.RESEND_TOKEN || '').trim();
