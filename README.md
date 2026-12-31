@@ -106,7 +106,7 @@
 ## 插件市场与编写教程
 
 - **官方市场索引**：[plugins/registry.json](registry.json) —— 后台自动识别本索引（也可通过 `REEVE_PLUGINS_DIR` 指定），在 Web / 桌面端的「插件市场」直接搜索、分类浏览并一键安装。
-- **编写插件教程**：阅读完整中文开发手册 [39-插件开发教程与市场规范.md](https://github.com/MokitaStark/reeve-releases/blob/main/docs/plugin-development.md)，了解 `reeve.plugin.json`、Worker JSON-Line IPC、只读门禁、凭据脱敏与市场发布流程。
+- **编写插件教程**：阅读完整中文开发手册 [plugin-development.md](https://github.com/MokitaStark/reeve-releases/blob/main/docs/plugin-development.md)，了解 `reeve.plugin.json`、Worker JSON-Line IPC、只读门禁、凭据脱敏与市场发布流程。
 - **入门模板**：复制 [examples/plugins/quick-starter](https://github.com/MokitaStark/reeve-releases/tree/main/examples/plugins/quick-starter) 快速开始开发并运行单测（`bun test`）。
 
 ## 开发与校验约定

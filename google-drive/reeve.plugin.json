@@ -17,7 +17,10 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:google",
+    "network:www.googleapis.com",
+    "network:docs.googleapis.com",
+    "network:sheets.googleapis.com",
+    "network:oauth2.googleapis.com",
     "fs:user-credentials"
   ],
   "tools": [

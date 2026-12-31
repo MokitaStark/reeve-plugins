@@ -18,7 +18,7 @@
 
 ## 权限声明
 
-- `network:google-play`：访问 Google OAuth2 与 Android Publisher API v3。
+- `network:androidpublisher.googleapis.com`、`network:oauth2.googleapis.com`：访问 Google OAuth2 与 Android Publisher API v3。
 - `fs:user-credentials`：按需只读加载本地 Service Account JSON 文件。
 
 ## 工具清单

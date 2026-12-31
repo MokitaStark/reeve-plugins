@@ -257,7 +257,7 @@
           },
           "name": {
             "type": "string",
-            "description": "可选：自定义 DesignTokensDocument.name。"
+            "description": "可选：自定义 Design Tokens 文档名称（name 字段）。"
           },
           "mode": {
             "type": "string",
@@ -286,7 +286,7 @@
     },
     {
       "name": "download_node_baseline",
-      "description": "从 Figma 导出指定节点的 PNG 渲染图并校验保存至项目 .reeve/design-baselines/ 目录，供 Reeve 视觉 Diff 对比器使用。",
+      "description": "从 Figma 导出指定节点的 PNG 渲染图并校验保存至项目 .reeve/design-baselines/ 目录，供改前/改后截图对比与视觉还原核验使用。",
       "readOnly": false,
       "inputSchema": {
         "type": "object",
@@ -366,7 +366,7 @@
     {
       "name": "figma-design-workflow",
       "description": "指导智能体解析 Figma 设计稿结构、导出标准 Design Tokens 与基线截图并高保真实现 UI。",
-      "content": "# Figma 设计还原指南\n\n1. 当用户提供 `figma.com` 链接时，优先调用 `plugin_figma__get_node_design`（链接自带 `node-id` 时会自动提取该局部组件/页面；若无节点 ID 先调用 `get_file_summary` 浏览页面层级）。\n2. 需要将设计稿规范持久化为项目 Design DNA 时，调用 `export_design_tokens` 生成或合并 `.reeve/design-tokens.json`（优先读取 Figma Local Variables，权限受限自动降级 Styles + 节点扫描）。\n3. 需要做改前/改后像素级视觉还原对比时，调用 `download_node_baseline` 将目标 Frame 高清 PNG 保存至 `.reeve/design-baselines/` 供视觉 Diff 对比器加载。\n4. 依据提取出的颜色、字号字重、Auto-Layout 间距（`itemSpacing`、`padding`）与圆角来编写样式，而非凭猜测写死数值。\n5. 需要矢量图标或位图切图时调用 `export_node_images`（SVG/PNG）。\n6. 需在设计稿反馈验收意见时，先经用户确认再调用 `post_comment`。"
+      "content": "# Figma 设计还原指南\n\n1. 当用户提供 `figma.com` 链接时，优先调用 `plugin_figma__get_node_design`（链接自带 `node-id` 时会自动提取该局部组件/页面；若无节点 ID 先调用 `get_file_summary` 浏览页面层级）。\n2. 需要将设计稿规范持久化为结构化令牌时，调用 `export_design_tokens` 生成或合并 `.reeve/design-tokens.json`（优先读取 Figma Local Variables，权限受限自动降级 Styles + 节点扫描）。\n3. 需要做改前/改后像素级视觉还原对比时，调用 `download_node_baseline` 将目标 Frame 高清 PNG 保存至 `.reeve/design-baselines/`，并配合 `browser_screenshot` 在 Markdown 双列表格中并排对比。\n4. 依据提取出的颜色、字号字重、Auto-Layout 间距（`itemSpacing`、`padding`）与圆角来编写样式，而非凭猜测写死数值。\n5. 需要矢量图标或位图切图时调用 `export_node_images`（SVG/PNG）。\n6. 需在设计稿反馈验收意见时，先经用户确认再调用 `post_comment`。"
     }
   ]
 }

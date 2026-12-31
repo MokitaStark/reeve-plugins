@@ -17,7 +17,7 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:tencent-cloud"
+    "network:*.tencentcloudapi.com"
   ],
   "auth": {
     "summary": "加密托管腾讯云 CAM 子账号只读密钥（支持临时 Token），用于原生 TC3 签名诊断",

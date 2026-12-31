@@ -595,11 +595,11 @@ function buildFigmaPanelResult(state = {}) {
             },
             {
               type: 'button',
-              label: '下载 Frame 高清视觉 Diff 基线图',
+              label: '下载 Frame 高清视觉对比基线图',
               variant: 'quiet',
               action: {
                 type: 'insert_text',
-                text: '请调用 Figma 插件的 download_node_baseline 将以下节点的高清 PNG 保存至 .reeve/design-baselines/ 用于视觉对比：',
+                text: '请调用 Figma 插件的 download_node_baseline 将以下节点的高清 PNG 保存至 .reeve/design-baselines/ 用于设计还原对比：',
               },
             },
             {

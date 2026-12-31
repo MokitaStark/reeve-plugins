@@ -168,7 +168,7 @@ describe('Reeve Auth0 身份治理连接器', () => {
     expect(manifest.id).toBe('auth0');
     expect(manifest.version).toBe('1.0.0');
     expect(manifest.engines?.reeve).toBe('>=0.1.020');
-    expect(manifest.permissions).toEqual(['network:auth0']);
+    expect(manifest.permissions).toEqual(['network:*.auth0.com']);
     expect(Object.keys(tools).sort()).toEqual(manifest.tools.map((t) => t.name).sort());
     expect(manifest.tools.every((t) => t.readOnly === true)).toBe(true);
     expect(manifest.slots[0].slot).toBe('right_panel');

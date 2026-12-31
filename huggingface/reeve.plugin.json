@@ -17,7 +17,8 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:huggingface"
+    "network:huggingface.co",
+    "network:api.endpoints.huggingface.cloud"
   ],
   "tools": [
     {

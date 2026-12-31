@@ -10,13 +10,13 @@
 ## 插槽挂载（Plugin Slots）
 
 - `composer-dock`（`conversation.composer.dock`）：在对话输入框上方提供一行紧凑按钮，一键插入调用 4 套设计工程 Skills 的标准指令（基于本地 `insert_text` 动作，零后端进程调用）。
-- `starter-cards`（`conversation.starter`）：在新对话初始页提供 Design Engineer Studio 引导卡片。
+- `starter-cards`（`conversation.starter`）：在新对话初始页提供设计工程规范引导卡片。
 
 ## 内置 Skills 清单
 
-- `design-dna-bootstrap`：勘察项目技术栈与现有样式，生成或重构符合 Prompt Cache 稳定性的 `.reeve/DESIGN.md` 与初始 `.reeve/design-tokens.json`。
+- `design-dna-bootstrap`：勘察项目技术栈与现有样式，生成或重构结构清晰的 `.reeve/DESIGN.md` 与初始 `.reeve/design-tokens.json`。
 - `ui-craft-polish`：从视觉层级、留白节奏、表面对比、完整状态与 Token 一致性五个维度系统打磨界面质感。
-- `wcag-a11y-fix`：结合静态检查与 `browser_design_audit`，修复色彩对比度、语义 HTML、ARIA、键盘焦点环与 `44×44px` 触控热区问题。
+- `wcag-a11y-fix`：结合静态检查与受控浏览器（`browser_inspect_point` / `browser_eval`），修复色彩对比度、语义 HTML、ARIA、键盘焦点环与 `44×44px` 触控热区问题。
 - `ux-persona-critique`：从首次新用户、高频重度用户、移动端单手用户与辅助技术/边界用户四个视角输出带 P0/P1/P2 优先级的可执行 UX 评审报告。
 
 ## 调用方式

@@ -17,7 +17,9 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:expo",
+    "network:api.expo.dev",
+    "network:expo.dev",
+    "network:*.expo.dev",
     "fs:project-read",
     "process:eas"
   ],

@@ -142,10 +142,11 @@ describe('Reeve Design Engineer Kit 纯配置规范套件', () => {
 
     // 核对 Skills 引用的后端协议字段与动态工具名无漂移
     const byName = new Map((manifest.skills || []).map((s) => [s.name, s.content]));
-    expect(byName.get('design-dna-bootstrap')).toContain('styleEntropy');
-    expect(byName.get('design-dna-bootstrap')).toContain('browser_extract_tokens');
+    expect(byName.get('design-dna-bootstrap')).toContain('computedStyles');
+    expect(byName.get('design-dna-bootstrap')).toContain('browser_inspect_point');
+    expect(byName.get('design-dna-bootstrap')).not.toContain('styleEntropy');
     expect(byName.get('ui-craft-polish')).toContain('plugin_design_tokens__scan_token_drift');
-    expect(byName.get('wcag-a11y-fix')).toContain('touch-target');
+    expect(byName.get('wcag-a11y-fix')).toContain('browser_a11y_tree');
     expect(byName.get('wcag-a11y-fix')).not.toContain('ContrastIssues');
     expect(byName.get('wcag-a11y-fix')).not.toContain('TouchTargetIssues');
   });

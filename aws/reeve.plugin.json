@@ -17,7 +17,8 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:aws"
+    "network:*.amazonaws.com",
+    "network:*.amazonaws.com.cn"
   ],
   "auth": {
     "summary": "加密托管 AWS IAM 最小只读访问密钥（支持 STS 临时会话令牌），用于原生 SigV4 诊断",

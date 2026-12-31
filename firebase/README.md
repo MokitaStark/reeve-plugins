@@ -17,7 +17,7 @@
 
 ## 权限声明
 
-- `network:firebase`：访问 Firebase Management / Firestore / Hosting / Remote Config / Identity Toolkit / OAuth2 REST API。
+- `network:firebase.googleapis.com`、`network:firestore.googleapis.com`、`network:firebasehosting.googleapis.com`、`network:firebaseremoteconfig.googleapis.com`、`network:identitytoolkit.googleapis.com`、`network:oauth2.googleapis.com`：访问 Firebase Management / Firestore / Hosting / Remote Config / Identity Toolkit / OAuth2 REST API。
 - `fs:project-read`：只读解析项目工作区内的 `firebase.json`、`.firebaserc` 及所引用的规则文件存在性（经 `lstat`/`realpath` 拦截符号链接越界）。
 - `fs:user-credentials`：按需只读加载本地 Service Account JSON 凭据文件。
 

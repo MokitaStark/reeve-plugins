@@ -379,7 +379,10 @@
         "token"
       ],
       "permissions": [
-        "network:supabase",
+        "network:api.supabase.com",
+        "network:*.supabase.co",
+        "network:*.supabase.in",
+        "network:*.supabase.net",
         "fs:project-read"
       ],
       "skillsCount": 1,
@@ -389,7 +392,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "809aa3fe01060bcbcc3be1d7ff21ff5789a6158bc92933beab8a399e72c3a753",
+      "sha256": "9916c7af2a11afef3d0a6541b429c13e39a77171a9d6893f0a9628ae7b8aa0ad",
       "permissionRisk": "medium"
     },
     {
@@ -500,7 +503,9 @@
       "kind": "worker",
       "path": "./datadog",
       "permissions": [
-        "network:datadog"
+        "network:*.datadoghq.com",
+        "network:*.datadoghq.eu",
+        "network:*.ddog-gov.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -508,7 +513,7 @@
         "需配置 DATADOG_API_KEY 与 DATADOG_APP_KEY"
       ],
       "featured": true,
-      "sha256": "485b1a15cbda192b61ce62e59a59cddda64e4acff625c7df595a859e315358be",
+      "sha256": "70a69f1bf2ce19979ad274a6dc057e78387e29038d7ba2d4e260e92a1ab8450b",
       "permissionRisk": "medium"
     },
     {
@@ -804,7 +809,7 @@
         "需配置环境变量 FIGMA_TOKEN（Personal Access Token）"
       ],
       "featured": true,
-      "sha256": "e4bcdfa92e4b333da2287187e9b0727d1291188c5e7a42fe49be4c384c26fb53",
+      "sha256": "fc60fbd843b75f614c4f3074f9a4e551bb331156b3188e6cfce4dac31e0be509",
       "permissionRisk": "high"
     },
     {
@@ -858,7 +863,6 @@
       "category": "研发协同",
       "tags": [
         "design-engineer",
-        "design-dna",
         "a11y",
         "ux",
         "skills"
@@ -873,7 +877,7 @@
         "开箱即用（纯配置插槽与内置 Skills，零后台进程）"
       ],
       "featured": true,
-      "sha256": "aec2f7c1a5fa40ace63dc03180c0790fe7e52c2fc3524b69491f92ad1a800a62",
+      "sha256": "61cf1962813d3bf5061d2318b0170c2cc29a536dad6e5a8e06b47a950640786c",
       "permissionRisk": "low"
     },
     {
@@ -1006,7 +1010,10 @@
       "kind": "worker",
       "path": "./google-drive",
       "permissions": [
-        "network:google",
+        "network:www.googleapis.com",
+        "network:docs.googleapis.com",
+        "network:sheets.googleapis.com",
+        "network:oauth2.googleapis.com",
         "fs:user-credentials"
       ],
       "skillsCount": 1,
@@ -1015,7 +1022,7 @@
         "支持 Google OAuth 2.0 本地回调自动刷新，或配置环境变量 GOOGLE_ACCESS_TOKEN"
       ],
       "featured": true,
-      "sha256": "60cabe152e6679617398d31c52d1fd506ea562e68573256701ac42a303cb34c6",
+      "sha256": "b1a7246de6d74d85ddb3135bdab99c8a6e47a5ba125d9e1691a51bafb13a2733",
       "permissionRisk": "high"
     },
     {
@@ -1151,7 +1158,10 @@
       "kind": "worker",
       "path": "./microsoft-teams",
       "permissions": [
-        "network:microsoft-teams"
+        "network:graph.microsoft.com",
+        "network:*.webhook.office.com",
+        "network:*.logic.azure.com",
+        "network:*.api.powerplatform.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1159,7 +1169,7 @@
         "需配置 TEAMS_GRAPH_TOKEN 或 TEAMS_WEBHOOK_URL"
       ],
       "featured": false,
-      "sha256": "7743ca6041a08721bfe652a0d3278ca2abd2815b15abc8d3659479f9132e92af",
+      "sha256": "d265373d356b5cf17b8e8f77c745c1bd847359f52904f56c9d32ecd250fd124b",
       "permissionRisk": "medium"
     },
     {
@@ -1603,7 +1613,7 @@
         "开箱即用（零依赖内置 GIF89a 引擎；可选联动本机 Steam Wallpaper Engine 创意工坊）"
       ],
       "featured": true,
-      "sha256": "babc87edff860c3ebcdbc6cbb906d902c355d68cb9bd229d289303ea7b831112",
+      "sha256": "2dbee2ee12fd57b4581ddef34265a6d7cdc2e8e3ddb049c53820ed70d4e7fb82",
       "permissionRisk": "high"
     },
     {
@@ -1835,7 +1845,7 @@
       "kind": "worker",
       "path": "./auth0",
       "permissions": [
-        "network:auth0"
+        "network:*.auth0.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -1844,7 +1854,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "05191d47875525d5aa0e685930a7518fb814ee43bd275600de0ce50023a34b38",
+      "sha256": "91c85523b1f6afbafd7ac0c49ea15a1cdab9a02121f344a9e5fce3ed9ccfe21a",
       "permissionRisk": "medium"
     },
     {
@@ -2168,7 +2178,7 @@
       "kind": "worker",
       "path": "./upstash",
       "permissions": [
-        "network:upstash"
+        "network:*.upstash.io"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -2177,7 +2187,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": false,
-      "sha256": "fb54747836e6837d461e82cfa3636f7aaf9658b86fab6ea6f56b223839b42303",
+      "sha256": "54e9601cd187097ef2f9563bca5c86ed94f7043bf9df06a0139b32b1a300e007",
       "permissionRisk": "medium"
     },
     {
@@ -2435,7 +2445,8 @@
         "token"
       ],
       "permissions": [
-        "network:aws"
+        "network:*.amazonaws.com",
+        "network:*.amazonaws.com.cn"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -2444,7 +2455,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "961a0324d1455d7a0d91fb0a8aa90c0dafc40e9180f15a18d014090670569e69",
+      "sha256": "b548b83350bc02310e478a8e9ac9804e9b6f1e82e6ce3879bcba45f0d6c9a401",
       "permissionRisk": "medium"
     },
     {
@@ -2477,7 +2488,8 @@
         "token"
       ],
       "permissions": [
-        "network:gcp",
+        "network:*.googleapis.com",
+        "network:accounts.google.com",
         "process:gcloud"
       ],
       "skillsCount": 1,
@@ -2487,7 +2499,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "0511e859cbad09ca700da1b06b256368136aefebacb412dc1fe2adc9d9a1b748",
+      "sha256": "5a7f1c2829f9e61b6e4131c6ac00224da86809821307779ac693af84eb2bf316",
       "permissionRisk": "high"
     },
     {
@@ -2520,7 +2532,7 @@
         "token"
       ],
       "permissions": [
-        "network:aliyun"
+        "network:*.aliyuncs.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -2529,7 +2541,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "e4cd88f4339a751a33e892ef5bb3eb541b13b3ae6d5274bf49685c05778ac691",
+      "sha256": "a6f9f38c393da64142724eae4b648443282f72c5970f74f0b56f85e78081cd5e",
       "permissionRisk": "medium"
     },
     {
@@ -2561,7 +2573,7 @@
         "token"
       ],
       "permissions": [
-        "network:tencent-cloud"
+        "network:*.tencentcloudapi.com"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -2570,7 +2582,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "3440cc51bb994e2c047a4c11ae46ccdb2f617229137009f690a0f095bbb5a600",
+      "sha256": "f06dee4d8471d6ae480ba999eeef4f906d1180f01bde10e9fc12f7181a67c40b",
       "permissionRisk": "medium"
     },
     {
@@ -2672,7 +2684,8 @@
       "kind": "worker",
       "path": "./huggingface",
       "permissions": [
-        "network:huggingface"
+        "network:huggingface.co",
+        "network:api.endpoints.huggingface.cloud"
       ],
       "skillsCount": 1,
       "slotsCount": 1,
@@ -2681,7 +2694,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "97f39113e06f684da8c8ef1a005b0deb9a3b1522b6605f80ee5fc6299206ed46",
+      "sha256": "aad548079982ede150b130affd81139d0451a09ce1ac69ddb0f26096eb3ccb32",
       "permissionRisk": "medium"
     },
     {
@@ -2866,7 +2879,12 @@
         "token"
       ],
       "permissions": [
-        "network:firebase",
+        "network:firebase.googleapis.com",
+        "network:firestore.googleapis.com",
+        "network:firebasehosting.googleapis.com",
+        "network:firebaseremoteconfig.googleapis.com",
+        "network:identitytoolkit.googleapis.com",
+        "network:oauth2.googleapis.com",
         "fs:project-read",
         "fs:user-credentials"
       ],
@@ -2877,7 +2895,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "fdfafca24c62c4b536292f157d07502231f5b9351d58678559682d66430f1fb5",
+      "sha256": "3f6c0445c432a04999046631a2a228c1bad7f6ba6dc37cf3f559c8513ea92760",
       "permissionRisk": "high"
     },
     {
@@ -2904,7 +2922,7 @@
       "kind": "worker",
       "path": "./app-store-connect",
       "permissions": [
-        "network:app-store-connect",
+        "network:api.appstoreconnect.apple.com",
         "fs:user-credentials"
       ],
       "skillsCount": 1,
@@ -2914,7 +2932,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "d035a71265f77a568e0ca812946d5f362d67a19466f9f6a01b18ce89d53fd12e",
+      "sha256": "368080e3763b01042cd4cec449d8d9bb613b97fb193033eb4d01a0c388b18fdd",
       "permissionRisk": "high"
     },
     {
@@ -2941,7 +2959,8 @@
       "kind": "worker",
       "path": "./google-play",
       "permissions": [
-        "network:google-play",
+        "network:androidpublisher.googleapis.com",
+        "network:oauth2.googleapis.com",
         "fs:user-credentials"
       ],
       "skillsCount": 1,
@@ -2951,7 +2970,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "4442ecca93cf9c4611dcfa6f1893d2b544e5c4bc35e893c887324a325f0c7473",
+      "sha256": "60bd46d667543524ff6b160541b3657812dbe2b8ea1cce711a3018cfa1ebc207",
       "permissionRisk": "high"
     },
     {
@@ -2982,7 +3001,9 @@
         "token"
       ],
       "permissions": [
-        "network:expo",
+        "network:api.expo.dev",
+        "network:expo.dev",
+        "network:*.expo.dev",
         "fs:project-read",
         "process:eas"
       ],
@@ -2993,7 +3014,7 @@
       ],
       "updatedAt": "2026-11-30",
       "featured": true,
-      "sha256": "50aaed3f4d21fb8659c146c6cfbe768d23f79092004cabc98757bd4a5fe3c146",
+      "sha256": "f956551d6c249ba628c728bd43ea9d34227d6060edd34525af27410e4e8ab525",
       "permissionRisk": "high"
     },
     {
@@ -3192,7 +3213,7 @@
       "permissions": [
         "network:rss",
         "network:calendar",
-        "network:telegram"
+        "network:api.telegram.org"
       ],
       "skillsCount": 0,
       "slotsCount": 1,
@@ -3201,7 +3222,7 @@
       ],
       "updatedAt": "2026-12-06",
       "featured": true,
-      "sha256": "252e9fa33429cc85f87b6ef6ed200b8ce6e8548c4f07ff6385c5d516eb9aec75",
+      "sha256": "b3b2f2fb65c265eab809141fafa1877c005a2baf1a5ab74822843bc235969eff",
       "permissionRisk": "medium"
     },
     {

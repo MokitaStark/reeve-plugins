@@ -13,7 +13,7 @@
 
 ## 权限声明
 
-- `network:expo`：访问 Expo GraphQL API（`https://api.expo.dev/graphql`）。
+- `network:api.expo.dev`、`network:expo.dev`、`network:*.expo.dev`：访问 Expo GraphQL API（`https://api.expo.dev/graphql`）与 EAS 云端服务。
 - `fs:project-read`：只读解析工作区根目录的 `app.json`、`eas.json`、`package.json` 及动态配置文件存在性（拦截符号链接越界）。
 - `process:eas`：通过 `execFile` 安全调用本机 `eas` CLI 执行只读查询或受控构建触发。
 

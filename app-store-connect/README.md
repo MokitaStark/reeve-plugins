@@ -18,7 +18,7 @@
 
 ## 权限声明
 
-- `network:app-store-connect`：访问 App Store Connect API v1。
+- `network:api.appstoreconnect.apple.com`：访问 App Store Connect API v1。
 - `fs:user-credentials`：按需只读加载本地 `.p8` 私钥文件。
 
 ## 工具清单

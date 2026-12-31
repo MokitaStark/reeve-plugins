@@ -21,7 +21,7 @@
 - `export_node_images`（只读）：生成节点的 PNG/SVG/JPG/PDF 导出链接。
 - `list_comments`（只读）：查看设计稿中的评论标注。
 - `post_comment`：发表设计评审评论或回复评论。
-- `export_design_tokens`：优先调用 Figma Local Variables API（遇 403/404 自动降级 Styles + 节点遍历），输出符合 Reeve `DesignTokensDocument`（`schemaVersion: "1.0"`）的 `.reeve/design-tokens.json`，支持 `merge` 与 `overwrite`。
+- `export_design_tokens`：优先调用 Figma Local Variables API（遇 403/404 自动降级 Styles + 节点遍历），输出标准 `schemaVersion: "1.0"` 格式的 `.reeve/design-tokens.json`，支持 `merge` 与 `overwrite`。
 - `download_node_baseline`：下载指定节点 PNG 并校验 PNG 魔数与 `IHDR` 头部及尺寸后安全保存至 `.reeve/design-baselines/`（下载第三方图片链接时自动剥离 `X-Figma-Token`、完整保留 S3 预签名查询参数并拦截私网/元数据 SSRF）。
 
 ## 账号授权与连接

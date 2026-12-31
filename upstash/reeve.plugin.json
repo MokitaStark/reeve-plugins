@@ -17,7 +17,7 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:upstash"
+    "network:*.upstash.io"
   ],
   "tools": [
     {

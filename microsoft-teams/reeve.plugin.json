@@ -17,7 +17,10 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:microsoft-teams"
+    "network:graph.microsoft.com",
+    "network:*.webhook.office.com",
+    "network:*.logic.azure.com",
+    "network:*.api.powerplatform.com"
   ],
   "tools": [
     {

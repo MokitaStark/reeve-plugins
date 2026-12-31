@@ -17,7 +17,10 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:supabase",
+    "network:api.supabase.com",
+    "network:*.supabase.co",
+    "network:*.supabase.in",
+    "network:*.supabase.net",
     "fs:project-read"
   ],
   "auth": {

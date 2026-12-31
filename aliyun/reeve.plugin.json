@@ -17,7 +17,7 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:aliyun"
+    "network:*.aliyuncs.com"
   ],
   "auth": {
     "summary": "加密托管阿里云 RAM 只读 AccessKey（支持 STS 临时令牌），用于原生 ACS3 签名诊断",

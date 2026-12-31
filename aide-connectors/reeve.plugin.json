@@ -20,7 +20,7 @@
   "permissions": [
     "network:rss",
     "network:calendar",
-    "network:telegram"
+    "network:api.telegram.org"
   ],
   "auth": {
     "summary": "可选加密托管 Telegram Bot Token，用于向个人或群聊主动推送 Aide 提醒与每日简报",

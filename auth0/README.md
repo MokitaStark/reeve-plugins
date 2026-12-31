@@ -8,7 +8,7 @@
 - 鉴权方式（二选一）：
   - **直连管理令牌**：配置 `AUTH0_MGMT_TOKEN`（兼容 `AUTH0_MANAGEMENT_TOKEN`、`AUTH0_ACCESS_TOKEN`）。
   - **M2M Client Credentials 自动换取**：配置 `AUTH0_CLIENT_ID` 与 `AUTH0_CLIENT_SECRET`（可选 `AUTH0_AUDIENCE` 与 `AUTH0_OAUTH_TOKEN_URL`），自动向 `/oauth/token` 换取令牌并在内存中按过期时间缓存，遇 `401` 自动刷新重试一次，绝不落盘或回传明文。
-- 权限声明：`network:auth0`。
+- 权限声明：`network:*.auth0.com`。
 
 ## 原生侧栏面板（`right_panel`）
 

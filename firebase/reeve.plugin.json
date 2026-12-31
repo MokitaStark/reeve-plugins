@@ -17,7 +17,12 @@
   "entry": "index.mjs",
   "icon": "icon.svg",
   "permissions": [
-    "network:firebase",
+    "network:firebase.googleapis.com",
+    "network:firestore.googleapis.com",
+    "network:firebasehosting.googleapis.com",
+    "network:firebaseremoteconfig.googleapis.com",
+    "network:identitytoolkit.googleapis.com",
+    "network:oauth2.googleapis.com",
     "fs:project-read",
     "fs:user-credentials"
   ],

@@ -1,10 +1,18 @@
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFile, lstat, mkdir, readdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { inferWallpaperToneFromHex, isValidHexColor, renderPresetGif, SKIN_PRESETS } from './gif-encoder.mjs';
+import {
+  buildMediaAccessError,
+  isHeadlessGuiEnvironment,
+  isSandboxAccessError,
+  MAX_ANIMATED_MEDIA_BYTES,
+  MAX_IMAGE_MEDIA_BYTES,
+  pickLocalMediaFile as pickLocalMediaFileImpl,
+  resolveInsideWorkspace,
+  resolveSafeMediaSource as resolveSafeMediaSourceImpl,
+} from './media-access.mjs';
 import {
   buildWorkshopUrl,
   locateWorkshopItem,
@@ -16,10 +24,7 @@ import {
   waitForWorkshopDownload,
 } from './workshop.mjs';
 
-const execFileAsync = promisify(execFile);
-
-export const MAX_ANIMATED_MEDIA_BYTES = 64 * 1024 * 1024;
-export const MAX_IMAGE_MEDIA_BYTES = 24 * 1024 * 1024;
+export { isHeadlessGuiEnvironment, MAX_ANIMATED_MEDIA_BYTES, MAX_IMAGE_MEDIA_BYTES, resolveInsideWorkspace };
 export const MAX_WALLPAPER_LIBRARY_ITEMS = 32;
 
 const APPEARANCE_PREF_KEYS = [
@@ -47,108 +52,17 @@ async function parseWorkshopItemSafe(itemDir) {
 /**
  * 呼出系统原生文件选择器，让用户选择本地视频/GIF/图片壁纸文件
  */
-export async function pickLocalMediaFile() {
-  const platform = os.platform();
-  try {
-    if (platform === 'darwin') {
-      const { stdout } = await execFileAsync(
-        'osascript',
-        ['-e', 'POSIX path of (choose file with prompt "选择动态壁纸（MP4/MOV/WebM/GIF/PNG/JPG）" of type {"public.movie","public.image","com.compuserve.gif"})'],
-        { timeout: 60000 },
-      );
-      return String(stdout || '').trim();
-    }
-    if (platform === 'win32') {
-      const psScript = [
-        'Add-Type -AssemblyName System.Windows.Forms;',
-        '$d = New-Object System.Windows.Forms.OpenFileDialog;',
-        '$d.Filter = "Wallpaper Media|*.mp4;*.mov;*.m4v;*.webm;*.avi;*.mkv;*.gif;*.apng;*.png;*.jpg;*.jpeg;*.webp";',
-        'if ($d.ShowDialog() -eq "OK") { Write-Output $d.FileName }',
-      ].join(' ');
-      const { stdout } = await execFileAsync('powershell', ['-NoProfile', '-Command', psScript], { timeout: 60000 });
-      return String(stdout || '').trim();
-    }
-    const { stdout } = await execFileAsync(
-      'zenity',
-      ['--file-selection', '--title=选择动态壁纸文件'],
-      { timeout: 60000 },
-    );
-    return String(stdout || '').trim();
-  } catch (err) {
-    const msg = String(err?.message || '');
-    if (msg.includes('User canceled') || msg.includes('-128') || err?.code === 1) {
-      return '';
-    }
-    throw new Error(`无法打开系统文件选择器：${msg || '请直接在输入框填写本地文件路径'}`);
-  }
+export async function pickLocalMediaFile(options = {}) {
+  return pickLocalMediaFileImpl({
+    wallpaperDir: getWallpaperDir(),
+    ...options,
+  });
 }
 
 const PREFS_BACKUP_NAME = 'desktop-preferences.wallpaper-backup.json';
 
-export function resolveInsideWorkspace(rootPath, subPath = '.') {
-  const base = path.resolve(rootPath || '.');
-  const resolved = path.resolve(base, subPath || '.');
-  const rel = path.relative(base, resolved);
-  if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
-    throw new Error('不允许访问项目工作区之外的路径');
-  }
-  return { base, resolved, relative: rel || '.' };
-}
-
-function isSubPath(baseReal, targetReal) {
-  const rel = path.relative(baseReal, targetReal);
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
-}
-
 async function resolveSafeMediaSource(rawPath, rootPath) {
-  const trimmed = String(rawPath || '').trim();
-  if (!trimmed) {
-    throw new Error('mediaPath 不能为空');
-  }
-  let resolved;
-  let restrictBaseReal = '';
-  if (path.isAbsolute(trimmed)) {
-    resolved = path.resolve(trimmed);
-  } else {
-    const inside = resolveInsideWorkspace(rootPath, trimmed);
-    resolved = inside.resolved;
-    restrictBaseReal = await realpath(inside.base);
-  }
-
-  const ext = path.extname(resolved).toLowerCase();
-  if (!SUPPORTED_MEDIA_EXTENSIONS.has(ext)) {
-    throw new Error(`不支持的壁纸格式 ${ext || '(无扩展名)'}，支持 mp4/mov/m4v/webm/avi/mkv/gif/apng/png/jpg/webp`);
-  }
-
-  let lst;
-  try {
-    lst = await lstat(resolved);
-  } catch {
-    throw new Error(`未找到目标壁纸文件：${trimmed}`);
-  }
-  if (restrictBaseReal && lst.isSymbolicLink()) {
-    throw new Error('不允许通过工作区内符号链接读取外部壁纸文件');
-  }
-
-  const realTarget = await realpath(resolved);
-  if (restrictBaseReal && !isSubPath(restrictBaseReal, realTarget)) {
-    throw new Error('不允许访问项目工作区之外的路径');
-  }
-
-  const info = await stat(realTarget);
-  if (!info.isFile()) {
-    throw new Error('目标壁纸路径不是有效文件');
-  }
-  if (info.size <= 0) {
-    throw new Error('目标壁纸文件为空，无法应用');
-  }
-  if (['.gif', '.apng'].includes(ext) && info.size > MAX_ANIMATED_MEDIA_BYTES) {
-    throw new Error('动态图片不能超过 64 MB（与桌面端解码上限一致）');
-  }
-  if (['.png', '.jpg', '.jpeg', '.webp'].includes(ext) && info.size > MAX_IMAGE_MEDIA_BYTES) {
-    throw new Error('静态背景图片不能超过 24 MB（与桌面端解码上限一致）');
-  }
-  return { resolved: realTarget, ext, size: info.size };
+  return resolveSafeMediaSourceImpl(rawPath, rootPath, getWallpaperDir());
 }
 
 export function sanitizeFileName(name, fallback = 'skin.gif') {
@@ -345,7 +259,14 @@ export async function persistWallpaperFile(sourcePath, options = {}) {
     }
   }
 
-  await copyFile(absSource, destPath);
+  try {
+    await copyFile(absSource, destPath);
+  } catch (err) {
+    if (isSandboxAccessError(err)) {
+      throw buildMediaAccessError(err, sourcePath, { isOutsideAllowedDirs: true, wallpaperDir: wallDir });
+    }
+    throw err;
+  }
   return { path: destPath, dir: wallDir, copied: true };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { lstat, mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { chmod, lstat, mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { inferWallpaperToneFromHex, isValidHexColor, parseHexRgb, renderPresetGif, SKIN_PRESETS } from './gif-encoder.mjs';
@@ -7,17 +7,20 @@ import {
   fromPercentScaleToUnit,
   getDesktopPreferencesPath,
   getWallpaperDir,
+  isHeadlessGuiEnvironment,
   normalizeBackgroundMediaItems,
   normalizeWallpaperMode,
   normalizeWallpaperTone,
   normalizeWindowEffect,
   persistWallpaperFile,
+  pickLocalMediaFile,
   sanitizeFileName,
   slots,
   toBlurScale,
   toPercentScale,
   tools,
 } from './index.mjs';
+import { buildMediaAccessError } from './media-access.mjs';
 import { parseSteamLibraryFoldersVdf, parseWorkshopItem, scanWorkshopDirectory, waitForWorkshopDownload } from './workshop.mjs';
 
 describe('wallpaper-engine plugin', () => {
@@ -43,7 +46,7 @@ describe('wallpaper-engine plugin', () => {
     expect(svgRaw.includes('<script')).toBe(false);
     expect(svgRaw.includes('onload=')).toBe(false);
 
-    for (const file of ['index.mjs', 'workshop.mjs', 'gif-encoder.mjs']) {
+    for (const file of ['index.mjs', 'media-access.mjs', 'workshop.mjs', 'gif-encoder.mjs']) {
       const code = await readFile(new URL(`./${file}`, import.meta.url), 'utf8');
       expect(code).not.toMatch(/\bconsole\.log\s*\(/);
       expect(code).not.toMatch(/process\.stdout\.write/);
@@ -500,5 +503,156 @@ describe('wallpaper-engine plugin', () => {
     expect(svg).not.toMatch(/<(script|style|filter|image|foreignObject|pattern|text|tspan)\b/i);
     expect(svg).not.toMatch(/\b(style|on[a-z]+|fx|fy)\s*=/i);
     expect(svg).not.toMatch(/javascript:/i);
+  });
+
+  test('无头环境与沙箱限制下文件选择器快速友好报错，不挂死且不误吞异常', async () => {
+    // 1. Linux 无 DISPLAY/WAYLAND_DISPLAY、Reeve Station、Windows Services 与 macOS SSH 均应前置拦截且绝不调用 execFile
+    expect(isHeadlessGuiEnvironment('linux', {}).headless).toBe(true);
+    expect(isHeadlessGuiEnvironment('linux', { DISPLAY: ':0' }).headless).toBe(false);
+    expect(isHeadlessGuiEnvironment('linux', { WAYLAND_DISPLAY: 'wayland-0' }).headless).toBe(false);
+    expect(isHeadlessGuiEnvironment('darwin', { REEVE_STATION: '1' }).headless).toBe(true);
+    expect(isHeadlessGuiEnvironment('darwin', { REEVE_HEADLESS: 'true' }).headless).toBe(true);
+    expect(isHeadlessGuiEnvironment('darwin', { SSH_TTY: '/dev/ttys001' }).headless).toBe(true);
+    expect(isHeadlessGuiEnvironment('darwin', {}).headless).toBe(false);
+    expect(isHeadlessGuiEnvironment('win32', { SESSIONNAME: 'Services' }).headless).toBe(true);
+    expect(isHeadlessGuiEnvironment('win32', { SESSIONNAME: 'Console' }).headless).toBe(false);
+
+    let invoked = 0;
+    const failExec = async () => {
+      invoked += 1;
+      throw new Error('should not invoke');
+    };
+    await expect(
+      pickLocalMediaFile({ platform: 'linux', env: {}, execFileFn: failExec }),
+    ).rejects.toThrow('无头/远程环境');
+    await expect(
+      pickLocalMediaFile({ platform: 'darwin', env: { REEVE_STATION: '1' }, execFileFn: failExec }),
+    ).rejects.toThrow('REEVE_STATION');
+    expect(invoked).toBe(0);
+
+    // 2. Linux zenity 返回退出码 1 且 stderr 含 cannot open display 时绝不能当取消静默返回空串
+    await expect(
+      pickLocalMediaFile({
+        platform: 'linux',
+        env: { DISPLAY: ':99' },
+        execFileFn: async () => {
+          const err = new Error('Command failed: zenity');
+          err.code = 1;
+          err.stderr = '(zenity:123): Gtk-WARNING **: cannot open display: :99';
+          throw err;
+        },
+      }),
+    ).rejects.toThrow('安全沙箱或无桌面交互权限');
+
+    // 3. 真正用户取消（zenity exit 1 且无 stderr；macOS -128 User canceled）仍返回空字符串
+    expect(
+      await pickLocalMediaFile({
+        platform: 'linux',
+        env: { DISPLAY: ':0' },
+        execFileFn: async () => {
+          const err = new Error('Command failed');
+          err.code = 1;
+          err.stderr = '';
+          throw err;
+        },
+      }),
+    ).toBe('');
+    expect(
+      await pickLocalMediaFile({
+        platform: 'darwin',
+        env: {},
+        execFileFn: async () => {
+          const err = new Error('execution error: User canceled. (-128)');
+          err.code = 1;
+          throw err;
+        },
+      }),
+    ).toBe('');
+
+    // 4. 沙箱 EPERM / macOS -1713 / 缺失命令 ENOENT / 超时均返回清晰指引
+    await expect(
+      pickLocalMediaFile({
+        platform: 'darwin',
+        env: {},
+        execFileFn: async () => {
+          const err = new Error('execution error: No user interaction allowed. (-1713)');
+          err.code = 1;
+          throw err;
+        },
+      }),
+    ).rejects.toThrow('安全沙箱或无桌面交互权限');
+
+    await expect(
+      pickLocalMediaFile({
+        platform: 'linux',
+        env: { DISPLAY: ':0' },
+        execFileFn: async () => {
+          const err = new Error('spawn zenity ENOENT');
+          err.code = 'ENOENT';
+          throw err;
+        },
+      }),
+    ).rejects.toThrow('未检测到系统文件选择器命令 zenity');
+
+    await expect(
+      pickLocalMediaFile({
+        platform: 'win32',
+        env: { SESSIONNAME: 'Console' },
+        execFileFn: async () => {
+          const err = new Error('timed out');
+          err.killed = true;
+          err.signal = 'SIGTERM';
+          throw err;
+        },
+      }),
+    ).rejects.toThrow('响应超时');
+  });
+
+  test('跨工作区绝对路径被沙箱拒绝或隔离不可见时给出明确可读指引', async () => {
+    const tmpWorkspace = await mkdtemp(path.join(os.tmpdir(), 'we-sb-ws-'));
+    const tmpHome = await mkdtemp(path.join(os.tmpdir(), 'we-sb-home-'));
+    const outsideDir = await mkdtemp(path.join(os.tmpdir(), 'we-sb-out-'));
+    const prevHome = process.env.REEVE_HOME;
+    process.env.REEVE_HOME = tmpHome;
+
+    try {
+      // 1. 跨工作区不存在的绝对路径（类似 Linux bwrap 隔离不可见）给出明确沙箱指引
+      const hiddenPath = path.join(outsideDir, 'missing-from-sandbox.mp4');
+      await expect(
+        tools.apply_wallpaper_skin({ mediaPath: hiddenPath }, { project: { rootPath: tmpWorkspace } }),
+      ).rejects.toThrow('插件安全沙箱隔离不可见');
+
+      // 2. EACCES / EPERM 错误辅助构造器输出明确沙箱指引与目标壁纸目录
+      const epermErr = Object.assign(new Error('EPERM: operation not permitted'), { code: 'EPERM' });
+      const formatted = buildMediaAccessError(epermErr, '/Users/demo/Downloads/bg.mp4', {
+        isOutsideAllowedDirs: true,
+        wallpaperDir: getWallpaperDir(),
+      });
+      expect(formatted.message).toContain('插件安全沙箱');
+      expect(formatted.message).toContain('EPERM');
+      expect(formatted.message).toContain(getWallpaperDir());
+
+      // 3. 在非 root 用户下实际验证无读取权限目录触发 EACCES 友好指引
+      if (typeof process.getuid === 'function' && process.getuid() !== 0) {
+        const lockedDir = path.join(outsideDir, 'locked');
+        await mkdir(lockedDir, { recursive: true });
+        const lockedFile = path.join(lockedDir, 'wall.mp4');
+        await writeFile(lockedFile, Buffer.from('mp4-bytes'));
+        await chmod(lockedDir, 0o000);
+        try {
+          await expect(
+            tools.apply_wallpaper_skin({ mediaPath: lockedFile }, { project: { rootPath: tmpWorkspace } }),
+          ).rejects.toThrow('插件安全沙箱');
+        } finally {
+          await chmod(lockedDir, 0o755);
+        }
+      }
+    } finally {
+      if (prevHome === undefined) delete process.env.REEVE_HOME;
+      else process.env.REEVE_HOME = prevHome;
+      await rm(tmpWorkspace, { recursive: true, force: true });
+      await rm(tmpHome, { recursive: true, force: true });
+      await rm(outsideDir, { recursive: true, force: true });
+    }
   });
 });
